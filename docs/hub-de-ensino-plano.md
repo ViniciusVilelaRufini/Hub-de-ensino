@@ -23,6 +23,8 @@
 - Toda tela segue o padrão visual de `design/`. Tela nova sem desenho próprio reutiliza as cores, fontes, cartões e botões das existentes, sem criar outro estilo.
 - Duas IAs, à escolha da pessoa: Claude (`claude-opus-5-6`, que exige retenção de dados por 30 dias) e OpenAI (modelo principal da documentação oficial no dia da construção).
 - Testes automáticos nunca chamam a IA nem o YouTube.
+- Construção contínua (pedido do usuário em 28/12/2026): não parar entre tarefas. A Tarefa 4 só é executada com os links e o ok do usuário para o gasto; enquanto isso, as Tarefas 5 a 12 seguem com as aulas de exemplo.
+- Toda tarefa que entrega tela ou rota (5, 7 a 12) também é testada no site aberto em `127.0.0.1`, com o Playwright: cada função nova, erros do console, teclado e as larguras 1280 e 1920. Nenhum desses testes gera aula com a IA paga.
 
 ## Review Focus
 
