@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Preparação</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2F5FD0}a:hover{color:#1E2227}
+:focus-visible{outline:2px solid #2F5FD0;outline-offset:3px}
+button,a{transition:transform .14s,background-color .2s,border-color .2s}
+@media (prefers-reduced-motion:no-preference){button:active,a:active{transform:scale(.97)}.barra{transition:width .25s linear}}
+@media (prefers-reduced-motion:reduce){button,a{transition:none}}
+</style>
+</helmet>
+<div ref="{{ pegar }}" style="min-height: 100vh; box-sizing: border-box; background-color: #F5F3EE; background-image: radial-gradient(circle at 1px 1px, rgba(30,34,39,.1) 1px, transparent 0); background-size: 22px 22px; color: #1E2227; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; font-size: 17px; line-height: 1.5">
+<header style="border-bottom: 1px solid #D3CEC3; background: #F5F3EE"><div style="box-sizing: border-box; max-width: 1200px; margin: 0 auto; padding: 8px 24px; display: flex; align-items: center; justify-content: space-between; gap: 20px"><a href="{{ hrefIni }}" onClick="{{ irIni }}" style="min-height: 44px; display: flex; align-items: center; gap: 10px; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #1E2227; text-decoration: none"><span style="width: 9px; height: 9px; border-radius: 50%; background: #DD5F1B; box-shadow: 0 0 0 3px #FBE6D8"></span>Hub de ensino</a><a href="{{ hrefIni }}" onClick="{{ irIni }}" style="min-height: 44px; display: flex; align-items: center; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px">Trocar de vídeo</a></div></header>
+<main style="box-sizing: border-box; max-width: 1200px; margin: 0 auto; padding: 56px 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(480px, 100%), 1fr)); gap: 40px 56px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 22px">
+<div data-voo="tela" style="position: relative; z-index: 2; aspect-ratio: 16 / 9; border: 1.5px solid #1E2227; border-radius: 10px; overflow: hidden; box-shadow: 6px 6px 0 #E2E9FB"><dc-import name="Cena" tipo="medica" ritmo="fv" hint-size="100%,300px"></dc-import><div data-leitura="" aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: 0; width: 3px; background: #FF8A4C; opacity: 0"></div></div>
+<div data-entra=""><h2 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 36px; line-height: 1.08">Parada cardíaca no pronto-socorro</h2>
+<p style="margin: 8px 0 0; font-family: 'IBM Plex Mono', monospace; font-size: 14px; color: #555A61">8:42 · {{ nivel }} · {{ momento }}</p></div>
+</div>
+<sc-if value="{{ andamento }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 26px">
+<h1 data-entra="" style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: clamp(42px, 5vw, 64px); line-height: 1">Preparando <em style="color: #DD5F1B">sua aula</em></h1>
+<ol data-entra="" aria-live="polite" style="list-style: none; margin: 0; padding: 0; background: #FCFBF8; border: 1.5px solid #1E2227; border-radius: 10px; overflow: hidden">
+<sc-for list="{{ passos }}" as="p" hint-placeholder-count="3">
+<li style="box-sizing: border-box; min-height: 92px; display: flex; align-items: center; gap: 16px; padding: 16px 22px; background-color: {{ p.fundo }}; border-top: {{ p.linha }}; transition: background-color .4s">
+<span aria-hidden="true" style="flex: none; width: 34px; height: 34px; box-sizing: border-box; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid {{ p.borda }}; background-color: {{ p.bola }}; color: {{ p.corBola }}; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 15px; transition: background-color .4s, border-color .4s"><sc-if value="{{ p.feito }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{ p.falta }}" hint-placeholder-val="{{ true }}">{{ p.n }}</sc-if></span>
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-weight: {{ p.peso }}; font-size: 19px; color: {{ p.cor }}">{{ p.nome }}</span><sc-if value="{{ p.temNota }}" hint-placeholder-val="{{ false }}"><span style="font-size: 16px; color: #3F454C">{{ p.nota }}</span></sc-if></span>
+<sc-if value="{{ p.feito }}" hint-placeholder-val="{{ false }}"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; color: #555A61">pronto</span></sc-if>
+</li>
+</sc-for>
+</ol>
+<div data-entra="" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px"><p style="margin: 0; color: #555A61">O vídeo abre sozinho quando tudo estiver pronto.</p><a href="{{ hrefVer }}" onClick="{{ irVer }}" style="min-height: 44px; display: flex; align-items: center; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 15px">Ir para o vídeo</a></div>
+</div>
+</sc-if>
+<sc-if value="{{ semLegenda }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<h1 data-entra="" style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: clamp(42px, 5vw, 60px); line-height: 1">Este vídeo está <em style="color: #DD5F1B">sem legenda</em></h1>
+<p style="margin: 0; color: #3F454C">É pela legenda que encontramos os assuntos. Se você tiver a transcrição, cole aqui e seguimos do mesmo jeito.</p>
+<div style="padding: 20px 22px 22px; background: #FCFBF8; border: 1.5px solid #1E2227; border-radius: 10px; display: flex; flex-direction: column; gap: 10px">
+<label for="transcricao" style="font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px; letter-spacing: .06em; text-transform: uppercase">Transcrição do vídeo</label>
+<textarea id="transcricao" rows="7" placeholder="0:48  Ele não responde!&#10;2:15  Ele está em fibrilação! Afasta!" style="box-sizing: border-box; width: 100%; padding: 14px 16px; border: 2px solid #1E2227; border-radius: 8px; background: #FFFFFF; color: #1E2227; font-family: 'IBM Plex Mono', monospace; font-size: 16px; line-height: 1.6; resize: vertical"></textarea>
+<p style="margin: 0; font-size: 15px; color: #555A61">Com os tempos de cada fala, os painéis acompanham melhor o vídeo.</p>
+<div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 12px"><a href="Preparacao.dc.html" style="box-sizing: border-box; min-height: 54px; padding: 0 24px; display: flex; align-items: center; border-radius: 8px; background: #1E2227; color: #FCFBF8; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 16px; text-decoration: none">Usar a transcrição</a><a href="Preparacao.dc.html" style="box-sizing: border-box; min-height: 54px; padding: 0 24px; display: flex; align-items: center; border-radius: 8px; border: 1.5px solid #1E2227; color: #1E2227; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 16px; text-decoration: none">Tentar ler de novo</a></div>
+</div>
+</div>
+</sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"estado":{"editor":"enum","options":["andamento","sem legenda"],"default":"andamento"},"ir":{"editor":null},"origem":{"editor":null},"aoEscolher":{"editor":null},"nivel":{"editor":null},"momento":{"editor":null},"$preview":{"width":1440,"height":660}}'>
+class Component extends DCLogic {
+  state = { passo: 2, achados: 3 };
+  // Movimento: o estilo final fica no elemento; aqui só entra o caminho até ele.
+  pegar = (el) => { if (el) this.el = el; };
+  calmo() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  mover(el, quadros, op) {
+    if (!el || !el.animate || this.calmo()) return null;
+    return el.animate(quadros, { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards', ...op });
+  }
+  achar(sel) { return this.el ? [...this.el.querySelectorAll(sel)] : []; }
+  surgir(lista, atraso = 60) {
+    lista.forEach((e, i) => this.mover(e, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: atraso + i * 75 }));
+  }
+  voar(alvo, de, duration = 680) {
+    if (!alvo || !de) return;
+    const a = alvo.getBoundingClientRect(), k = a.width / alvo.offsetWidth || 1;
+    if (!a.width) return;
+    this.mover(alvo, [
+      { transformOrigin: '0 0', transform: 'translate(' + (de.left - a.left) / k + 'px,' + (de.top - a.top) / k + 'px) scale(' + de.width / a.width + ')' },
+      { transformOrigin: '0 0', transform: 'none' }
+    ], { duration, easing: 'cubic-bezier(.5,0,.15,1)' });
+  }
+  entrar() {
+    const o = this.props.origem;
+    this.surgir(this.achar('[data-entra]'), o ? 260 : 60);
+    if (o) this.voar(this.achar('[data-voo]')[0], o);
+  }
+  // No protótipo contínuo a tela pede a troca; sozinha, o link comum funciona.
+  link(arquivo) { return this.props.ir ? '#' : arquivo + '.dc.html'; }
+  ida(tela, dados, voo) {
+    return (ev) => {
+      if (!this.props.ir) return;
+      ev.preventDefault();
+      const card = ev.currentTarget.closest('article');
+      const de = voo === false ? null : (card && card.querySelector('[data-voo]')) || this.achar('[data-voo="tela"]')[0];
+      this.props.ir(tela, dados, de);
+    };
+  }
+  componentDidMount() {
+    this.entrar();
+    if (!this.props.ir) return;
+    // No protótipo a preparação anda sozinha e abre o vídeo no fim.
+    this.setState({ passo: 1, achados: 0 });
+    this.mover(this.achar('[data-leitura]')[0], [{ opacity: 1, left: '0%' }, { opacity: 1, left: '99%' }], { duration: 1500, delay: 500, iterations: 2, direction: 'alternate', easing: 'ease-in-out' });
+    const plano = [[1700, { passo: 2 }], [2300, { achados: 1 }], [2900, { achados: 2 }], [3500, { achados: 3 }], [4200, { passo: 3 }], [5600, { passo: 4 }]];
+    this.fila = plano.map(([ms, e]) => setTimeout(() => this.setState(e), ms));
+    this.fila.push(setTimeout(() => this.props.ir('Assistir', {}, this.achar('[data-voo]')[0]), 6200));
+  }
+  componentWillUnmount() { (this.fila ?? []).forEach(clearTimeout); }
+  renderVals() {
+    const sem = this.props.estado === 'sem legenda', { passo, achados } = this.state;
+    const assuntos = ['sinais da parada', 'fibrilação', 'linha reta'].slice(0, achados).join(', ');
+    const passos = ['Lendo a legenda', 'Encontrando os assuntos', 'Montando os diagramas'].map((nome, i) => {
+      const n = i + 1, feito = n < passo, atual = n === passo;
+      return { n, nome, feito, falta: !feito, fundo: atual ? '#E2E9FB' : '#FCFBF8', linha: i ? '1.5px dashed #D3CEC3' : '0', borda: feito || atual ? '#2F5FD0' : '#8E9297', bola: atual ? '#2F5FD0' : '#FCFBF8', corBola: atual ? '#FFFFFF' : feito ? '#2F5FD0' : '#555A61', peso: atual ? 600 : 400, cor: atual || feito ? '#1E2227' : '#555A61', temNota: n === 2 && atual && achados > 0, nota: 'Até agora: ' + assuntos };
+    });
+    return { pegar: this.pegar, passos, nivel: this.props.nivel ?? 'Curioso', momento: this.props.momento ?? 'Ao vivo', hrefIni: this.link('Main'), irIni: this.ida('Main', {}, false), hrefVer: this.link('Assistir'), irVer: this.ida('Assistir', {}), andamento: !sem, semLegenda: sem };
+  }
+}
+</script>
+</body>
+</html>

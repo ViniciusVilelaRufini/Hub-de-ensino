@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Assistir</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2F5FD0}a:hover{color:#1E2227}
+:focus-visible{outline:2px solid #2F5FD0;outline-offset:3px}
+button,a{transition:transform .14s,background-color .2s,border-color .2s}
+@media (prefers-reduced-motion:no-preference){button:active,a:active{transform:scale(.97)}.barra{transition:width .25s linear}}
+@media (prefers-reduced-motion:reduce){button,a{transition:none}}
+</style>
+</helmet>
+<div ref="{{ pegar }}" style="min-height: 100vh; box-sizing: border-box; background-color: #F5F3EE; background-image: radial-gradient(circle at 1px 1px, rgba(30,34,39,.1) 1px, transparent 0); background-size: 22px 22px; color: #1E2227; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+<header style="box-sizing: border-box; padding: 10px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; background: #F5F3EE; border-bottom: 1px solid #D3CEC3">
+<a href="{{ hrefIni }}" onClick="{{ irIni }}" style="min-height: 44px; display: flex; align-items: center; gap: 10px; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #1E2227; text-decoration: none"><span style="width: 9px; height: 9px; border-radius: 50%; background: #DD5F1B; box-shadow: 0 0 0 3px #FBE6D8"></span>Hub de ensino</a>
+<h1 style="flex: 1 1 300px; margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 27px; line-height: 1.1">{{ tituloVideo }}</h1>
+<sc-for list="{{ trocas }}" as="t" hint-placeholder-count="2">
+<div role="group" aria-label="{{ t.rotulo }}" style="display: flex; padding: 3px; border: 1.5px solid #1E2227; border-radius: 8px; background: #FCFBF8">
+<sc-for list="{{ t.opcoes }}" as="o" hint-placeholder-count="2"><button type="button" aria-pressed="{{ o.ativo }}" onClick="{{ o.escolher }}" style="height: 44px; padding: 0 16px; border: 0; border-radius: 5px; background: {{ o.fundo }}; color: {{ o.cor }}; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px; cursor: pointer">{{ o.nome }}</button></sc-for>
+</div>
+</sc-for>
+</header>
+<main style="box-sizing: border-box; padding: 20px 24px 24px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 20px">
+<div style="flex: 999 1 620px; min-width: 0; max-width: {{ larguraVideo }}; display: flex; flex-direction: column; gap: 14px">
+<sc-if value="{{ separado }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; padding: 6px 16px; border: 1.5px dashed #2F5FD0; border-radius: 8px; background: #E2E9FB"><span><strong style="font-weight: 600">Os painéis estão na outra janela.</strong> Eles seguem este vídeo.</span><span style="display: flex; flex-wrap: wrap; gap: 4px 20px"><a href="{{ hrefPai }}" onClick="{{ irPai }}" style="min-height: 44px; display: flex; align-items: center; font-weight: 600">Ver a outra janela</a><button type="button" onClick="{{ juntar }}" style="min-height: 44px; padding: 0; border: 0; background: none; color: #2F5FD0; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer">Trazer de volta</button></span></div>
+</sc-if>
+<section data-palco="" aria-label="Vídeo" style="position: relative; z-index: 2; border: 1.5px solid #1E2227; border-radius: 10px; background: #FCFBF8">
+<div data-voo="tela" style="position: relative; z-index: 2; aspect-ratio: 16 / 9; border-radius: 8px 8px 0 0; overflow: hidden"><dc-import name="Cena" tipo="{{ tipoCena }}" ritmo="{{ ritmo }}" hint-size="100%,545px"></dc-import></div>
+<div data-entra="" style="padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 10px; border-top: 1.5px solid #1E2227">
+<div style="display: flex; align-items: center; gap: 16px">
+<button type="button" onClick="{{ tocar }}" aria-label="{{ rotuloTocar }}" style="flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 8px; background: #1E2227; color: #FCFBF8; cursor: pointer"><svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="{{ iconeTocar }}"></path></svg></button>
+<div style="flex: 1; min-width: 0; position: relative; height: 44px">
+<div style="position: absolute; left: 0; right: 0; top: 19px; height: 6px; border-radius: 3px; background: #D3CEC3"></div>
+<div class="barra" style="position: absolute; left: 0; top: 19px; height: 6px; width: {{ progresso }}; border-radius: 3px; background: #2F5FD0"></div>
+<sc-for list="{{ cenas }}" as="c" hint-placeholder-count="4"><button type="button" onClick="{{ c.ir }}" aria-label="{{ c.rotulo }}" style="position: absolute; left: {{ c.pos }}; top: 0; width: 44px; height: 44px; margin-left: -22px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer"><span style="width: 26px; height: 26px; box-sizing: border-box; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid {{ c.borda }}; background: {{ c.fundo }}; color: {{ c.cor }}; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 12px">{{ c.n }}</span></button></sc-for>
+</div>
+<span style="flex: none; font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-variant-numeric: tabular-nums">{{ tempo }} / {{ total }}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; padding-top: 10px; border-top: 1px dashed #D3CEC3">
+<span aria-live="polite" style="font-size: 15px; color: #555A61">{{ status }}</span>
+<a href="{{ hrefRev }}" onClick="{{ irRev }}" style="min-height: 44px; display: flex; align-items: center; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px">{{ textoRevisao }}</a>
+</div>
+</div>
+</section>
+<p style="margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: #555A61">Conteúdo educativo. Não substitui orientação médica.</p>
+</div>
+<sc-if value="{{ mostraPaineis }}" hint-placeholder-val="{{ true }}">
+<aside data-entra="" data-paineis="" aria-label="Painéis" style="transition: border-color .3s, box-shadow .3s; flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; border: 1.5px solid {{ bordaPainel }}; border-radius: 10px; background: #FCFBF8; box-shadow: 5px 5px 0 {{ sombraPainel }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px 14px; border-bottom: 1.5px dashed #D3CEC3">
+<button type="button" aria-pressed="{{ fixado }}" onClick="{{ fixar }}" style="height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px solid {{ bordaFixar }}; border-radius: 6px; background: {{ fundoFixar }}; color: {{ corFixar }}; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px; cursor: pointer"><svg data-pino="" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7"></path></svg>{{ textoFixar }}</button>
+<button type="button" onClick="{{ separar }}" style="height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px solid #1E2227; border-radius: 6px; background: #FCFBF8; color: #1E2227; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"></path></svg>Separar painéis</button>
+</div>
+<sc-if value="{{ temAviso }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 9px 18px; background: {{ fundoAviso }}; border-bottom: 1.5px dashed #D3CEC3; font-size: 15px">{{ aviso }}</p>
+</sc-if>
+<section style="padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 12.5px; letter-spacing: .07em; text-transform: uppercase; color: #555A61">O que está acontecendo</h2>
+<dc-import name="Explicacao" cena="{{ cena }}" nivel="{{ nivel }}" hint-size="100%,220px"></dc-import>
+</section>
+<section style="padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 10px; border-top: 1.5px dashed #D3CEC3">
+<h2 style="margin: 0; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 12.5px; letter-spacing: .07em; text-transform: uppercase; color: #555A61">Diagrama</h2>
+<dc-import name="Diagrama" cena="{{ cena }}" nivel="{{ nivel }}" hint-size="100%,206px"></dc-import>
+</section>
+<section style="padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 12px; border-top: 1.5px dashed #D3CEC3">
+<h2 style="margin: 0; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 12.5px; letter-spacing: .07em; text-transform: uppercase; color: #555A61">Mapa mental</h2>
+<dc-import name="Mapa" cena="{{ cena }}" nivel="{{ nivel }}" hint-size="100%,150px"></dc-import>
+</section>
+</aside>
+</sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"materia":{"editor":"enum","options":["medicina","matematica"],"default":"medicina"},"nivel":{"editor":"enum","options":["Curioso","Estudante"],"default":"Curioso"},"momento":{"editor":"enum","options":["Ao vivo","No final"],"default":"Ao vivo"},"inicio":{"editor":"int","default":141,"min":0,"max":522},"ir":{"editor":null},"origem":{"editor":null},"aoEscolher":{"editor":null},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  state = { t: null, tocando: false, nivel: null, momento: null, fixo: null, separado: false };
+  // Movimento: o estilo final fica no elemento; aqui só entra o caminho até ele.
+  pegar = (el) => { if (el) this.el = el; };
+  calmo() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  mover(el, quadros, op) {
+    if (!el || !el.animate || this.calmo()) return null;
+    return el.animate(quadros, { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards', ...op });
+  }
+  achar(sel) { return this.el ? [...this.el.querySelectorAll(sel)] : []; }
+  surgir(lista, atraso = 60) {
+    lista.forEach((e, i) => this.mover(e, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: atraso + i * 75 }));
+  }
+  voar(alvo, de, duration = 680) {
+    if (!alvo || !de) return;
+    const a = alvo.getBoundingClientRect(), k = a.width / alvo.offsetWidth || 1;
+    if (!a.width) return;
+    this.mover(alvo, [
+      { transformOrigin: '0 0', transform: 'translate(' + (de.left - a.left) / k + 'px,' + (de.top - a.top) / k + 'px) scale(' + de.width / a.width + ')' },
+      { transformOrigin: '0 0', transform: 'none' }
+    ], { duration, easing: 'cubic-bezier(.5,0,.15,1)' });
+  }
+  entrar() {
+    const o = this.props.origem;
+    this.surgir(this.achar('[data-entra]'), o ? 260 : 60);
+    if (o) this.voar(this.achar('[data-voo]')[0], o);
+  }
+  // No protótipo contínuo a tela pede a troca; sozinha, o link comum funciona.
+  link(arquivo) { return this.props.ir ? '#' : arquivo + '.dc.html'; }
+  ida(tela, dados, voo) {
+    return (ev) => {
+      if (!this.props.ir) return;
+      ev.preventDefault();
+      const card = ev.currentTarget.closest('article');
+      const de = voo === false ? null : (card && card.querySelector('[data-voo]')) || this.achar('[data-voo="tela"]')[0];
+      this.props.ir(tela, dados, de);
+    };
+  }
+  componentDidMount() { this.entrar(); }
+  componentWillUnmount() { clearInterval(this.relogio); clearTimeout(this.saida); }
+  aberto() { return (this.state.momento ?? this.props.momento ?? 'Ao vivo') === 'Ao vivo' && !this.state.separado; }
+  // Os painéis saem, o vídeo cresce até o novo lugar; na volta, o contrário.
+  arrumar(novo, como) {
+    const palco = this.achar('[data-palco]')[0], painel = this.achar('[data-paineis]')[0];
+    const trocar = () => { this.antes = palco.getBoundingClientRect(); this.setState(novo); };
+    const fim = como === 'separar' ? 'translate(60px,-50px) scale(.9)' : 'translateX(48px)';
+    const sai = painel && como && this.mover(painel, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: fim }], { duration: 240, easing: 'cubic-bezier(.5,0,.9,.5)', fill: 'forwards' });
+    if (sai) sai.onfinish = trocar; else trocar();
+  }
+  componentDidUpdate() {
+    if (this.antes) {
+      const de = this.antes; this.antes = null;
+      this.voar(this.achar('[data-palco]')[0], de, 560);
+      this.mover(this.achar('[data-paineis]')[0], [{ opacity: 0, transform: 'translateX(48px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 260 });
+    }
+    if (this.state.fixo && this.state.fixo !== this.fixoAntes) this.mover(this.achar('[data-pino]')[0], [{ transform: 'translateY(-9px)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.5,0,.8,1)' });
+    this.fixoAntes = this.state.fixo;
+  }
+  dados() {
+    // [id, início, fim, nome, só no Estudante, ritmo no monitor]
+    return this.props.materia === 'matematica'
+      ? { titulo: 'Como achar as raízes de uma parábola', dur: 365, cenas: [['equacao', 30, 80, 'A equação'], ['delta', 105, 160, 'O discriminante'], ['raizes', 180, 240, 'As raízes']] }
+      : { titulo: 'Parada cardíaca no pronto-socorro', dur: 522, cenas: [['sinais', 48, 110, 'Sinais da parada', false, 'reta'], ['fv', 135, 190, 'Fibrilação', false, 'fv'], ['massagem', 220, 270, 'Massagem', true, 'fv'], ['assistolia', 305, 370, 'Linha reta', false, 'reta'], ['pulso', 440, 500, 'Pulso de volta', false, 'normal']] };
+  }
+  renderVals() {
+    const s = this.state, p = this.props, d = this.dados();
+    const t = Math.min(d.dur, s.t ?? p.inicio ?? 141), nivel = s.nivel ?? p.nivel ?? 'Curioso', momento = s.momento ?? p.momento ?? 'Ao vivo';
+    const relogio = (x) => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
+    const lista = d.cenas.filter((c) => nivel === 'Estudante' || !c[4]);
+    let i = -1;
+    lista.forEach((c, k) => { if (c[1] <= t) i = k; });
+    const atual = lista[Math.max(0, i)], fim = t >= d.dur;
+    const fixado = lista.some((c) => c[0] === s.fixo), cena = fixado ? s.fixo : atual[0];
+    const vivo = momento === 'Ao vivo', quieto = i < 0 || t > atual[2];
+    const real = [...d.cenas].reverse().find((c) => c[1] <= t);
+    const opcao = (chave, valor) => (nome) => ({ nome, ativo: nome === valor, fundo: nome === valor ? '#2F5FD0' : 'transparent', cor: nome === valor ? '#FFFFFF' : '#1E2227', escolher: () => {
+      if (nome === valor) return;
+      this.props.aoEscolher?.({ [chave]: nome });
+      if (chave === 'momento') this.arrumar({ momento: nome, separado: false }, nome === 'No final' && this.aberto() ? 'esconder' : null);
+      else this.setState({ [chave]: nome });
+    } });
+    const nomeFixo = fixado ? d.cenas.find((c) => c[0] === s.fixo) : null;
+    return { pegar: this.pegar, hrefIni: this.link('Main'), irIni: this.ida('Main', { t }, false), hrefPai: this.link('Paineis'), irPai: this.ida('Paineis', { t, cena, tempo: relogio(t) }, false), hrefRev: this.link('Revisao'), irRev: this.ida('Revisao', { t }, false),
+      tituloVideo: d.titulo, nivel, cena, separado: s.separado && vivo, mostraPaineis: vivo && !s.separado,
+      larguraVideo: vivo && !s.separado ? 'none' : '1240px',
+      tipoCena: p.materia === 'matematica' ? 'lousa' : 'medica', ritmo: (real && real[5]) || 'normal',
+      trocas: [
+        { rotulo: 'Nível', opcoes: ['Curioso', 'Estudante'].map(opcao('nivel', nivel)) },
+        { rotulo: 'Quando aprender', opcoes: ['Ao vivo', 'No final'].map(opcao('momento', momento)) }
+      ],
+      cenas: lista.map((c, k) => ({ n: k + 1, pos: (c[1] / d.dur * 100) + '%', rotulo: 'Ir para ' + relogio(c[1]) + ', ' + c[3], ir: () => { clearTimeout(this.saida); this.setState({ t: c[1] }); },
+        borda: k <= i ? '#2F5FD0' : '#6A6E74', fundo: k === i ? '#2F5FD0' : '#FCFBF8', cor: k === i ? '#FFFFFF' : k < i ? '#2450B5' : '#555A61' })),
+      tempo: relogio(t), total: relogio(d.dur), progresso: (t / d.dur * 100) + '%',
+      rotuloTocar: s.tocando ? 'Pausar' : 'Tocar', iconeTocar: s.tocando ? 'M3 2h4v12H3zM9 2h4v12H9z' : 'M4 2.5v11l9-5.5z',
+      tocar: () => {
+        clearInterval(this.relogio); clearTimeout(this.saida);
+        if (s.tocando) return this.setState({ tocando: false });
+        this.setState({ tocando: true, t: fim ? 0 : t });
+        this.relogio = setInterval(() => {
+          const x = (this.state.t ?? 0) + 2;
+          if (x >= d.dur) {
+            clearInterval(this.relogio);
+            if (p.ir) this.saida = setTimeout(() => this.props.ir('Revisao', {}), 1400);
+          }
+          this.setState({ t: Math.min(x, d.dur), tocando: x < d.dur });
+        }, 250);
+      },
+      status: fim ? 'O vídeo terminou. A revisão está pronta.' : vivo ? (i < 0 ? 'O primeiro assunto aparece em ' + relogio(lista[0][1]) + '.' : 'Cena ' + (i + 1) + ' de ' + lista.length + ': ' + atual[3]) : 'Só o vídeo por enquanto. Tudo fica guardado para o final.',
+      textoRevisao: fim ? 'Abrir a revisão' : 'Ir para a revisão',
+      fixado, fixar: () => this.setState({ fixo: fixado ? null : cena }), textoFixar: fixado ? 'Soltar' : 'Fixar',
+      bordaFixar: fixado ? '#DD5F1B' : '#1E2227', fundoFixar: fixado ? '#FBE6D8' : '#FCFBF8', corFixar: fixado ? '#A63F0B' : '#1E2227',
+      bordaPainel: fixado ? '#DD5F1B' : '#1E2227', sombraPainel: fixado ? '#FBE6D8' : '#E2E9FB',
+      temAviso: fixado || quieto, fundoAviso: fixado ? '#FBE6D8' : '#F5F3EE',
+      aviso: fixado ? 'Fixado em ' + relogio(nomeFixo[1]) + '. O vídeo continua.' : i < 0 ? 'Em breve, neste vídeo:' : 'Nada novo neste trecho. Este foi o último assunto.',
+      separar: () => this.arrumar({ separado: true }, 'separar'), juntar: () => this.arrumar({ separado: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

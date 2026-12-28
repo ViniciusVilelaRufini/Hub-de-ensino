@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Imagem do vídeo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #1E2227; font-family: 'IBM Plex Mono', monospace">
+<sc-if value="{{ medica }}" hint-placeholder-val="{{ true }}">
+<svg viewBox="0 0 960 540" role="img" aria-label="Cena ilustrada: dois médicos atendem um paciente ao lado de um monitor cardíaco" style="display: block; width: 100%; height: 100%">
+<rect width="960" height="540" fill="#1E2227"></rect>
+<g stroke="#4A5058" stroke-width="2" stroke-dasharray="3 7"><path d="M40 0V404M88 0V404M136 0V404M184 0V404M0 404H960"></path></g>
+<path d="M430 24h140l150 380H280z" fill="#F5F3EE" opacity=".09"></path>
+<g fill="#1E2227" stroke="#F5F3EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<rect x="410" y="-6" width="180" height="30" rx="6" fill="#F5F3EE"></rect>
+<path d="M791 230V404"></path><rect x="676" y="70" width="230" height="160" rx="10"></rect><rect x="690" y="84" width="202" height="132" rx="4" stroke="#6A6E74" stroke-width="2"></rect>
+<path d="{{ traco }}" transform="translate(692 110) scale(.55 1)" fill="none" stroke="#FF8A4C" stroke-width="4"></path>
+<path d="M294 420V504M658 420V504"></path><rect x="250" y="386" width="450" height="34" rx="8" fill="#2F363E"></rect>
+<rect x="262" y="354" width="96" height="32" rx="14"></rect><circle cx="322" cy="336" r="30" fill="#2F363E"></circle><path d="M293 328a30 30 0 0 1 58-8q-30 4-58 8z" fill="#F5F3EE"></path>
+<path d="M352 386v-32q60-30 130-20 90 4 200 26v26z" fill="#2F5FD0"></path><path d="M352 386v-32q40-20 86-22l10 54z" fill="#2F363E"></path>
+<g transform="translate(-72 0)"><path d="M150 540V300q0-62 62-70h34q50 8 60 60v250z" fill="#2F363E"></path><path d="M228 232v90M212 260h32"></path><circle cx="236" cy="184" r="38" fill="#2F363E"></circle><path d="M198 184q-4-46 40-46 40 0 38 38-34-16-78 8z" fill="#F5F3EE"></path></g>
+<path d="M184 246L374 288L368 314L176 280z" fill="#2F363E"></path><rect x="370" y="294" width="46" height="24" rx="5" transform="rotate(22 393 306)" fill="#DD5F1B"></rect>
+<path d="M548 386V268q4-50 56-56h28q56 8 56 70v104z" fill="#2F363E"></path><circle cx="614" cy="164" r="36" fill="#2F363E"></circle><path d="M580 170q-8-50 36-48 42 2 34 52-10-26-34-28-26 0-36 24z" fill="#F5F3EE"></path><path d="M586 176h56v14q-28 18-56 0z" fill="#F5F3EE"></path>
+<path d="M560 252l-72 46 14 24 74-34z" fill="#2F363E"></path>
+</g>
+</svg>
+</sc-if>
+<sc-if value="{{ lousa }}" hint-placeholder-val="{{ false }}">
+<svg viewBox="0 0 960 540" role="img" aria-label="Cena ilustrada: lousa com a equação x ao quadrado menos 4x mais 3 igual a zero" style="display: block; width: 100%; height: 100%">
+<rect width="960" height="540" fill="#1E2227"></rect><rect x="50" y="42" width="860" height="420" rx="10" fill="#262C33" stroke="#F5F3EE" stroke-width="3"></rect>
+<g fill="#F5F3EE" font-family="'Instrument Serif', Georgia, serif"><text x="104" y="158" font-size="72">x² − 4x + 3 = 0</text><text x="104" y="262" font-size="54" fill="#A9BEF5">Δ = 16 − 12 = 4</text><text x="104" y="358" font-size="54">x = (4 ± 2) / 2</text></g>
+<g fill="none" stroke-linecap="round"><path d="M600 300H866M640 104V410" stroke="#A3A8AE" stroke-width="3"></path><path d="M640 130Q750 560 860 130" stroke="#FF8A4C" stroke-width="6"></path></g>
+<rect x="430" y="462" width="150" height="12" fill="#F5F3EE"></rect>
+</svg>
+</sc-if>
+<sc-if value="{{ torax }}" hint-placeholder-val="{{ false }}">
+<svg viewBox="0 0 960 540" role="img" aria-label="Imagem ilustrada de um tórax com um pulmão menor que o outro" style="display: block; width: 100%; height: 100%">
+<rect width="960" height="540" fill="#1E2227"></rect><g stroke="#F5F3EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M250 546V230q10-90 130-110l50-40h100l50 40q120 20 130 110v316z" fill="#262C33"></path>
+<path d="M455 150q-120 20-130 170-4 110 20 130 60 10 112-40z" fill="#2F5FD0"></path><path d="M505 150q120 20 130 170 4 110-20 130-60 10-112-40z" fill="none" stroke-dasharray="6 8"></path><path d="M503 230q50 10 58 74 2 50-12 66-30 0-46-20z" fill="#DD5F1B"></path>
+<g fill="none" stroke="#C9CDD1" stroke-width="3" opacity=".7"><path d="M456 190q-90-6-126 50M456 245q-96-4-134 56M456 300q-96 0-136 62M456 355q-90 6-120 62M504 190q90-6 126 50M504 245q96-4 134 56M504 300q96 0 136 62M504 355q90 6 120 62"></path></g><rect x="467" y="90" width="26" height="410" rx="10" fill="#1E2227"></rect></g>
+</svg>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tipo":{"editor":"enum","options":["medica","lousa","torax"],"default":"medica"},"ritmo":{"editor":"enum","options":["normal","fv","reta"],"default":"fv"},"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const t = this.props.tipo ?? 'medica', r = this.props.ritmo ?? 'fv';
+    let d = 'M0 40';
+    if (r === 'normal') d += 'h10q4-7 8 0h5l2 4 4-32 4 36 2-8h7q6-11 12 0h6'.repeat(6);
+    else if (r === 'reta') d += 'q90 -3 180 0t180 0';
+    else for (let x = 3; x <= 360; x += 3) d += ' L' + x + ' ' + (40 + 17 * Math.sin(x / 5.2) * (0.6 + 0.4 * Math.sin(x / 23)) + 8 * Math.sin(x / 3.1 + 1)).toFixed(1);
+    return { medica: t === 'medica', lousa: t === 'lousa', torax: t === 'torax', traco: d };
+  }
+}
+</script>
+</body>
+</html>

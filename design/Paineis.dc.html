@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Painéis em outra tela</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2F5FD0}a:hover{color:#1E2227}
+:focus-visible{outline:2px solid #2F5FD0;outline-offset:3px}
+button,a{transition:transform .14s,background-color .2s,border-color .2s}
+@media (prefers-reduced-motion:no-preference){button:active,a:active{transform:scale(.97)}.barra{transition:width .25s linear}}
+@media (prefers-reduced-motion:reduce){button,a{transition:none}}
+</style>
+</helmet>
+<div ref="{{ pegar }}" style="min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; background-color: #F5F3EE; background-image: radial-gradient(circle at 1px 1px, rgba(30,34,39,.1) 1px, transparent 0); background-size: 22px 22px; color: #1E2227; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; font-size: 17px; line-height: 1.5">
+<header style="box-sizing: border-box; padding: 10px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; background: #F5F3EE; border-bottom: 1px solid #D3CEC3">
+<p style="flex: 1 1 380px; margin: 0; display: flex; align-items: center; gap: 12px; font-family: 'IBM Plex Mono', monospace; font-size: 15px"><span style="flex: none; width: 10px; height: 10px; border-radius: 50%; background: #2F5FD0; box-shadow: 0 0 0 4px #E2E9FB"></span><span><strong style="font-weight: 600">{{ tempo }}</strong> · Acompanhando o vídeo na outra tela</span></p>
+<button type="button" aria-pressed="{{ fixado }}" onClick="{{ fixar }}" style="height: 50px; padding: 0 20px; border: 1.5px solid {{ bordaFixar }}; border-radius: 8px; background: {{ fundoFixar }}; color: {{ corFixar }}; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px; cursor: pointer">{{ textoFixar }}</button>
+<div role="group" aria-label="Nível" style="display: flex; padding: 3px; border: 1.5px solid #1E2227; border-radius: 8px; background: #FCFBF8"><sc-for list="{{ niveis }}" as="o" hint-placeholder-count="2"><button type="button" aria-pressed="{{ o.ativo }}" onClick="{{ o.escolher }}" style="height: 44px; padding: 0 16px; border: 0; border-radius: 5px; background: {{ o.fundo }}; color: {{ o.cor }}; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px; cursor: pointer">{{ o.nome }}</button></sc-for></div>
+<a href="{{ hrefVer }}" onClick="{{ irVer }}" style="min-height: 44px; display: flex; align-items: center; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px">Juntar ao vídeo</a>
+</header>
+<main style="flex: 1; box-sizing: border-box; padding: 24px 28px 30px; display: flex; flex-wrap: wrap; gap: 22px">
+<section data-entra="" style="flex: 1 1 520px; min-width: 0; box-sizing: border-box; padding: 24px 28px 28px; display: flex; flex-direction: column; gap: 20px; background: #FCFBF8; border: 1.5px solid #1E2227; border-radius: 10px; box-shadow: 6px 6px 0 #E2E9FB">
+<h2 style="margin: 0; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 15px; letter-spacing: .07em; text-transform: uppercase; color: #555A61">O que está acontecendo</h2>
+<dc-import name="Explicacao" cena="{{ cena }}" nivel="{{ nivel }}" tamanho="grande" hint-size="100%,340px"></dc-import>
+</section>
+<section data-entra="" style="flex: 1 1 520px; min-width: 0; box-sizing: border-box; padding: 24px 28px 28px; display: flex; flex-direction: column; gap: 20px; background: #FCFBF8; border: 1.5px solid #1E2227; border-radius: 10px">
+<h2 style="margin: 0; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 15px; letter-spacing: .07em; text-transform: uppercase; color: #555A61">Diagrama</h2>
+<dc-import name="Diagrama" cena="{{ cena }}" nivel="{{ nivel }}" hint-size="100%,350px"></dc-import>
+</section>
+<section data-entra="" style="flex: 1 1 100%; min-width: 0; box-sizing: border-box; padding: 24px 28px 28px; display: flex; flex-direction: column; gap: 20px; background: #FCFBF8; border: 1.5px solid #1E2227; border-radius: 10px">
+<h2 style="margin: 0; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 15px; letter-spacing: .07em; text-transform: uppercase; color: #555A61">Mapa mental</h2>
+<dc-import name="Mapa" cena="{{ cena }}" nivel="{{ nivel }}" tamanho="grande" hint-size="100%,180px"></dc-import>
+</section>
+<p style="flex: 1 1 100%; margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #555A61">Conteúdo educativo. Não substitui orientação médica.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"cena":{"editor":"enum","options":["sinais","fv","massagem","assistolia","pulso"],"default":"assistolia"},"ir":{"editor":null},"origem":{"editor":null},"aoEscolher":{"editor":null},"nivel":{"editor":null},"tempo":{"editor":null},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  // Movimento: o estilo final fica no elemento; aqui só entra o caminho até ele.
+  pegar = (el) => { if (el) this.el = el; };
+  calmo() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  mover(el, quadros, op) {
+    if (!el || !el.animate || this.calmo()) return null;
+    return el.animate(quadros, { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards', ...op });
+  }
+  achar(sel) { return this.el ? [...this.el.querySelectorAll(sel)] : []; }
+  surgir(lista, atraso = 60) {
+    lista.forEach((e, i) => this.mover(e, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: atraso + i * 75 }));
+  }
+  voar(alvo, de, duration = 680) {
+    if (!alvo || !de) return;
+    const a = alvo.getBoundingClientRect(), k = a.width / alvo.offsetWidth || 1;
+    if (!a.width) return;
+    this.mover(alvo, [
+      { transformOrigin: '0 0', transform: 'translate(' + (de.left - a.left) / k + 'px,' + (de.top - a.top) / k + 'px) scale(' + de.width / a.width + ')' },
+      { transformOrigin: '0 0', transform: 'none' }
+    ], { duration, easing: 'cubic-bezier(.5,0,.15,1)' });
+  }
+  entrar() {
+    const o = this.props.origem;
+    this.surgir(this.achar('[data-entra]'), o ? 260 : 60);
+    if (o) this.voar(this.achar('[data-voo]')[0], o);
+  }
+  // No protótipo contínuo a tela pede a troca; sozinha, o link comum funciona.
+  link(arquivo) { return this.props.ir ? '#' : arquivo + '.dc.html'; }
+  ida(tela, dados, voo) {
+    return (ev) => {
+      if (!this.props.ir) return;
+      ev.preventDefault();
+      const card = ev.currentTarget.closest('article');
+      const de = voo === false ? null : (card && card.querySelector('[data-voo]')) || this.achar('[data-voo="tela"]')[0];
+      this.props.ir(tela, dados, de);
+    };
+  }
+  componentDidMount() { this.entrar(); }
+  state = { nivel: null, fixado: false };
+  renderVals() {
+    const s = this.state, cena = this.props.cena ?? 'assistolia', nivel = s.nivel ?? this.props.nivel ?? 'Curioso';
+    return { pegar: this.pegar, hrefVer: this.link('Assistir'), irVer: this.ida('Assistir', {}, false),
+      cena, nivel, tempo: this.props.tempo ?? { sinais: '0:52', fv: '2:21', massagem: '3:48', assistolia: '5:12', pulso: '7:26' }[cena],
+      niveis: ['Curioso', 'Estudante'].map((nome) => ({ nome, ativo: nome === nivel, fundo: nome === nivel ? '#2F5FD0' : 'transparent', cor: nome === nivel ? '#FFFFFF' : '#1E2227', escolher: () => { this.setState({ nivel: nome }); this.props.aoEscolher?.({ nivel: nome }); } })),
+      fixado: s.fixado, fixar: () => this.setState({ fixado: !s.fixado }), textoFixar: s.fixado ? 'Soltar' : 'Fixar',
+      bordaFixar: s.fixado ? '#DD5F1B' : '#1E2227', fundoFixar: s.fixado ? '#FBE6D8' : '#FCFBF8', corFixar: s.fixado ? '#A63F0B' : '#1E2227'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Início</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2F5FD0}a:hover{color:#1E2227}
+:focus-visible{outline:2px solid #2F5FD0;outline-offset:3px}
+button,a{transition:transform .14s,background-color .2s,border-color .2s}
+@media (prefers-reduced-motion:no-preference){button:active,a:active{transform:scale(.97)}.barra{transition:width .25s linear}}
+@media (prefers-reduced-motion:reduce){button,a{transition:none}}
+</style>
+</helmet>
+<div ref="{{ pegar }}" style="min-height: 100vh; box-sizing: border-box; background-color: #F5F3EE; background-image: radial-gradient(circle at 1px 1px, rgba(30,34,39,.1) 1px, transparent 0); background-size: 22px 22px; color: #1E2227; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; font-size: 17px; line-height: 1.5">
+<header style="border-bottom: 1px solid #D3CEC3; background: #F5F3EE"><div style="box-sizing: border-box; max-width: 1200px; margin: 0 auto; padding: 18px 24px; display: flex; align-items: center; gap: 10px; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 13px; letter-spacing: .12em; text-transform: uppercase"><span style="width: 9px; height: 9px; border-radius: 50%; background: #DD5F1B; box-shadow: 0 0 0 3px #FBE6D8"></span>Hub de ensino</div></header>
+<main style="box-sizing: border-box; max-width: 1200px; margin: 0 auto; padding: 52px 24px 48px; display: flex; flex-direction: column; gap: 36px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 24px 48px">
+<h1 data-entra="" style="flex: 999 1 560px; margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: clamp(46px, 7vw, 92px); line-height: .98; letter-spacing: -.01em; text-wrap: balance">Assista ao vídeo.<br>Entenda <em style="color: #DD5F1B">a cena.</em></h1>
+<p data-entra="" style="flex: 1 1 260px; max-width: 320px; margin: 0 0 8px; padding-left: 18px; border-left: 2px dashed #DD5F1B; font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-size: 24px; line-height: 1.2; color: #B4480F">O vídeo toca. Ao lado, a explicação, o desenho e o mapa do assunto.</p>
+</div>
+<section data-entra="" aria-label="Novo vídeo" style="background: #FCFBF8; border: 1.5px solid #1E2227; border-radius: 10px; box-shadow: 6px 6px 0 #E2E9FB">
+<div style="padding: 26px 28px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1.5px dashed #D3CEC3">
+<label for="link" style="font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px; letter-spacing: .06em; text-transform: uppercase">Cole o link de um vídeo do YouTube</label>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<input id="link" type="url" value="{{ link }}" onChange="{{ digitar }}" placeholder="https://www.youtube.com/watch?v=…" aria-describedby="erro-link" style="flex: 999 1 280px; min-width: 0; height: 68px; box-sizing: border-box; padding: 0 22px; border: 2px solid {{ bordaCampo }}; border-radius: 8px; background: #FFFFFF; color: #1E2227; font-family: 'IBM Plex Mono', monospace; font-size: 19px">
+<sc-if value="{{ podeIr }}" hint-placeholder-val="{{ true }}">
+<a href="{{ hrefPrep }}" onClick="{{ irPrep }}" style="flex: 1 1 190px; height: 68px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #1E2227; color: #FCFBF8; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 18px; text-decoration: none">Começar</a>
+</sc-if>
+<sc-if value="{{ naoPodeIr }}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{ conferir }}" style="flex: 1 1 190px; height: 68px; border: 0; border-radius: 8px; background: #1E2227; color: #FCFBF8; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 18px; cursor: pointer">Começar</button>
+</sc-if>
+</div>
+<div id="erro-link" aria-live="polite">
+<sc-if value="{{ erroInvalido }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 4px 0 0; display: flex; gap: 12px; padding: 14px 16px; border: 1.5px dashed #C23B22; border-radius: 8px; background: #FFF3F0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C23B22" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9.5"></circle><path d="M12 7v6M12 16.6v.1"></path></svg><span><strong>Este link não é de um vídeo do YouTube.</strong> Confira se ele começa com youtube.com ou youtu.be e cole de novo.</span></p>
+</sc-if>
+<sc-if value="{{ erroBloqueado }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 4px 0 0; display: flex; gap: 12px; padding: 14px 16px; border: 1.5px dashed #C23B22; border-radius: 8px; background: #FFF3F0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C23B22" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9.5"></circle><path d="M5.5 5.5l13 13"></path></svg><span><strong>Este vídeo só pode ser visto no próprio YouTube.</strong> O dono não permite exibir em outros sites. Tente outro vídeo sobre o mesmo assunto.</span></p>
+</sc-if>
+</div>
+</div>
+<div style="padding: 24px 28px 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 24px 32px">
+<sc-for list="{{ grupos }}" as="g" hint-placeholder-count="2">
+<fieldset style="margin: 0; padding: 0; border: 0; min-width: 0">
+<legend style="padding: 0 0 10px; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px; letter-spacing: .06em; text-transform: uppercase">{{ g.titulo }}</legend>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{ g.opcoes }}" as="o" hint-placeholder-count="2">
+<label style="box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border: 1.5px solid {{ o.borda }}; border-radius: 8px; background: {{ o.fundo }}; cursor: pointer">
+<span style="display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px; color: {{ o.cor }}"><input type="radio" name="{{ g.nome }}" checked="{{ o.ativo }}" onChange="{{ o.escolher }}" style="width: 18px; height: 18px; margin: 0; accent-color: #2F5FD0">{{ o.nome }}</span>
+<span style="font-size: 15px; line-height: 1.4; color: #555A61">{{ o.texto }}</span>
+</label>
+</sc-for>
+</div>
+</fieldset>
+</sc-for>
+</div>
+</section>
+<svg viewBox="0 0 1152 110" aria-hidden="true" style="display: block; width: 100%; height: auto"><path data-linha="" d="M0 74H90q10-16 20 0h14l5 8 10-66 12 80 7-22h18q15-24 30 0H300q10-16 20 0h14l5 8 10-66 12 80 7-22h18q15-24 30 0H576" fill="none" stroke="#DD5F1B" stroke-width="2.6" stroke-linejoin="round"></path><path data-linha="" d="M576 74C660 74 690 12 744 12S810 100 870 100S940 12 996 12S1060 74 1152 74" fill="none" stroke="#2F5FD0" stroke-width="2.6"></path><path d="M576 74H1152" stroke="#8E9297" stroke-width="1.2" stroke-dasharray="3 5"></path></svg>
+<section style="display: flex; flex-direction: column; gap: 20px">
+<h2 data-entra="" style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 42px; line-height: 1.05">Vídeos já <em style="color: #DD5F1B">estudados</em></h2>
+<sc-if value="{{ temVideos }}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 20px">
+<article data-entra="" style="display: flex; flex-direction: column; background: #FCFBF8; border: 1.5px solid #1E2227; border-radius: 10px; overflow: hidden">
+<div data-voo="card" style="aspect-ratio: 16 / 9; overflow: hidden"><dc-import name="Cena" tipo="medica" ritmo="fv" hint-size="100%,210px"></dc-import></div>
+<div style="flex: 1; padding: 16px 18px 12px; display: flex; flex-direction: column; gap: 4px">
+<h3 style="margin: 0; font-weight: 600; font-size: 18px; line-height: 1.3">Parada cardíaca no pronto-socorro</h3>
+<p style="margin: 0 0 8px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #555A61">Parou em 2:21 de 8:42</p>
+<a href="{{ hrefRet }}" onClick="{{ irRet }}" style="margin-top: auto; min-height: 44px; display: flex; align-items: center; border-top: 1px dashed #D3CEC3; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 15px">Retomar</a>
+</div>
+</article>
+<article data-entra="" style="display: flex; flex-direction: column; background: #FCFBF8; border: 1.5px solid #1E2227; border-radius: 10px; overflow: hidden">
+<div data-voo="card" style="aspect-ratio: 16 / 9; overflow: hidden"><dc-import name="Cena" tipo="lousa" hint-size="100%,210px"></dc-import></div>
+<div style="flex: 1; padding: 16px 18px 12px; display: flex; flex-direction: column; gap: 4px">
+<h3 style="margin: 0; font-weight: 600; font-size: 18px; line-height: 1.3">Como achar as raízes de uma parábola</h3>
+<p style="margin: 0 0 8px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #555A61">Parou em 3:10 de 6:05</p>
+<a href="{{ hrefMat }}" onClick="{{ irMat }}" style="margin-top: auto; min-height: 44px; display: flex; align-items: center; border-top: 1px dashed #D3CEC3; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 15px">Retomar</a>
+</div>
+</article>
+<article data-entra="" style="display: flex; flex-direction: column; background: #FCFBF8; border: 1.5px solid #1E2227; border-radius: 10px; overflow: hidden">
+<div data-voo="card" style="aspect-ratio: 16 / 9; overflow: hidden"><dc-import name="Cena" tipo="torax" hint-size="100%,210px"></dc-import></div>
+<div style="flex: 1; padding: 16px 18px 12px; display: flex; flex-direction: column; gap: 4px">
+<h3 style="margin: 0; font-weight: 600; font-size: 18px; line-height: 1.3">Pneumotórax: quando o pulmão murcha</h3>
+<p style="margin: 0 0 8px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #555A61">Assistido até o fim</p>
+<a href="{{ hrefRev }}" onClick="{{ irRev }}" style="margin-top: auto; min-height: 44px; display: flex; align-items: center; border-top: 1px dashed #D3CEC3; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 15px">Revisar</a>
+</div>
+</article>
+</div>
+</sc-if>
+<sc-if value="{{ semVideos }}" hint-placeholder-val="{{ false }}">
+<div style="box-sizing: border-box; padding: 32px; background: #FCFBF8; border: 1.5px dashed #6A6E74; border-radius: 10px; display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-size: 30px; line-height: 1.1">Nenhum vídeo por aqui ainda.</p>
+<p style="margin: 0; max-width: 60ch; color: #555A61">Cole um link lá em cima para começar. Cada vídeo que você assistir fica guardado aqui, com a revisão pronta.</p>
+</div>
+</sc-if>
+</section>
+<footer style="padding-top: 16px; border-top: 1.5px solid #1E2227; font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #555A61">Conteúdo educativo. Não substitui orientação médica.</footer>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"estado":{"editor":"enum","options":["normal","primeira visita","link inválido","vídeo bloqueado"],"default":"normal"},"ir":{"editor":null},"origem":{"editor":null},"aoEscolher":{"editor":null},"nivel":{"editor":null},"momento":{"editor":null},"$preview":{"width":1440,"height":1380}}'>
+class Component extends DCLogic {
+  // Movimento: o estilo final fica no elemento; aqui só entra o caminho até ele.
+  pegar = (el) => { if (el) this.el = el; };
+  calmo() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  mover(el, quadros, op) {
+    if (!el || !el.animate || this.calmo()) return null;
+    return el.animate(quadros, { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards', ...op });
+  }
+  achar(sel) { return this.el ? [...this.el.querySelectorAll(sel)] : []; }
+  surgir(lista, atraso = 60) {
+    lista.forEach((e, i) => this.mover(e, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: atraso + i * 75 }));
+  }
+  voar(alvo, de, duration = 680) {
+    if (!alvo || !de) return;
+    const a = alvo.getBoundingClientRect(), k = a.width / alvo.offsetWidth || 1;
+    if (!a.width) return;
+    this.mover(alvo, [
+      { transformOrigin: '0 0', transform: 'translate(' + (de.left - a.left) / k + 'px,' + (de.top - a.top) / k + 'px) scale(' + de.width / a.width + ')' },
+      { transformOrigin: '0 0', transform: 'none' }
+    ], { duration, easing: 'cubic-bezier(.5,0,.15,1)' });
+  }
+  entrar() {
+    const o = this.props.origem;
+    this.surgir(this.achar('[data-entra]'), o ? 260 : 60);
+    if (o) this.voar(this.achar('[data-voo]')[0], o);
+  }
+  // No protótipo contínuo a tela pede a troca; sozinha, o link comum funciona.
+  link(arquivo) { return this.props.ir ? '#' : arquivo + '.dc.html'; }
+  ida(tela, dados, voo) {
+    return (ev) => {
+      if (!this.props.ir) return;
+      ev.preventDefault();
+      const card = ev.currentTarget.closest('article');
+      const de = voo === false ? null : (card && card.querySelector('[data-voo]')) || this.achar('[data-voo="tela"]')[0];
+      this.props.ir(tela, dados, de);
+    };
+  }
+  componentDidMount() {
+    this.entrar();
+    this.achar('[data-linha]').forEach((e, i) => {
+      if (this.calmo()) return;
+      e.setAttribute('pathLength', '1');
+      this.mover(e, [{ strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }], { duration: 1300, delay: 500 + i * 1200, easing: i ? 'cubic-bezier(.2,.6,.3,1)' : 'linear' });
+    });
+  }
+  state = { nivel: null, momento: null, link: null, erro: null };
+  renderVals() {
+    const e = this.props.estado ?? 'normal', s = this.state;
+    const inicial = { 'primeira visita': '', 'link inválido': 'www.meusvideos.com/aula-12', 'vídeo bloqueado': 'https://youtu.be/exemplo' }[e] ?? 'https://www.youtube.com/watch?v=exemplo';
+    const link = s.link ?? inicial;
+    const valido = /(youtube\.com|youtu\.be)\//.test(link);
+    const erroInvalido = s.erro === 'invalido' || (e === 'link inválido' && s.link === null);
+    const erroBloqueado = e === 'vídeo bloqueado' && s.link === null;
+    const podeIr = valido && !erroBloqueado;
+    const grupo = (titulo, nome, ops) => ({ titulo, nome, opcoes: ops.map(([n, texto]) => {
+      const ativo = (s[nome] ?? this.props[nome] ?? ops[0][0]) === n;
+      return { nome: n, texto, ativo, borda: ativo ? '#2F5FD0' : '#D3CEC3', fundo: ativo ? '#E2E9FB' : '#F5F3EE', cor: ativo ? '#2450B5' : '#1E2227', escolher: () => { this.setState({ [nome]: n }); this.props.aoEscolher?.({ [nome]: n }); } };
+    }) });
+    return { pegar: this.pegar, 
+      hrefPrep: this.link('Preparacao'), irPrep: this.ida('Preparacao', { materia: 'medicina', t: 0 }, false),
+      hrefRet: this.link('Assistir'), irRet: this.ida('Assistir', { materia: 'medicina', t: 141 }),
+      hrefMat: this.link('AssistirMatematica'), irMat: this.ida('Assistir', { materia: 'matematica', t: 190 }),
+      hrefRev: this.link('Revisao'), irRev: this.ida('Revisao', { materia: 'medicina' }, false),
+      link, podeIr, naoPodeIr: !podeIr, erroInvalido, erroBloqueado,
+      bordaCampo: erroInvalido || erroBloqueado ? '#C23B22' : '#1E2227',
+      digitar: (ev) => this.setState({ link: ev.target.value, erro: null }),
+      conferir: () => { if (!valido) this.setState({ erro: 'invalido' }); },
+      temVideos: e !== 'primeira visita', semVideos: e === 'primeira visita',
+      grupos: [
+        grupo('Seu nível', 'nivel', [['Curioso', 'Explicações curtas, sem termos difíceis.'], ['Estudante', 'Termos técnicos, mais detalhes e perguntas.']]),
+        grupo('Quando aprender', 'momento', [['Ao vivo', 'Os painéis acompanham o vídeo.'], ['No final', 'Só o vídeo. A revisão abre depois.']])
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

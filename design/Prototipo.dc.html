@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Protótipo animado</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2F5FD0}a:hover{color:#1E2227}
+</style>
+</helmet>
+<div ref="{{ pegar }}" style="min-height: 100vh; overflow-x: hidden; background-color: #F5F3EE; background-image: radial-gradient(circle at 1px 1px, rgba(30,34,39,.1) 1px, transparent 0); background-size: 22px 22px">
+<sc-if value="{{ emMain }}" hint-placeholder-val="{{ true }}"></sc-if>
+<sc-if value="{{ emPreparacao }}" hint-placeholder-val="{{ false }}"><dc-import name="Preparacao" nivel="{{ nivel }}" momento="{{ momento }}" ir="{{ ir }}" origem="{{ origem }}" ao-escolher="{{ aoEscolher }}" hint-size="100%,1000px"></dc-import></sc-if>
+<sc-if value="{{ emAssistir }}" hint-placeholder-val="{{ false }}"><dc-import name="Assistir" nivel="{{ nivel }}" momento="{{ momento }}" materia="{{ materia }}" inicio="{{ t }}" ir="{{ ir }}" origem="{{ origem }}" ao-escolher="{{ aoEscolher }}" hint-size="100%,1000px"></dc-import></sc-if>
+<sc-if value="{{ emPaineis }}" hint-placeholder-val="{{ false }}"><dc-import name="Paineis" nivel="{{ nivel }}" cena="{{ cena }}" tempo="{{ tempo }}" ir="{{ ir }}" origem="{{ origem }}" ao-escolher="{{ aoEscolher }}" hint-size="100%,1000px"></dc-import></sc-if>
+<sc-if value="{{ emRevisao }}" hint-placeholder-val="{{ false }}"><dc-import name="Revisao" nivel="{{ nivel }}" materia="{{ materia }}" ir="{{ ir }}" origem="{{ origem }}" ao-escolher="{{ aoEscolher }}" hint-size="100%,1000px"></dc-import></sc-if>
+<dc-import name="Main" estado="normal" nivel="{{ nivel }}" momento="{{ momento }}" ir="{{ ir }}" origem="{{ origem }}" ao-escolher="{{ aoEscolher }}" hint-size="100%,1000px" style="font-size: 16px; font-family: &quot;Times New Roman&quot;; font-weight: 400; font-style: normal; line-height: normal; letter-spacing: normal; color: rgb(0, 0, 0); text-align: start; text-transform: none; white-space: normal"></dc-import></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  state = { tela: 'Main', nivel: 'Curioso', momento: 'Ao vivo', materia: 'medicina', t: 0, cena: 'fv', tempo: '2:21', origem: null };
+  // Movimento: o estilo final fica no elemento; aqui só entra o caminho até ele.
+  pegar = (el) => { if (el) this.el = el; };
+  calmo() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  mover(el, quadros, op) {
+    if (!el || !el.animate || this.calmo()) return null;
+    return el.animate(quadros, { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards', ...op });
+  }
+  achar(sel) { return this.el ? [...this.el.querySelectorAll(sel)] : []; }
+  aoEscolher = (novo) => this.setState(novo);
+  // Sai o que não continua; o vídeo fica no lugar e voa para a tela seguinte.
+  ir = (tela, dados, voo) => {
+    if (this.indo) return;
+    this.indo = true;
+    const r = voo && voo.getBoundingClientRect();
+    const origem = r ? { left: r.left, top: r.top, width: r.width } : null;
+    const trocar = () => { this.indo = false; this.setState({ ...dados, tela, origem }, () => window.scrollTo(0, 0)); };
+    const saem = this.achar('[data-entra]').filter((e) => !voo || !e.contains(voo));
+    const fim = saem.map((e) => this.mover(e, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: 220, easing: 'ease-in', fill: 'forwards' })).filter(Boolean);
+    if (fim.length) this.troca = setTimeout(trocar, 230); else trocar();
+  };
+  componentWillUnmount() { clearTimeout(this.troca); }
+  renderVals() {
+    const s = this.state, v = { ...s, pegar: this.pegar, ir: this.ir, aoEscolher: this.aoEscolher };
+    ['Main', 'Preparacao', 'Assistir', 'Paineis', 'Revisao'].forEach((n) => { v['em' + n] = s.tela === n; });
+    return v;
+  }
+}
+</script>
+</body>
+</html>

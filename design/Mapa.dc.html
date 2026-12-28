@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mapa mental</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div ref="{{ pegar }}" style="width: 100%; display: flex; align-items: center; color: #1E2227; font-family: 'IBM Plex Mono', monospace; font-size: {{ corpo }}; line-height: 1.25">
+<div style="flex: none; width: 6.2em; box-sizing: border-box; padding: 0.7em 0.3em; border-radius: 0.5em; background: #1E2227; color: #FCFBF8; font-weight: 600; text-align: center">{{ raiz }}</div>
+<div style="flex: none; width: 0.8em; border-top: 1.5px dashed #8E9297"></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.7em; border-left: 1.5px dashed #8E9297">
+<sc-for list="{{ ramos }}" as="r" hint-placeholder-count="2">
+<div style="display: flex; align-items: center">
+<div style="flex: none; width: 0.8em; border-top: 1.5px dashed #8E9297"></div>
+<div data-no="" style="transition: background-color .5s, border-color .5s; flex: none; width: 7.4em; box-sizing: border-box; padding: 0.4em 0.2em; border: 1.5px solid {{ r.borda }}; border-radius: 0.5em; background: {{ r.fundo }}; text-align: center; font-weight: 600">{{ r.nome }}</div>
+<div style="flex: none; width: 0.8em; border-top: 1.5px dashed #8E9297"></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0.35em">
+<sc-for list="{{ r.folhas }}" as="f" hint-placeholder-count="2">
+<div data-no="" style="transition: background-color .5s, border-color .5s, color .5s; box-sizing: border-box; padding: 0.35em 0.6em; border: 1.5px solid {{ f.borda }}; border-radius: 0.4em; background: {{ f.fundo }}; color: {{ f.cor }}; font-weight: {{ f.peso }}">{{ f.nome }}</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"cena":{"editor":"enum","options":["sinais","fv","massagem","assistolia","pulso","equacao","delta","raizes"],"default":"fv"},"nivel":{"editor":"enum","options":["Curioso","Estudante"],"default":"Curioso"},"tamanho":{"editor":"enum","options":["medio","grande"],"default":"medio"},"completo":{"editor":"boolean","default":false},"$preview":{"width":480,"height":120}}'>
+class Component extends DCLogic {
+  // Movimento: o estilo final fica no elemento; aqui só entra o caminho até ele.
+  pegar = (el) => { if (el) this.el = el; };
+  calmo() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  mover(el, quadros, op) {
+    if (!el || !el.animate || this.calmo()) return null;
+    return el.animate(quadros, { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards', ...op });
+  }
+  achar(sel) { return this.el ? [...this.el.querySelectorAll(sel)] : []; }
+  componentDidMount() { this.brotar(300); }
+  componentDidUpdate() { this.brotar(350); }
+  // Só os ramos novos crescem; os que já estavam ficam quietos.
+  brotar(atraso) {
+    const antes = this.vistos ?? new Set(), nos = this.achar('[data-no]');
+    nos.filter((e) => !antes.has(e.textContent)).forEach((e, i) => this.mover(e, [{ opacity: 0, transform: 'scale(.7)', transformOrigin: '0 50%' }, { opacity: 1, transform: 'none', transformOrigin: '0 50%' }], { duration: 420, delay: atraso + i * 80 }));
+    this.vistos = new Set(nos.map((e) => e.textContent));
+  }
+  renderVals() {
+    const p = this.props, cena = p.cena ?? 'fv', est = p.nivel === 'Estudante', tudo = p.completo === true;
+    const contas = ['equacao', 'delta', 'raizes'], mat = contas.includes(cena);
+    const agora = (mat ? contas : ['sinais', 'fv', 'massagem', 'assistolia', 'pulso']).indexOf(cena);
+    // [nome, cena em que aparece, cena em que fica em destaque, só no Estudante]
+    const arvore = mat ? [
+      ['Forma', [['ax² + bx + c = 0', 0, 0]]],
+      ['Δ', [['Δ = 4', 1, 1], ['duas raízes', 1, -1]]],
+      ['Raízes', [['x = 1 e x = 3', 2, 2], ['cruza o eixo x', 2, -1]]]
+    ] : [
+      ['Sinais', [['Não responde', 0, 0], ['Não respira', 0, 0]]],
+      ['Ritmos', [[est ? 'Fibrilação ventricular' : 'Fibrilação', 1, 1], [est ? 'Assistolia' : 'Linha reta', 3, 3]]],
+      ['Tratamento', [['Choque', 1, -1], ['Massagem', 1, 2], ['Adrenalina', 3, -1, true]]],
+      ['Depois', [['Pulso de volta', 4, 4]]]
+    ];
+    const ramos = arvore.map(([nome, fs]) => {
+      let tem = false;
+      const folhas = fs.filter((f) => (tudo || f[1] <= agora) && (!f[3] || est)).map((f) => {
+        const on = !tudo && f[2] === agora;
+        tem = tem || on;
+        return { nome: f[0], borda: on ? '#2F5FD0' : '#D3CEC3', fundo: on ? '#2F5FD0' : '#F5F3EE', cor: on ? '#FFFFFF' : '#1E2227', peso: on ? 600 : 400 };
+      });
+      return { nome, folhas, borda: tem ? '#2F5FD0' : '#1E2227', fundo: tem ? '#E2E9FB' : '#FCFBF8' };
+    }).filter((r) => r.folhas.length);
+    return { pegar: this.pegar,  raiz: mat ? 'Equação do 2º grau' : 'Parada cardíaca', ramos, corpo: p.tamanho === 'grande' ? '19px' : '13px' };
+  }
+}
+</script>
+</body>
+</html>

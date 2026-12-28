@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Diagrama</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div ref="{{ pegar }}" style="width: 100%; background: #FCFBF8; color: #1E2227; font-family: 'IBM Plex Mono', monospace">
+<sc-if value="{{ fv }}" hint-placeholder-val="{{ true }}">
+<svg viewBox="0 0 360 204" role="img" aria-label="Traçado do ritmo normal, regular, acima do traçado da fibrilação ventricular, desorganizado" style="display: block; width: 100%" font-size="12" fill="#1E2227">
+<text x="2" y="16" font-weight="600" font-size="13">Ritmo normal</text>
+<path data-traco="" d="{{ normal }}" transform="translate(0 34)" fill="none" stroke="#2F5FD0" stroke-width="2.2" stroke-linejoin="round"></path>
+<sc-if value="{{ estudante }}" hint-placeholder-val="{{ false }}"><g font-size="11" font-weight="600" text-anchor="middle"><text x="134" y="62">P</text><text x="160" y="38">QRS</text><text x="172" y="62">T</text></g><text x="358" y="16" text-anchor="end" fill="#555A61">ondas organizadas</text></sc-if>
+<sc-if value="{{ curioso }}" hint-placeholder-val="{{ true }}"><text x="358" y="16" text-anchor="end" fill="#555A61">bombeia sangue</text></sc-if>
+<path d="M0 102H360" stroke="#D3CEC3" stroke-dasharray="4 4"></path>
+<text x="2" y="124" font-weight="600" font-size="13" fill="#B4480F">Fibrilação</text>
+<path data-traco="" d="{{ tremido }}" transform="translate(0 126)" fill="none" stroke="#DD5F1B" stroke-width="2.6" stroke-linejoin="round"></path>
+<sc-if value="{{ estudante }}" hint-placeholder-val="{{ false }}"><text x="358" y="124" text-anchor="end" fill="#555A61">sem P, QRS ou T definidos</text></sc-if>
+<sc-if value="{{ curioso }}" hint-placeholder-val="{{ true }}"><text x="358" y="124" text-anchor="end" fill="#555A61">treme, não bombeia</text></sc-if>
+</svg>
+</sc-if>
+<sc-if value="{{ sinais }}" hint-placeholder-val="{{ false }}">
+<svg viewBox="0 0 360 204" role="img" aria-label="Três passos: não responde, não respira normalmente, chame o 192 e comece a massagem" style="display: block; width: 100%" font-size="13" fill="#1E2227">
+<g fill="#FCFBF8" stroke="#1E2227" stroke-width="1.5"><rect x="28" y="6" width="304" height="46" rx="7"></rect><rect x="28" y="78" width="304" height="46" rx="7"></rect></g><rect x="28" y="150" width="304" height="48" rx="7" fill="#2F5FD0"></rect>
+<g fill="none" stroke="#DD5F1B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M180 56v16m-5-5l5 5 5-5M180 128v16m-5-5l5 5 5-5"></path></g>
+<g font-weight="600" text-anchor="middle"><text x="180" y="34">Não responde</text><text x="180" y="106">Não respira normalmente</text><text x="180" y="179" fill="#FCFBF8">Chame o 192 e comece a massagem</text></g>
+</svg>
+</sc-if>
+<sc-if value="{{ massagem }}" hint-placeholder-val="{{ false }}">
+<svg viewBox="0 0 360 204" role="img" aria-label="Gráfico das compressões: afundar de 5 a 6 centímetros, de 100 a 120 vezes por minuto, deixando o tórax voltar" style="display: block; width: 100%" font-size="12" fill="#1E2227">
+<text x="2" y="16" font-weight="600" font-size="13">100 a 120 compressões por minuto</text>
+<text x="358" y="46" text-anchor="end" fill="#555A61">o tórax volta por completo</text>
+<path d="M2 56H358" stroke="#1E2227" stroke-width="1.2" stroke-dasharray="4 4"></path><rect x="2" y="120" width="356" height="16" fill="#E2E9FB"></rect>
+<path data-traco="" d="M2 56C14 56 14 128 26 128S38 56 50 56S62 128 74 128S86 56 98 56S110 128 122 128S134 56 146 56S158 128 170 128S182 56 194 56S206 128 218 128S230 56 242 56S254 128 266 128S278 56 290 56S302 128 314 128S326 56 338 56" fill="none" stroke="#DD5F1B" stroke-width="2.6"></path>
+<text x="2" y="160" font-weight="600" font-size="13" fill="#2450B5">Afundar 5 a 6 cm</text><text x="2" y="184" fill="#555A61">O coração se enche entre uma e outra.</text>
+</svg>
+</sc-if>
+<sc-if value="{{ assistolia }}" hint-placeholder-val="{{ false }}">
+<svg viewBox="0 0 360 204" role="img" aria-label="Fibrilação pode receber choque. Linha reta não recebe choque" style="display: block; width: 100%" font-size="12" fill="#1E2227">
+<text x="2" y="18" font-weight="600" font-size="13">Fibrilação</text><path data-traco="" d="{{ tremido }}" transform="translate(0 20)" fill="none" stroke="#2F5FD0" stroke-width="2.2" stroke-linejoin="round"></path>
+<rect x="246" y="2" width="112" height="24" rx="12" fill="#2F5FD0"></rect><path d="M257 14l4 4 8-8" fill="none" stroke="#FCFBF8" stroke-width="2.2" stroke-linecap="round"></path><text x="276" y="18" font-weight="600" fill="#FCFBF8">Choque sim</text>
+<path d="M0 102H360" stroke="#D3CEC3" stroke-dasharray="4 4"></path>
+<text x="2" y="126" font-weight="600" font-size="13" fill="#B4480F">{{ nomeReta }}</text><path data-traco="" d="M0 164q60-4 120 0t120 0 120 0" fill="none" stroke="#DD5F1B" stroke-width="2.6"></path>
+<rect x="246" y="111" width="112" height="24" rx="12" fill="#FCFBF8" stroke="#DD5F1B" stroke-width="1.5" stroke-dasharray="4 3"></rect><path d="M258 118l10 10M268 118l-10 10" stroke="#B4480F" stroke-width="2.2" stroke-linecap="round"></path><text x="276" y="127" font-weight="600" fill="#B4480F">Choque não</text>
+<sc-if value="{{ estudante }}" hint-placeholder-val="{{ false }}"><text x="2" y="194" fill="#555A61">Conduta: compressões e adrenalina</text></sc-if>
+</svg>
+</sc-if>
+<sc-if value="{{ pulso }}" hint-placeholder-val="{{ false }}">
+<svg viewBox="0 0 360 204" role="img" aria-label="Linha reta seguida pelo retorno de batimentos regulares" style="display: block; width: 100%" font-size="12" fill="#1E2227">
+<text x="2" y="30" font-weight="600" font-size="13" fill="#B4480F">Sem pulso</text><text x="134" y="30" font-weight="600" font-size="13" fill="#2450B5">Pulso de volta</text>
+<path data-traco="" d="M0 110q60-4 120 0" fill="none" stroke="#DD5F1B" stroke-width="2.6"></path><path d="M120 14V180" stroke="#1E2227" stroke-width="1.2" stroke-dasharray="4 4"></path>
+<path data-traco="" d="{{ normalCurto }}" transform="translate(120 70)" fill="none" stroke="#2F5FD0" stroke-width="2.4" stroke-linejoin="round"></path>
+<sc-if value="{{ curioso }}" hint-placeholder-val="{{ true }}"><text x="134" y="160" fill="#555A61">O coração volta a bombear.</text></sc-if>
+<sc-if value="{{ estudante }}" hint-placeholder-val="{{ false }}"><text x="134" y="156" fill="#555A61">Ritmo organizado com pulso:</text><text x="134" y="174" fill="#555A61">o traçado sozinho não basta.</text></sc-if>
+</svg>
+</sc-if>
+<sc-if value="{{ delta }}" hint-placeholder-val="{{ false }}">
+<svg viewBox="0 0 360 204" role="img" aria-label="Delta igual a 16 menos 12, que dá 4. Positivo: duas raízes" style="display: block; width: 100%" font-size="15" fill="#1E2227" text-anchor="middle">
+<text x="180" y="34">Δ = b² − 4ac</text><text x="180" y="72">Δ = (−4)² − 4·1·3</text><text x="180" y="110">Δ = 16 − 12</text><rect x="110" y="130" width="140" height="48" rx="7" fill="#E2E9FB" stroke="#2F5FD0" stroke-width="1.5"></rect><text x="180" y="160" font-size="19" font-weight="600" fill="#2450B5">Δ = 4</text>
+</svg>
+</sc-if>
+<sc-if value="{{ grafico }}" hint-placeholder-val="{{ false }}">
+<svg viewBox="0 0 360 204" role="img" aria-label="{{ altGrafico }}" style="display: block; width: 100%" font-size="13" fill="#1E2227">
+<path d="M40 126H334M100 14V196" stroke="#1E2227" stroke-width="1.4"></path><path data-traco="" d="M100 36Q200 276 300 36" fill="none" stroke="#2F5FD0" stroke-width="2.6"></path><g font-weight="600"><text x="342" y="131">x</text><text x="82" y="24">y</text></g>
+<sc-if value="{{ raizes }}" hint-placeholder-val="{{ true }}"><g fill="#DD5F1B"><circle data-ponto="" cx="150" cy="126" r="6"></circle><circle data-ponto="" cx="250" cy="126" r="6"></circle></g><g font-weight="600" fill="#B4480F"><text x="162" y="116">x = 1</text><text x="262" y="148">x = 3</text></g></sc-if>
+<sc-if value="{{ vertice }}" hint-placeholder-val="{{ false }}"><circle cx="200" cy="156" r="4" fill="#1E2227"></circle><text x="200" y="180" text-anchor="middle" font-size="12" fill="#555A61">vértice (2, −1)</text></sc-if>
+</svg>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"cena":{"editor":"enum","options":["sinais","fv","massagem","assistolia","pulso","equacao","delta","raizes"],"default":"fv"},"nivel":{"editor":"enum","options":["Curioso","Estudante"],"default":"Curioso"},"$preview":{"width":480,"height":272}}'>
+class Component extends DCLogic {
+  // Movimento: o estilo final fica no elemento; aqui só entra o caminho até ele.
+  pegar = (el) => { if (el) this.el = el; };
+  calmo() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  mover(el, quadros, op) {
+    if (!el || !el.animate || this.calmo()) return null;
+    return el.animate(quadros, { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards', ...op });
+  }
+  achar(sel) { return this.el ? [...this.el.querySelectorAll(sel)] : []; }
+  chave() { return (this.props.cena ?? 'fv') + this.props.nivel; }
+  componentDidMount() { this.vista = this.chave(); this.desenhar(260); }
+  componentDidUpdate() { if (this.vista !== this.chave()) { this.vista = this.chave(); this.desenhar(180); } }
+  // O traço se desenha da esquerda para a direita, um depois do outro.
+  desenhar(atraso) {
+    if (this.calmo()) return;
+    this.achar('svg').forEach((e) => this.mover(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 420 }));
+    const tracos = this.achar('[data-traco]');
+    tracos.forEach((e, i) => {
+      e.setAttribute('pathLength', '1');
+      this.mover(e, [{ strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }], { duration: 1300, delay: atraso + i * 520, easing: 'cubic-bezier(.4,.1,.4,1)' });
+    });
+    this.achar('[data-ponto]').forEach((e, i) => this.mover(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: atraso + 1000 + i * 160 }));
+  }
+  renderVals() {
+    const c = this.props.cena ?? 'fv', est = this.props.nivel === 'Estudante';
+    const bat = 'h10q4-7 8 0h5l2 4 4-32 4 36 2-8h7q6-11 12 0h6';
+    let tremido = 'M0 44';
+    for (let x = 3; x <= 360; x += 3) tremido += ' L' + x + ' ' + (44 + 14 * Math.sin(x / 5.2) * (0.6 + 0.4 * Math.sin(x / 23)) + 7 * Math.sin(x / 3.1 + 1)).toFixed(1);
+    const v = { pegar: this.pegar, estudante: est, curioso: !est, normal: 'M0 40' + bat.repeat(6), normalCurto: 'M0 40' + bat.repeat(4), tremido, nomeReta: est ? 'Assistolia' : 'Linha reta' };
+    ['sinais', 'fv', 'massagem', 'assistolia', 'pulso', 'delta', 'raizes'].forEach((k) => { v[k] = k === c; });
+    v.grafico = c === 'raizes' || c === 'equacao';
+    v.vertice = est && c === 'raizes';
+    v.altGrafico = c === 'raizes' ? 'Parábola que corta o eixo x em 1 e em 3' : 'Parábola aberta para cima';
+    return v;
+  }
+}
+</script>
+</body>
+</html>

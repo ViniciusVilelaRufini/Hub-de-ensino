@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Explicação da cena</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div ref="{{ pegar }}" style="width: 100%; display: flex; flex-direction: column; gap: 0.6em; color: #1E2227; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; font-size: {{ corpo }}; line-height: 1.45">
+<h3 data-parte="0" style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 1.75em; line-height: 1.06; text-wrap: balance">{{ titulo }}</h3>
+<p data-parte="1" style="margin: 0; text-wrap: pretty">{{ texto }}</p>
+<sc-if value="{{ temReal }}" hint-placeholder-val="{{ true }}">
+<div data-parte="3" style="box-sizing: border-box; margin-top: 0.2em; padding: 0.7em 0.9em 0.8em; background: #FBE6D8; border: 2px dashed #DD5F1B; border-radius: 8px; display: flex; flex-direction: column; gap: 0.15em">
+<strong style="display: flex; align-items: center; gap: 0.4em; font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-weight: 400; font-size: 1.4em; line-height: 1.15; color: #A63F0B"><svg width="0.95em" height="0.95em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 3.5L22 20.5H2z"></path><path d="M12 10v4.5M12 17.4v.1"></path></svg>Na vida real</strong>
+<span style="text-wrap: pretty">{{ real }}</span>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"cena":{"editor":"enum","options":["sinais","fv","massagem","assistolia","pulso","equacao","delta","raizes"],"default":"fv"},"nivel":{"editor":"enum","options":["Curioso","Estudante"],"default":"Curioso"},"tamanho":{"editor":"enum","options":["medio","grande"],"default":"medio"},"$preview":{"width":480,"height":220}}'>
+class Component extends DCLogic {
+  // Movimento: o estilo final fica no elemento; aqui só entra o caminho até ele.
+  pegar = (el) => { if (el) this.el = el; };
+  calmo() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  mover(el, quadros, op) {
+    if (!el || !el.animate || this.calmo()) return null;
+    return el.animate(quadros, { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards', ...op });
+  }
+  achar(sel) { return this.el ? [...this.el.querySelectorAll(sel)] : []; }
+  chave() { return (this.props.cena ?? 'fv') + this.props.nivel; }
+  componentDidMount() { this.vista = this.chave(); }
+  componentDidUpdate() {
+    if (this.vista === this.chave()) return;
+    this.vista = this.chave();
+    // Título, texto e, por último, o aviso "Na vida real".
+    this.achar('[data-parte]').forEach((e) => this.mover(e, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: 110 * Number(e.dataset.parte) }));
+  }
+  renderVals() {
+    const base = {
+      sinais: ['Como saber que o coração parou', 'A pessoa não responde e não respira normalmente. É hora de pedir ajuda e começar a massagem.', 'Reconhecendo a parada cardíaca', 'Paciente irresponsivo, sem respiração normal e sem pulso central. A checagem de pulso não deve passar de 10 segundos; na dúvida, iniciam-se as compressões.', ''],
+      fv: ['O coração está tremendo', 'O coração treme em vez de bombear sangue. O choque tenta restaurar o ritmo.', 'Fibrilação ventricular', 'Na fibrilação ventricular, a atividade elétrica é desorganizada e o coração não bombeia sangue de forma eficaz. É um ritmo que pode receber choque. A assistolia, a “linha reta”, não é.', 'A massagem cardíaca também é essencial e deve ser interrompida o mínimo possível.'],
+      massagem: ['A massagem faz o papel do coração', 'Cada compressão empurra um pouco de sangue para o cérebro.', 'Compressões de qualidade', 'Em adultos: 100 a 120 por minuto, com 5 a 6 cm de profundidade e retorno completo do tórax. Elas mantêm a perfusão coronariana e cerebral.', ''],
+      assistolia: ['A linha reta não leva choque', 'Sem atividade elétrica, não há o que o choque reorganizar. O caminho é massagem e remédio.', 'Assistolia', 'Ausência de atividade elétrica ventricular. É um ritmo não chocável: a conduta é manter compressões, administrar adrenalina e buscar causas reversíveis.', 'A série erra aqui. Dar choque em uma linha reta não faz o coração voltar.'],
+      pulso: ['O coração voltou a bater', 'O pulso voltou, mas o cuidado continua. O corpo ainda está se recuperando.', 'Retorno da circulação espontânea', 'Há ritmo organizado com pulso palpável. Começam os cuidados pós-parada: controle de oxigenação, pressão e temperatura, e busca da causa.', 'É raro acordar conversando logo depois. A recuperação continua na UTI.'],
+      equacao: ['Uma equação que vira curva', 'Toda equação do 2º grau desenha uma parábola. Esta abre para cima.', 'Passo 1: identificar os coeficientes', 'Em x² − 4x + 3 = 0, temos a = 1, b = −4 e c = 3. Como a é positivo, a parábola abre para cima.', ''],
+      delta: ['Um número que diz quantas respostas há', 'Se o Δ é positivo, a curva cruza o eixo em dois pontos.', 'Passo 2: calcular o discriminante', 'Δ = b² − 4ac = 16 − 12 = 4. Como Δ é positivo, há duas raízes reais e distintas.', ''],
+      raizes: ['Onde a curva cruza a linha', 'As raízes são os pontos em que a parábola cruza o eixo x. Aqui, em 1 e em 3.', 'Passo 3: calcular as raízes', 'Com Δ = 4, temos x = (4 ± √4) / 2. Logo, x = 1 ou x = 3.', '']
+    };
+    const d = base[this.props.cena] ?? base.fv, est = this.props.nivel === 'Estudante';
+    return { pegar: this.pegar,  titulo: est ? d[2] : d[0], texto: est ? d[3] : d[1], real: d[4], temReal: !!d[4], corpo: this.props.tamanho === 'grande' ? '24px' : '16.5px' };
+  }
+}
+</script>
+</body>
+</html>

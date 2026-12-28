@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Revisão</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2F5FD0}a:hover{color:#1E2227}
+:focus-visible{outline:2px solid #2F5FD0;outline-offset:3px}
+button,a{transition:transform .14s,background-color .2s,border-color .2s}
+@media (prefers-reduced-motion:no-preference){button:active,a:active{transform:scale(.97)}.barra{transition:width .25s linear}}
+@media (prefers-reduced-motion:reduce){button,a{transition:none}}
+</style>
+</helmet>
+<div ref="{{ pegar }}" style="min-height: 100vh; box-sizing: border-box; background-color: #F5F3EE; background-image: radial-gradient(circle at 1px 1px, rgba(30,34,39,.1) 1px, transparent 0); background-size: 22px 22px; color: #1E2227; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; font-size: 17px; line-height: 1.5">
+<header style="border-bottom: 1px solid #D3CEC3; background: #F5F3EE"><div style="box-sizing: border-box; max-width: 1200px; margin: 0 auto; padding: 10px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px"><a href="{{ hrefIni }}" onClick="{{ irIni }}" style="margin-right: auto; min-height: 44px; display: flex; align-items: center; gap: 10px; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #1E2227; text-decoration: none"><span style="width: 9px; height: 9px; border-radius: 50%; background: #DD5F1B; box-shadow: 0 0 0 3px #FBE6D8"></span>Hub de ensino</a>
+<a href="{{ hrefVer }}" onClick="{{ irVer }}" style="min-height: 44px; display: flex; align-items: center; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px">Voltar ao vídeo</a>
+<div role="group" aria-label="Nível" style="display: flex; padding: 3px; border: 1.5px solid #1E2227; border-radius: 8px; background: #FCFBF8"><sc-for list="{{ niveis }}" as="o" hint-placeholder-count="2"><button type="button" aria-pressed="{{ o.ativo }}" onClick="{{ o.escolher }}" style="height: 44px; padding: 0 16px; border: 0; border-radius: 5px; background: {{ o.fundo }}; color: {{ o.cor }}; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px; cursor: pointer">{{ o.nome }}</button></sc-for></div></div></header>
+<main style="box-sizing: border-box; max-width: 1200px; margin: 0 auto; padding: 52px 24px 40px; display: flex; flex-direction: column; gap: 60px">
+<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 36px 48px; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<sc-if value="{{ medicina }}" hint-placeholder-val="{{ true }}"><h1 data-entra="" style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: clamp(44px, 5.4vw, 72px); line-height: .98; text-wrap: balance">Parada cardíaca no <em style="color: #DD5F1B">pronto-socorro</em></h1></sc-if>
+<sc-if value="{{ matematica }}" hint-placeholder-val="{{ false }}"><h1 data-entra="" style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: clamp(44px, 5.4vw, 72px); line-height: .98; text-wrap: balance">Como achar as raízes de <em style="color: #DD5F1B">uma parábola</em></h1></sc-if>
+<p data-entra="" style="margin: 0; font-size: 19px; color: #3F454C">{{ resumo }}</p>
+</div>
+<div data-entra="" style="padding: 20px 22px 24px; background: #FCFBF8; border: 1.5px solid #1E2227; border-radius: 10px; box-shadow: 6px 6px 0 #E2E9FB; display: flex; flex-direction: column; gap: 18px">
+<h2 style="margin: 0; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 14px; letter-spacing: .07em; text-transform: uppercase; color: #555A61">Mapa mental completo</h2>
+<dc-import name="Mapa" cena="{{ cenaMapa }}" nivel="{{ nivel }}" completo="{{ true }}" hint-size="100%,230px"></dc-import>
+</div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 22px">
+<h2 data-entra="" style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 48px; line-height: 1.03">Cena <em style="color: #DD5F1B">por cena</em></h2>
+<div style="background: #FCFBF8; border: 1.5px solid #1E2227; border-radius: 10px; overflow: hidden">
+<sc-for list="{{ cenas }}" as="c" hint-placeholder-count="5">
+<article data-entra="" style="padding: 28px; display: flex; flex-wrap: wrap; gap: 20px 36px; border-top: {{ c.linha }}">
+<a href="{{ hrefVer }}" onClick="{{ c.ir }}" aria-label="{{ c.rotulo }}" style="flex: none; align-self: flex-start; width: 118px; height: 48px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 9px; border: 1.5px solid #1E2227; border-radius: 8px; color: #1E2227; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 17px; text-decoration: none"><svg width="13" height="13" viewBox="0 0 16 16" fill="#2F5FD0" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"></path></svg>{{ c.tempo }}</a>
+<div style="flex: 1 1 340px; min-width: 0"><dc-import name="Explicacao" cena="{{ c.id }}" nivel="{{ nivel }}" hint-size="100%,220px"></dc-import></div>
+<div style="flex: 1 1 340px; min-width: 0; max-width: 440px"><dc-import name="Diagrama" cena="{{ c.id }}" nivel="{{ nivel }}" hint-size="100%,230px"></dc-import></div>
+</article>
+</sc-for>
+</div>
+</section>
+<sc-if value="{{ estudante }}" hint-placeholder-val="{{ true }}">
+<section style="display: flex; flex-direction: column; gap: 22px">
+<h2 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 48px; line-height: 1.03">Perguntas <em style="color: #DD5F1B">de revisão</em></h2>
+<sc-for list="{{ perguntas }}" as="q" hint-placeholder-count="3">
+<article data-pergunta="{{ q.n }}" style="padding: 24px 28px 26px; background: #FCFBF8; border: 1.5px solid #1E2227; border-radius: 10px; display: flex; flex-direction: column; gap: 16px">
+<h3 style="margin: 0; font-weight: 600; font-size: 20px; line-height: 1.35">{{ q.n }}. {{ q.texto }}</h3>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px">
+<sc-for list="{{ q.opcoes }}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{ o.escolher }}" aria-pressed="{{ o.escolhida }}" style="min-height: 56px; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; border: 1.5px {{ o.traco }} {{ o.borda }}; border-radius: 8px; background: {{ o.fundo }}; color: #1E2227; font: inherit; cursor: pointer"><span>{{ o.texto }}</span><span style="flex: none; font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 13px; color: {{ o.corMarca }}">{{ o.marca }}</span></button></sc-for>
+</div>
+<sc-if value="{{ q.respondida }}" hint-placeholder-val="{{ false }}"><p data-resposta="" aria-live="polite" style="margin: 0; padding-top: 14px; border-top: 1px dashed #D3CEC3; color: #3F454C; max-width: 75ch">{{ q.explicacao }}</p></sc-if>
+</article>
+</sc-for>
+</section>
+</sc-if>
+<footer style="padding-top: 16px; border-top: 1.5px solid #1E2227; font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #555A61">Conteúdo educativo. Não substitui orientação médica.</footer>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"nivel":{"editor":"enum","options":["Curioso","Estudante"],"default":"Estudante"},"ir":{"editor":null},"origem":{"editor":null},"aoEscolher":{"editor":null},"materia":{"editor":"enum","options":["medicina","matematica"],"default":"medicina"},"$preview":{"width":1440,"height":2920}}'>
+class Component extends DCLogic {
+  state = { nivel: null, resp: { 0: 0 } };
+  // Movimento: o estilo final fica no elemento; aqui só entra o caminho até ele.
+  pegar = (el) => { if (el) this.el = el; };
+  calmo() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  mover(el, quadros, op) {
+    if (!el || !el.animate || this.calmo()) return null;
+    return el.animate(quadros, { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards', ...op });
+  }
+  achar(sel) { return this.el ? [...this.el.querySelectorAll(sel)] : []; }
+  surgir(lista, atraso = 60) {
+    lista.forEach((e, i) => this.mover(e, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: atraso + i * 75 }));
+  }
+  voar(alvo, de, duration = 680) {
+    if (!alvo || !de) return;
+    const a = alvo.getBoundingClientRect(), k = a.width / alvo.offsetWidth || 1;
+    if (!a.width) return;
+    this.mover(alvo, [
+      { transformOrigin: '0 0', transform: 'translate(' + (de.left - a.left) / k + 'px,' + (de.top - a.top) / k + 'px) scale(' + de.width / a.width + ')' },
+      { transformOrigin: '0 0', transform: 'none' }
+    ], { duration, easing: 'cubic-bezier(.5,0,.15,1)' });
+  }
+  entrar() {
+    const o = this.props.origem;
+    this.surgir(this.achar('[data-entra]'), o ? 260 : 60);
+    if (o) this.voar(this.achar('[data-voo]')[0], o);
+  }
+  // No protótipo contínuo a tela pede a troca; sozinha, o link comum funciona.
+  link(arquivo) { return this.props.ir ? '#' : arquivo + '.dc.html'; }
+  ida(tela, dados, voo) {
+    return (ev) => {
+      if (!this.props.ir) return;
+      ev.preventDefault();
+      const card = ev.currentTarget.closest('article');
+      const de = voo === false ? null : (card && card.querySelector('[data-voo]')) || this.achar('[data-voo="tela"]')[0];
+      this.props.ir(tela, dados, de);
+    };
+  }
+  componentDidMount() { this.entrar(); }
+  componentDidUpdate() {
+    const q = this.respondeu; this.respondeu = null;
+    if (q) this.mover(this.achar('[data-pergunta="' + q + '"] [data-resposta]')[0], [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 420 });
+  }
+  renderVals() {
+    const nivel = this.state.nivel ?? this.props.nivel ?? 'Estudante', est = nivel === 'Estudante', resp = this.state.resp;
+    const mat = this.props.materia === 'matematica';
+    const seg = (x) => { const [m, r] = x.split(':'); return m * 60 + Number(r); };
+    const cenas = (mat ? [['equacao', '0:30'], ['delta', '1:45'], ['raizes', '3:00']] : [['sinais', '0:48'], ['fv', '2:15'], ['massagem', '3:40', true], ['assistolia', '5:05'], ['pulso', '7:20']]).filter((c) => est || !c[2]);
+    const resumo = mat
+      ? (est ? 'O vídeo resolve x² − 4x + 3 = 0 em três passos: identifica os coeficientes, calcula o discriminante e encontra as raízes, 1 e 3, onde a parábola cruza o eixo x.' : 'Toda equação do 2º grau desenha uma curva. O vídeo mostra como descobrir em que pontos ela cruza a linha do meio.')
+      : (est ? 'O vídeo acompanha uma parada em fibrilação ventricular, ritmo chocável, que evolui para assistolia, não chocável. As compressões atravessam todo o atendimento, até o retorno da circulação espontânea.' : 'O coração de um paciente para. A equipe faz massagem, dá um choque quando o coração treme e segue cuidando até o pulso voltar.');
+    const banco = mat ? [
+      ['Quanto vale o Δ de x² − 4x + 3 = 0?', ['4', '28', '−4'], 0, 'Δ = b² − 4ac = (−4)² − 4·1·3 = 16 − 12 = 4.'],
+      ['O que um Δ positivo indica?', ['Nenhuma raiz real', 'Uma raiz real dupla', 'Duas raízes reais distintas'], 2, 'Com Δ maior que zero, a parábola cruza o eixo x em dois pontos diferentes.'],
+      ['Quais são as raízes?', ['x = 1 e x = 3', 'x = −1 e x = −3', 'x = 2 e x = 4'], 0, 'x = (4 ± 2) / 2, ou seja, 1 e 3. A conferência: 1 − 4 + 3 = 0 e 9 − 12 + 3 = 0.']
+    ] : [
+      ['Qual destes ritmos pode receber choque?', ['Fibrilação ventricular', 'Assistolia', 'Ritmo normal com pulso'], 0, 'Na fibrilação há atividade elétrica desorganizada, e o choque tenta interrompê-la para que o ritmo se reorganize. Na assistolia não há atividade para reorganizar.'],
+      ['O monitor mostra assistolia. O que a equipe faz?', ['Aplica um choque', 'Mantém compressões e dá adrenalina', 'Espera o ritmo mudar'], 1, 'A assistolia não é chocável. A conduta é manter as compressões, administrar adrenalina e procurar causas reversíveis.'],
+      ['Qual é o ritmo das compressões em adultos?', ['60 a 80 por minuto', '100 a 120 por minuto', '140 a 160 por minuto'], 1, 'De 100 a 120 por minuto, com 5 a 6 cm de profundidade. Rápido demais, o coração não tem tempo de se encher.']
+    ];
+    return {
+      nivel, estudante: est,
+      niveis: ['Curioso', 'Estudante'].map((nome) => ({ nome, ativo: nome === nivel, fundo: nome === nivel ? '#2F5FD0' : 'transparent', cor: nome === nivel ? '#FFFFFF' : '#1E2227', escolher: () => { this.setState({ nivel: nome }); this.props.aoEscolher?.({ nivel: nome }); } })),
+      cenas: cenas.map(([id, tempo], i) => ({ id, tempo, ir: this.ida('Assistir', { t: seg(tempo) }, false), rotulo: 'Voltar ao vídeo em ' + tempo, linha: i ? '1.5px dashed #D3CEC3' : '0' })),
+      perguntas: banco.map(([texto, ops, certa, explicacao], i) => {
+        const r = resp[i], respondida = r !== undefined;
+        return { n: i + 1, texto, explicacao, respondida, opcoes: ops.map((o, k) => {
+          const ok = respondida && k === certa, errou = respondida && k === r && k !== certa;
+          return { pegar: this.pegar, resumo, medicina: !mat, matematica: mat, cenaMapa: mat ? 'raizes' : 'pulso', hrefIni: this.link('Main'), irIni: this.ida('Main', {}, false), hrefVer: this.link(mat ? 'AssistirMatematica' : 'Assistir'), irVer: this.ida('Assistir', {}, false), texto: o, escolhida: k === r, marca: ok ? 'Certa' : errou ? 'Sua resposta' : '', corMarca: ok ? '#2450B5' : '#A63F0B', traco: errou ? 'dashed' : 'solid', borda: ok ? '#2F5FD0' : errou ? '#DD5F1B' : '#D3CEC3', fundo: ok ? '#E2E9FB' : errou ? '#FBE6D8' : '#F5F3EE', escolher: () => { this.respondeu = i + 1; this.setState({ resp: { ...resp, [i]: k } }); } };
+        }) };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>
