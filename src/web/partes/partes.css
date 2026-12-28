@@ -41,3 +41,11 @@
   .trocar.entrando, .significado, .mapa .brota { animation: none; }
   .mapa-ramo, .mapa-item { transition: none; }
 }
+
+/* Os artigos de apoio. */
+.fontes { padding: 10px 14px; border: 1.5px dashed var(--linha); border-radius: 8px; font-size: 14px; }
+.fontes summary { cursor: pointer; font-family: var(--mono); font-weight: 600; font-size: 13px; }
+.fontes > p { margin-top: 6px; color: var(--cinza); }
+.fontes ul { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.fontes li { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.fontes li span { font-family: var(--mono); font-size: 12px; color: var(--cinza); }

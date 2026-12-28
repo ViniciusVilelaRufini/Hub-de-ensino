@@ -7,9 +7,9 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { ProvedorSchema, type Conexao, type ErroIA, type Provedor, type Resultado } from '../shared/tipos'
 import { FalhaIA, type ChamarIA } from './gerar'
-import { chamarClaude, testarClaude } from './provedores/claude'
+import { chamarClaude, curtoClaude, testarClaude } from './provedores/claude'
 import { MODELO_CLAUDE, MODELO_OPENAI } from './provedores/modelos'
-import { chamarOpenAI, testarOpenAI } from './provedores/openai'
+import { chamarOpenAI, curtoOpenAI, testarOpenAI } from './provedores/openai'
 
 /** A chamada da conexão ativa, com o modelo que ela usa (para estimar o custo). */
 export type Chamador = ChamarIA & { modelo: string }
@@ -165,10 +165,12 @@ export function criarConexoes(
       const dados = await ler()
       const guardada = dados.ativa && dados[dados.ativa]
       if (!guardada) return null
-      if (dados.ativa === 'claude')
-        return Object.assign(chamarClaude(guardada.modo === 'chave' ? guardada.chave : null), { modelo: MODELO_CLAUDE })
+      if (dados.ativa === 'claude') {
+        const chave = guardada.modo === 'chave' ? guardada.chave : null
+        return Object.assign(chamarClaude(chave), { modelo: MODELO_CLAUDE, curto: curtoClaude(chave) })
+      }
       return guardada.modo === 'chave'
-        ? Object.assign(chamarOpenAI(guardada.chave), { modelo: MODELO_OPENAI })
+        ? Object.assign(chamarOpenAI(guardada.chave), { modelo: MODELO_OPENAI, curto: curtoOpenAI(guardada.chave) })
         : null
     },
   }

@@ -1,5 +1,7 @@
 export const MODELO_CLAUDE = 'claude-opus-5-6'
 export const MODELO_OPENAI = 'gpt-6.3-astra'
+export const MODELO_CURTO_CLAUDE = 'claude-haiku-5-5'
+export const MODELO_CURTO_OPENAI = 'gpt-6-luna'
 
 /** Dólares por milhão de tokens. */
 const PRECOS: Record<string, { entrada: number; saida: number }> = {

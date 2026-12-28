@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { aulaParada } from '../shared/exemplos'
 import type { Aula, Legenda } from '../shared/tipos'
 import { validarAula } from '../shared/validar'
+import type { Artigo } from './artigos'
+import type { ChamarCurto } from './assuntos'
 import { FalhaIA, gerarAula, type ChamarIA, type RespostaIA } from './gerar'
 
 const legenda: Legenda = {
@@ -44,7 +46,8 @@ async function gerar(...respostas: (RespostaIA | Error)[]) {
   return { r, etapas, correcoes }
 }
 
-const semFontes: Aula = { ...aulaParada, fontes: [], cenas: aulaParada.cenas.map((c) => ({ ...c, fonteIds: [] })) }
+// Sem artigos, uma aula de saúde sai sem fontes e sem "Na vida real".
+const semFontes: Aula = { ...aulaParada, fontes: [], cenas: aulaParada.cenas.map((c) => ({ ...c, fonteIds: [], naVidaReal: null })) }
 const esperada = validarAula(semFontes, legenda)
 const semTempo = JSON.stringify({ ...aulaParada, cenas: aulaParada.cenas.map((c) => ({ ...c, inicio: null, fim: null })) })
 
@@ -163,5 +166,128 @@ describe('gerarAula', () => {
     const linhasDaCorrecao = correcoes[1]!.split('\n')
     expect(linhasDaCorrecao).toHaveLength(8)
     for (const linha of linhasDaCorrecao) expect(linha.length).toBeLessThanOrEqual(201)
+  })
+})
+
+describe('artigos de apoio', () => {
+  const artigo = (n: number, mudancas: Partial<Artigo> = {}): Artigo => ({
+    id: `10.1/${n}`,
+    titulo: `Artigo ${n}`,
+    revista: 'Revista',
+    ano: 2025,
+    url: `https://doi.org/10.1/${n}`,
+    tipo: 'revisao',
+    resumo: `Resumo ${n}`,
+    doi: `10.1/${n}`,
+    gratuito: true,
+    citacoes: 0,
+    ...mudancas,
+  })
+  const assunto = (en: string) => ({ pt: en, en, area: 'saude' as const })
+
+  /** A IA falsa, com o modelo pequeno que tira os assuntos. */
+  function comAssuntos(aula: Aula = aulaParada, assuntos = [assunto('cardiac arrest')]) {
+    const materiais: (Artigo[] | undefined)[] = []
+    const curto = Object.assign(
+      vi.fn(async () => ({ texto: JSON.stringify({ assuntos }), uso: { entrada: 7, saida: 3 } })),
+      { modelo: 'claude-haiku-5-5' },
+    ) as unknown as ChamarCurto
+    const chamar: ChamarIA = async (_, aoReceber, __, ___, artigos) => {
+      materiais.push(artigos)
+      aoReceber('"cenas"')
+      return resposta({ texto: JSON.stringify(aula) })
+    }
+    chamar.curto = curto
+    return { chamar, curto, materiais }
+  }
+  const gerarCom = async (ia: ReturnType<typeof comAssuntos>, buscar: (...a: any[]) => Promise<any>, sinal?: AbortSignal) => {
+    const etapas: string[] = []
+    const r = await gerarAula(legenda, (e) => etapas.push(e), ia.chamar, sinal, buscar as never)
+    return { r, etapas }
+  }
+  const achou = (...artigos: Artigo[]) => vi.fn(async () => ({ ok: true, valor: artigos }))
+  const citando = (...ids: string[]): Aula => ({
+    ...aulaParada,
+    fontes: [{ id: 'inventada', titulo: 'Inventado', revista: 'x', ano: 2020, url: 'https://exemplo.invalid', tipo: 'revisao' }],
+    cenas: aulaParada.cenas.map((c, i) => ({ ...c, fonteIds: i === 1 ? ids : [], naVidaReal: 'Ligue para a emergência.' })),
+  })
+
+  it('só cita artigo enviado; o inventado sai, e "Na vida real" sem fonte fica vazio em saúde', async () => {
+    const ia = comAssuntos(citando('a1', 'inventada', 'a9'))
+    const { r, etapas } = await gerarCom(ia, achou(artigo(1), artigo(2)))
+    expect(etapas).toEqual(['artigos', 'assuntos', 'diagramas'])
+    expect(ia.materiais[0]!.map((a) => [a.id, a.titulo])).toEqual([['a1', 'Artigo 1'], ['a2', 'Artigo 2']])
+    if (!r.ok) throw new Error('falhou')
+    expect(r.valor.fontes).toEqual([{ id: 'a1', titulo: 'Artigo 1', revista: 'Revista', ano: 2025, url: 'https://doi.org/10.1/1', tipo: 'revisao' }])
+    expect(r.valor.cenas.map((c) => c.fonteIds)).toEqual(aulaParada.cenas.map((_, i) => (i === 1 ? ['a1'] : [])))
+    expect(r.valor.cenas.map((c) => c.naVidaReal)).toEqual(aulaParada.cenas.map((_, i) => (i === 1 ? 'Ligue para a emergência.' : null)))
+    expect(r.curto).toEqual({ modelo: 'claude-haiku-5-5', uso: { entrada: 7, saida: 3 } })
+    expect(r.uso).toEqual({ entrada: 100, saida: 50 })
+    expect(r).not.toHaveProperty('semArtigos')
+  })
+
+  it('fora da saúde, "Na vida real" não depende de fonte', async () => {
+    const { r } = await gerarCom(comAssuntos({ ...citando(), materia: 'historia' }), achou(artigo(1)))
+    expect(r.ok && r.valor.cenas[0]!.naVidaReal).toBe('Ligue para a emergência.')
+  })
+
+  it('manda no máximo 8 resumos de até 2.000 letras, repartidos entre os assuntos, sem repetir nem mandar vazio', async () => {
+    const ia = comAssuntos(aulaParada, [assunto('um'), assunto('dois')])
+    const buscar = vi.fn(async (a: { en: string }) => ({
+      ok: true,
+      valor:
+        a.en === 'um'
+          ? [artigo(0, { resumo: '' }), ...[1, 2, 3, 4, 5, 6, 7].map((n) => artigo(n, { resumo: 'x'.repeat(5000) }))]
+          : [artigo(1), artigo(20), artigo(21)],
+    }))
+    await gerarCom(ia, buscar)
+    const enviados = ia.materiais[0]!
+    expect(enviados).toHaveLength(8)
+    expect(enviados.slice(0, 4).map((a) => a.titulo)).toEqual(['Artigo 1', 'Artigo 2', 'Artigo 20', 'Artigo 3'])
+    expect(new Set(enviados.map((a) => a.titulo)).size).toBe(8)
+    expect(Math.max(...enviados.map((a) => a.resumo.length))).toBe(2000)
+    expect(enviados.every((a) => a.resumo)).toBe(true)
+  })
+
+  it.each([
+    ['a busca falha', vi.fn(async () => ({ ok: false, erro: 'limite' }))],
+    ['a busca quebra', vi.fn(async () => Promise.reject(new Error('x')))],
+    ['não há artigos', vi.fn(async () => ({ ok: true, valor: [] }))],
+  ])('%s: a aula é gerada sem artigos e avisa', async (_, buscar) => {
+    const ia = comAssuntos(citando('a1'))
+    const { r } = await gerarCom(ia, buscar)
+    expect(ia.materiais[0]).toEqual([])
+    if (!r.ok) throw new Error('falhou')
+    expect(r.semArtigos).toBe(true)
+    expect(r.valor.fontes).toEqual([])
+    expect(r.valor.cenas.every((c) => c.fonteIds.length === 0 && c.naVidaReal === null)).toBe(true)
+  })
+
+  it('depois de 12 s segue com o que já chegou', async () => {
+    vi.useFakeTimers()
+    const ia = comAssuntos(aulaParada, [assunto('um'), assunto('dois')])
+    const buscar = vi.fn((a: { en: string }) => (a.en === 'um' ? Promise.resolve({ ok: true, valor: [artigo(1)] }) : new Promise(() => {})))
+    const feito = gerarCom(ia, buscar as never)
+    await vi.advanceTimersByTimeAsync(11_900)
+    expect(ia.materiais).toEqual([])
+    await vi.advanceTimersByTimeAsync(200)
+    expect((await feito).r.ok).toBe(true)
+    expect(ia.materiais[0]!.map((a) => a.titulo)).toEqual(['Artigo 1'])
+    vi.useRealTimers()
+  })
+
+  it('cancelar durante a busca interrompe os pedidos e não chama a IA', async () => {
+    const ia = comAssuntos()
+    const parar = new AbortController()
+    let recebido!: AbortSignal
+    const buscar = vi.fn((_: unknown, __: unknown, ___: unknown, sinal: AbortSignal) => {
+      recebido = sinal
+      parar.abort()
+      return new Promise(() => {})
+    })
+    const { r } = await gerarCom(ia, buscar as never, parar.signal)
+    expect(recebido.aborted).toBe(true)
+    expect(ia.materiais).toEqual([])
+    expect(r).toMatchObject({ ok: false, erro: 'indisponivel', curto: { uso: { entrada: 7, saida: 3 } } })
   })
 })

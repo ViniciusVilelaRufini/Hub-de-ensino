@@ -1,0 +1,77 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/aV7Kb5GefDMZv4Vag4o4Twl8EJ0</id>
+  <title>arXiv Query: search_query=ti:"quadratic equation" OR abs:"quadratic equation"&amp;id_list=&amp;start=0&amp;max_results=4</title>
+  <updated>2026-12-28T20:49:21Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=ti:%22quadratic+equation%22+OR+abs:%22quadratic+equation%22&amp;start=0&amp;max_results=4&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>4</opensearch:itemsPerPage>
+  <opensearch:totalResults>468</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2012.15746v1</id>
+    <title>Octonionic Quadratic Equations</title>
+    <updated>2020-12-24T22:41:56Z</updated>
+    <link href="https://arxiv.org/abs/2012.15746v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2012.15746v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>There are four division algebras over $\mathbb{R}$, namely real numbers, complex numbers, quaternions, and octonions. Lack of commutativity and associativity make it difficult to investigate algebraic and geometric properties of octonions. It does not make sense to ask, for example, whether the equation $x^2+1=0$ is solvable, without specifying the field in which we want the solutions to be lie. The equation $x^2+1=0$ has no solutions in $\mathbb{R}$, which is to say, there are no real numbers satisfying this equation. On the other hand, there are complex numbers which do satisfy this equation in the field $\mathbb{C}$ of all complex numbers. How about if we extend the same idea to other two normed division algebras quaternions and octonions. Liping Huang and Wasin So derive explicit formulas for computing the roots of quaternionic quadratic equations. We extend their work to octonionic case and solve monic left octonionic quadratic equation of the form $x^2+bx+c=0$, where $a,b$ are octonions in general.[ We called this form of quadratic equation as left octonion quadratic equation because we can consider $x^2+xb+c=0$ as a different case due to non-commutativity of octonions]. Finally, we represent the left spectrum of $2\times2$ octonionic matrix as a set of solutions to a corresponding octonionic quadratic equation, which is an application of deriving explicit formulas for computing the roots of octonionic quadratic equations.</summary>
+    <category term="math.GM" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2020-12-24T22:41:56Z</published>
+    <arxiv:primary_category term="math.GM"/>
+    <author>
+      <name>T. Kalpa Madhawa</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/1506.00061v4</id>
+    <title>Quadratic Equation over Associative D-Algebra</title>
+    <updated>2023-02-16T17:57:02Z</updated>
+    <link href="https://arxiv.org/abs/1506.00061v4" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1506.00061v4" rel="related" type="application/pdf" title="pdf"/>
+    <summary>In this paper, I treat quadratic equation over associative $D$-algebra. In quaternion algebra $H$, the equation $x^2=a$ has either $2$ roots, or infinitely many roots. Since $a\in R$, $a&lt;0$, then the equation has infinitely many roots. Otherwise, the equation has roots $x_1$, $x_2$, $x_2=-x_1$. I considered different forms of the Viete's theorem and a possibility to apply the method of completing the square. In quaternion algebra, there exists quadratic equation which either has $1$ root, or has no roots.</summary>
+    <category term="math.GM" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2015-05-30T03:00:00Z</published>
+    <arxiv:comment>English text - 38 pages; Russian text - 39 pages</arxiv:comment>
+    <arxiv:primary_category term="math.GM"/>
+    <author>
+      <name>Aleks Kleyn</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/1306.4622v1</id>
+    <title>Solution to Quadratic Equation Using Genetic Algorithm</title>
+    <updated>2013-06-19T17:31:47Z</updated>
+    <link href="https://arxiv.org/abs/1306.4622v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1306.4622v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Solving Quadratic equation is one of the intrinsic interests as it is the simplest nonlinear equations. A novel approach for solving Quadratic Equation based on Genetic Algorithms (GAs) is presented. Genetic Algorithms (GAs) are a technique to solve problems which need optimization. Generation of trial solutions have been formed by this method. Many examples have been worked out, and in most cases we find out the exact solution. We have discussed the effect of different parameters on the performance of the developed algorithm. The results are concluded after rigorous testing on different equations.</summary>
+    <category term="cs.NE" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2013-06-19T17:31:47Z</published>
+    <arxiv:comment>appeared in: Conf. Proceedings of National Conference on Artificial Intelligence, Robotics and Embedded Systems (AIRES-2012), Andhra University, Vishakhapatnam, India (29-30 June, 2012), pp. 10-13</arxiv:comment>
+    <arxiv:primary_category term="cs.NE"/>
+    <author>
+      <name>Tanistha Nayak</name>
+    </author>
+    <author>
+      <name>Tirtharaj Dash</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/1304.5579v1</id>
+    <title>Quadratic equations in the Grigorchuk group</title>
+    <updated>2013-04-20T02:18:05Z</updated>
+    <link href="https://arxiv.org/abs/1304.5579v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1304.5579v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We provide an algorithm which, for a given quadratic equation in the Grigorchuk group determines if it has a solution. As a corollary to our approach, we prove that the group has a finite commutator width.</summary>
+    <category term="math.GR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2013-04-20T02:18:05Z</published>
+    <arxiv:primary_category term="math.GR"/>
+    <author>
+      <name>Igor Lysenok</name>
+    </author>
+    <author>
+      <name>Alexei Miasnikov</name>
+    </author>
+    <author>
+      <name>Alexander Ushakov</name>
+    </author>
+  </entry>
+</feed>

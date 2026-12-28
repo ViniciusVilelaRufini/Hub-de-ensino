@@ -197,7 +197,7 @@ export type Aula = z.infer<typeof AulaSchema>
 export const ProvedorSchema = z.enum(['claude', 'openai'])
 export type Provedor = z.infer<typeof ProvedorSchema>
 
-export type Etapa = 'assuntos' | 'diagramas'
+export type Etapa = 'artigos' | 'assuntos' | 'diagramas'
 export type ErroIA = 'sem-acesso' | 'sem-credito' | 'limite' | 'recusada' | 'indisponivel' | 'resposta-invalida'
 
 /** O que o site sabe de uma conexão. A chave nunca sai do servidor: só os 4 últimos caracteres. */
@@ -229,5 +229,6 @@ export type ErroDoServidor =
 /** Uma linha da resposta de `/api/aula`. `custo` em dólares, estimado; nulo se o preço é desconhecido. */
 export type LinhaDaAula =
   | { etapa: Etapa }
-  | { aula: Aula; uso: Uso; custo: number | null }
+  /** `semArtigos`: a busca não trouxe nenhum artigo de apoio. */
+  | { aula: Aula; uso: Uso; custo: number | null; semArtigos?: true }
   | { erro: ErroAula; uso?: Uso; custo?: number | null }

@@ -2,7 +2,8 @@ import Anthropic from '@anthropic-ai/sdk'
 import { WorkloadIdentityError } from '@anthropic-ai/sdk/lib/credentials/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FalhaIA } from '../gerar'
-import { chamarClaude, testarClaude } from './claude'
+import { z } from 'zod'
+import { chamarClaude, curtoClaude, testarClaude } from './claude'
 
 const legenda = {
   videoId: 'abcdefghijk',
@@ -195,5 +196,39 @@ describe('testarClaude', () => {
   it('chave recusada vira sem-acesso', async () => {
     const criar = () => ({ models: { list: async () => Promise.reject(doSdk(401)) } }) as never
     await expect(testarClaude('sk-segredo', criar)).rejects.toMatchObject({ tipo: 'sem-acesso' })
+  })
+})
+
+describe('curtoClaude', () => {
+  function falsoCurto(mensagem: object) {
+    const create = vi.fn(async () => mensagem)
+    const opcoes: unknown[] = []
+    const criar = (o: unknown) => (opcoes.push(o), { beta: { messages: { create } } }) as never
+    return { criar, create, opcoes }
+  }
+  const mensagem = {
+    stop_reason: 'end_turn',
+    content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '{"a":"b"}' }],
+    usage: { input_tokens: 100, output_tokens: 10 },
+  }
+
+  it('usa o modelo pequeno, sem ferramentas, com o formato e o sinal', async () => {
+    const f = falsoCurto(mensagem)
+    const curto = curtoClaude('sk-ant-teste', f.criar)
+    const sinal = new AbortController().signal
+    expect(curto.modelo).toBe('claude-haiku-5-5')
+    expect(await curto('regras', 'pedido', z.object({ a: z.string() }), sinal)).toEqual({ texto: '{"a":"b"}', uso: { entrada: 100, saida: 10 } })
+    const [pedido, extras] = f.create.mock.calls[0]! as unknown as [any, any]
+    expect(pedido).toMatchObject({ model: 'claude-haiku-5-5', system: 'regras', messages: [{ role: 'user', content: 'pedido' }] })
+    expect(pedido.output_config.format.type).toBe('json_schema')
+    expect(pedido).not.toHaveProperty('tools')
+    expect(pedido).not.toHaveProperty('fallbacks')
+    expect(extras.signal).toBe(sinal)
+    expect(f.opcoes).toEqual([{ apiKey: 'sk-ant-teste', baseURL: 'https://api.anthropic.com', logLevel: 'off' }])
+  })
+
+  it('recusa devolve texto vazio, com o uso', async () => {
+    const f = falsoCurto({ ...mensagem, stop_reason: 'refusal', content: [] })
+    expect(await curtoClaude(null, f.criar)('r', 'p', z.object({}))).toEqual({ texto: '', uso: { entrada: 100, saida: 10 } })
   })
 })

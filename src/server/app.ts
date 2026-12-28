@@ -10,7 +10,6 @@ import {
   type ErroDoServidor,
   type Legenda,
   type LinhaDaAula,
-  type Uso,
 } from '../shared/tipos'
 import { ChaveInvalida, criarConexoes, SemConexao, type Chamador, type Conexoes } from './conexoes'
 import { gerarAula as gerarComIA } from './gerar'
@@ -71,10 +70,24 @@ export function criarApp(dep: Dependencias = {}) {
       if (emAndamento.get(chave) === geracao) emAndamento.delete(chave)
       emitir(linha)
     }
-    const gasto = (uso: Uso) => ({ uso, custo: custoEmDolares(chamar.modelo, uso) })
+    /** Soma o modelo pequeno ao da aula; sem o preço de um deles, não há custo a informar. */
+    const gasto = ({ uso, curto }: Awaited<ReturnType<typeof gerarAula>>) => {
+      const custo = custoEmDolares(chamar.modelo, uso)
+      if (!curto) return { uso, custo }
+      const doCurto = custoEmDolares(curto.modelo, curto.uso)
+      return {
+        uso: { entrada: uso.entrada + curto.uso.entrada, saida: uso.saida + curto.uso.saida },
+        custo: custo === null || doCurto === null ? null : custo + doCurto,
+      }
+    }
 
     gerarAula(legenda, (etapa) => emitir({ etapa }), chamar, geracao.parar.signal).then(
-      (r) => terminar(r.ok ? { aula: r.valor, ...gasto(r.uso) } : { erro: r.erro, ...gasto(r.uso) }),
+      (r) =>
+        terminar(
+          r.ok
+            ? { aula: r.valor, ...gasto(r), ...(r.semArtigos ? { semArtigos: true } : {}) }
+            : { erro: r.erro, ...gasto(r) },
+        ),
       (erro: unknown) => {
         registrar(erro)
         terminar({ erro: 'indisponivel' })

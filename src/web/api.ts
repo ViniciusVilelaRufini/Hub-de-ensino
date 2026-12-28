@@ -6,7 +6,7 @@ export class SemServidor extends Error {}
 /** Recusas que a tela sabe explicar, além das do YouTube. */
 export type ErroDaLegenda = ErroLegenda | 'legenda-longa'
 
-export type FimDaAula = { aula: Aula; uso: Uso; custo: number | null } | { erro: ErroAula | 'legenda-longa' | 'servidor' }
+export type FimDaAula = { aula: Aula; uso: Uso; custo: number | null; semArtigos?: true } | { erro: ErroAula | 'legenda-longa' | 'servidor' }
 
 async function pedir(caminho: string, corpo?: unknown, sinal?: AbortSignal): Promise<Response> {
   const envio = corpo === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }

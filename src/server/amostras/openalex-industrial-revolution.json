@@ -1,0 +1,3074 @@
+{
+ "results": [
+  {
+   "id": "https://openalex.org/W1985162585",
+   "doi": "https://doi.org/10.2307/2598327",
+   "display_name": "Rehabilitating the Industrial Revolution",
+   "publication_year": 1992,
+   "type": "article",
+   "cited_by_count": 463,
+   "is_retracted": false,
+   "primary_location": {
+    "source": {
+     "display_name": "The Economic History Review",
+     "type": "journal"
+    }
+   },
+   "open_access": {
+    "is_oa": true
+   },
+   "abstract_inverted_index": {
+    "Gradualist": [
+     0
+    ],
+    "perspectives": [
+     1
+    ],
+    "now": [
+     2
+    ],
+    "dominate": [
+     3
+    ],
+    "economic": [
+     4,
+     14,
+     52,
+     64
+    ],
+    "and": [
+     5,
+     21,
+     54,
+     61,
+     65,
+     79,
+     87
+    ],
+    "social": [
+     6,
+     31,
+     56,
+     66
+    ],
+    "histories": [
+     7
+    ],
+    "of": [
+     8,
+     13,
+     24,
+     41,
+     63,
+     76
+    ],
+    "the": [
+     9,
+     29,
+     39,
+     59,
+     74
+    ],
+    "industrial": [
+     10
+    ],
+    "revolution.": [
+     11
+    ],
+    "Analyses": [
+     12
+    ],
+    "change": [
+     15,
+     71
+    ],
+    "which": [
+     16
+    ],
+    "rely": [
+     17
+    ],
+    "on": [
+     18
+    ],
+    "growth": [
+     19
+    ],
+    "accounting": [
+     20
+    ],
+    "macroeconomic": [
+     22
+    ],
+    "estimates": [
+     23
+    ],
+    "productivity": [
+     25
+    ],
+    "indicate": [
+     26
+    ],
+    "continuity": [
+     27
+    ],
+    "with": [
+     28
+    ],
+    "past;": [
+     30
+    ],
+    "historians": [
+     32
+    ],
+    "have": [
+     33
+    ],
+    "followed": [
+     34
+    ],
+    "in": [
+     35,
+     72
+    ],
+    "turning": [
+     36
+    ],
+    "aside": [
+     37
+    ],
+    "from": [
+     38
+    ],
+    "analysis": [
+     40
+    ],
+    "new": [
+     42
+    ],
+    "class": [
+     43
+    ],
+    "formations.": [
+     44
+    ],
+    "This": [
+     45
+    ],
+    "article": [
+     46,
+     69
+    ],
+    "challenges": [
+     47
+    ],
+    "these": [
+     48
+    ],
+    "perspectives.": [
+     49
+    ],
+    "Currently": [
+     50
+    ],
+    "accepted": [
+     51
+    ],
+    "indicators": [
+     53
+    ],
+    "recent": [
+     55
+    ],
+    "history": [
+     57
+    ],
+    "underplay": [
+     58
+    ],
+    "extent": [
+     60
+    ],
+    "uniqueness": [
+     62
+    ],
+    "transformation.": [
+     67
+    ],
+    "The": [
+     68
+    ],
+    "emphasizes": [
+     70
+    ],
+    "technology,": [
+     73
+    ],
+    "use": [
+     75
+    ],
+    "a": [
+     77
+    ],
+    "female": [
+     78
+    ],
+    "child": [
+     80
+    ],
+    "labour": [
+     81
+    ],
+    "force,": [
+     82
+    ],
+    "regional": [
+     83
+    ],
+    "specialization,": [
+     84
+    ],
+    "demographic": [
+     85
+    ],
+    "behaviour,": [
+     86
+    ],
+    "political": [
+     88
+    ],
+    "change.": [
+     89
+    ]
+   }
+  },
+  {
+   "id": "https://openalex.org/W2974351554",
+   "doi": null,
+   "display_name": "The Industrial Revolution",
+   "publication_year": 1992,
+   "type": "other",
+   "cited_by_count": 189,
+   "is_retracted": false,
+   "primary_location": {
+    "source": null
+   },
+   "open_access": {
+    "is_oa": false
+   },
+   "abstract_inverted_index": {
+    "1": [
+     1
+    ],
+    "2": [
+     22
+    ],
+    "Part": [
+     0,
+     21
+    ],
+    "Writing": [
+     2
+    ],
+    "and": [
+     3,
+     13,
+     17,
+     27,
+     30,
+     33,
+     36
+    ],
+    "rewriting": [
+     4
+    ],
+    "history:": [
+     5
+    ],
+    "perspectives": [
+     6
+    ],
+    "on": [
+     7
+    ],
+    "the": [
+     8,
+     11,
+     14,
+     18
+    ],
+    "industrial": [
+     9,
+     19,
+     24
+    ],
+    "revolution": [
+     10
+    ],
+    "economy": [
+     12
+    ],
+    "state": [
+     15
+    ],
+    "agriculture": [
+     16
+    ],
+    "revolution.": [
+     20
+    ],
+    "The": [
+     23
+    ],
+    "revolution:": [
+     25
+    ],
+    "regions": [
+     26
+    ],
+    "industries": [
+     28
+    ],
+    "demography": [
+     29
+    ],
+    "labour": [
+     31
+    ],
+    "consumption": [
+     32
+    ],
+    "commerce": [
+     34
+    ],
+    "class": [
+     35
+    ],
+    "gender.": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "https://openalex.org/W1563008415",
+   "doi": null,
+   "display_name": "Makers: The New Industrial Revolution",
+   "publication_year": 2012,
+   "type": "book",
+   "cited_by_count": 2086,
+   "is_retracted": false,
+   "primary_location": {
+    "source": null
+   },
+   "open_access": {
+    "is_oa": false
+   },
+   "abstract_inverted_index": {
+    "If": [
+     0
+    ],
+    "a": [
+     1,
+     61,
+     124,
+     135,
+     141,
+     145,
+     152
+    ],
+    "country": [
+     2
+    ],
+    "wants": [
+     3
+    ],
+    "to": [
+     4,
+     10,
+     35,
+     60,
+     82,
+     114
+    ],
+    "remain": [
+     5
+    ],
+    "economically": [
+     6
+    ],
+    "vibrant,": [
+     7
+    ],
+    "it": [
+     8
+    ],
+    "needs": [
+     9
+    ],
+    "manufacture": [
+     11
+    ],
+    "things.": [
+     12,
+     88
+    ],
+    "In": [
+     13
+    ],
+    "recent": [
+     14
+    ],
+    "years,": [
+     15,
+     50
+    ],
+    "however,": [
+     16
+    ],
+    "many": [
+     17
+    ],
+    "nations": [
+     18
+    ],
+    "have": [
+     19,
+     160
+    ],
+    "become": [
+     20
+    ],
+    "obsessed": [
+     21
+    ],
+    "with": [
+     22,
+     140
+    ],
+    "making": [
+     23
+    ],
+    "money": [
+     24
+    ],
+    "out": [
+     25
+    ],
+    "of": [
+     26,
+     33,
+     67,
+     75,
+     87,
+     93,
+     134,
+     178
+    ],
+    "selling": [
+     27
+    ],
+    "services,": [
+     28
+    ],
+    "leaving": [
+     29
+    ],
+    "the": [
+     30,
+     47,
+     51,
+     65,
+     73,
+     78,
+     85,
+     132,
+     166,
+     183
+    ],
+    "real": [
+     31,
+     184
+    ],
+    "business": [
+     32
+    ],
+    "manufacturing": [
+     34,
+     83
+    ],
+    "others.": [
+     36
+    ],
+    "Makers": [
+     37
+    ],
+    "is": [
+     38,
+     43,
+     80,
+     100,
+     190
+    ],
+    "about": [
+     39
+    ],
+    "how": [
+     40,
+     98,
+     102,
+     117
+    ],
+    "all": [
+     41
+    ],
+    "that": [
+     42
+    ],
+    "being": [
+     44
+    ],
+    "reversed.": [
+     45
+    ],
+    "Over": [
+     46
+    ],
+    "past": [
+     48
+    ],
+    "ten": [
+     49
+    ],
+    "internet": [
+     52
+    ],
+    "has": [
+     53
+    ],
+    "democratised": [
+     54
+    ],
+    "publishing,": [
+     55
+    ],
+    "broadcasting": [
+     56
+    ],
+    "and": [
+     57,
+     108,
+     116,
+     144,
+     158,
+     173
+    ],
+    "communications,": [
+     58
+    ],
+    "leading": [
+     59
+    ],
+    "massive": [
+     62
+    ],
+    "increase": [
+     63
+    ],
+    "in": [
+     64,
+     69,
+     165,
+     182
+    ],
+    "range": [
+     66
+    ],
+    "participation": [
+     68
+    ],
+    "everything": [
+     70
+    ],
+    "digital": [
+     71
+    ],
+    "-": [
+     72,
+     84
+    ],
+    "world": [
+     74,
+     86
+    ],
+    "bits.": [
+     76
+    ],
+    "Now": [
+     77
+    ],
+    "same": [
+     79
+    ],
+    "happening": [
+     81
+    ],
+    "Chris": [
+     89
+    ],
+    "Anderson,": [
+     90
+    ],
+    "bestselling": [
+     91
+    ],
+    "author": [
+     92
+    ],
+    "The": [
+     94,
+     186
+    ],
+    "Long": [
+     95
+    ],
+    "Tail,": [
+     96
+    ],
+    "explains": [
+     97
+    ],
+    "this": [
+     99
+    ],
+    "happening:": [
+     101
+    ],
+    "such": [
+     103
+    ],
+    "technologies": [
+     104
+    ],
+    "as": [
+     105,
+     123,
+     155
+    ],
+    "3D": [
+     106
+    ],
+    "printing": [
+     107
+    ],
+    "electronics": [
+     109
+    ],
+    "assembly": [
+     110
+    ],
+    "are": [
+     111,
+     119,
+     175
+    ],
+    "becoming": [
+     112
+    ],
+    "available": [
+     113
+    ],
+    "everybody,": [
+     115
+    ],
+    "people": [
+     118
+    ],
+    "building": [
+     120
+    ],
+    "successful": [
+     121,
+     163
+    ],
+    "businesses": [
+     122
+    ],
+    "result.": [
+     125
+    ],
+    "Whereas": [
+     126
+    ],
+    "once": [
+     127
+    ],
+    "every": [
+     128
+    ],
+    "aspiring": [
+     129
+    ],
+    "entrepreneur": [
+     130
+    ],
+    "needed": [
+     131
+    ],
+    "support": [
+     133
+    ],
+    "major": [
+     136
+    ],
+    "manufacturer,": [
+     137
+    ],
+    "now": [
+     138
+    ],
+    "anybody": [
+     139
+    ],
+    "smart": [
+     142
+    ],
+    "idea": [
+     143
+    ],
+    "little": [
+     146
+    ],
+    "expertise": [
+     147
+    ],
+    "can": [
+     148
+    ],
+    "make": [
+     149
+    ],
+    "their": [
+     150
+    ],
+    "ideas": [
+     151
+    ],
+    "reality.": [
+     153
+    ],
+    "Just": [
+     154
+    ],
+    "Google,": [
+     156
+    ],
+    "Facebook": [
+     157
+    ],
+    "others": [
+     159
+    ],
+    "created": [
+     161
+    ],
+    "highly": [
+     162
+    ],
+    "companies": [
+     164
+    ],
+    "virtual": [
+     167
+    ],
+    "world,": [
+     168
+    ],
+    "so": [
+     169
+    ],
+    "these": [
+     170
+    ],
+    "new": [
+     171
+    ],
+    "inventors": [
+     172
+    ],
+    "manufacturers": [
+     174
+    ],
+    "assuming": [
+     176
+    ],
+    "positions": [
+     177
+    ],
+    "ever": [
+     179
+    ],
+    "greater": [
+     180
+    ],
+    "importance": [
+     181
+    ],
+    "world.": [
+     185
+    ],
+    "next": [
+     187
+    ],
+    "industrial": [
+     188
+    ],
+    "revolution": [
+     189
+    ],
+    "on": [
+     191
+    ],
+    "its": [
+     192
+    ],
+    "way.": [
+     193
+    ]
+   }
+  },
+  {
+   "id": "https://openalex.org/W4206085257",
+   "doi": "https://doi.org/10.1017/cbo9780511622090",
+   "display_name": "The First Industrial Revolution",
+   "publication_year": 1980,
+   "type": "book",
+   "cited_by_count": 301,
+   "is_retracted": false,
+   "primary_location": {
+    "source": {
+     "display_name": "Cambridge University Press eBooks",
+     "type": "ebook platform"
+    }
+   },
+   "open_access": {
+    "is_oa": false
+   },
+   "abstract_inverted_index": {
+    "This": [
+     0,
+     109
+    ],
+    "book": [
+     1,
+     58
+    ],
+    "identifies": [
+     2
+    ],
+    "the": [
+     3,
+     16,
+     25,
+     38,
+     66,
+     73,
+     93
+    ],
+    "strategic": [
+     4
+    ],
+    "changes": [
+     5
+    ],
+    "in": [
+     6,
+     22,
+     33,
+     81,
+     125,
+     148
+    ],
+    "economic": [
+     7,
+     35,
+     42,
+     69,
+     85,
+     152
+    ],
+    "organisation,": [
+     8
+    ],
+    "industrial": [
+     9,
+     17
+    ],
+    "structure": [
+     10
+    ],
+    "and": [
+     11,
+     28,
+     47,
+     63,
+     71,
+     78,
+     91,
+     107
+    ],
+    "technological": [
+     12
+    ],
+    "progress": [
+     13
+    ],
+    "associated": [
+     14
+    ],
+    "with": [
+     15
+    ],
+    "revolution,": [
+     18
+    ],
+    "which": [
+     19,
+     29
+    ],
+    "took": [
+     20
+    ],
+    "place": [
+     21
+    ],
+    "Britain": [
+     23
+    ],
+    "over": [
+     24
+    ],
+    "century": [
+     26
+    ],
+    "1750–1850": [
+     27
+    ],
+    "marked": [
+     30
+    ],
+    "a": [
+     31,
+     113,
+     144
+    ],
+    "watershed": [
+     32
+    ],
+    "world": [
+     34,
+     55
+    ],
+    "development": [
+     36,
+     153
+    ],
+    "-": [
+     37
+    ],
+    "beginnings": [
+     39
+    ],
+    "of": [
+     40,
+     50,
+     68,
+     75,
+     127,
+     151
+    ],
+    "modern": [
+     41
+    ],
+    "growth": [
+     43
+    ],
+    "for": [
+     44,
+     53,
+     116
+    ],
+    "developed": [
+     45
+    ],
+    "countries": [
+     46
+    ],
+    "an": [
+     48
+    ],
+    "example": [
+     49
+    ],
+    "spontaneous": [
+     51
+    ],
+    "industrialisation": [
+     52
+    ],
+    "third": [
+     54
+    ],
+    "countries.": [
+     56
+    ],
+    "The": [
+     57,
+     87
+    ],
+    "assesses": [
+     59
+    ],
+    "both": [
+     60
+    ],
+    "starting": [
+     61
+    ],
+    "point": [
+     62
+    ],
+    "achievement,": [
+     64
+    ],
+    "analyses": [
+     65
+    ],
+    "substance": [
+     67
+    ],
+    "transformation": [
+     70
+    ],
+    "evaluates": [
+     72
+    ],
+    "role": [
+     74
+    ],
+    "government": [
+     76
+    ],
+    "policy": [
+     77
+    ],
+    "institutional": [
+     79
+    ],
+    "change": [
+     80
+    ],
+    "retarding": [
+     82
+    ],
+    "or": [
+     83,
+     131
+    ],
+    "accelerating": [
+     84
+    ],
+    "development.": [
+     86
+    ],
+    "second": [
+     88
+    ],
+    "edition": [
+     89
+    ],
+    "updates": [
+     90
+    ],
+    "expands": [
+     92
+    ],
+    "first": [
+     94
+    ],
+    "by": [
+     95
+    ],
+    "taking": [
+     96
+    ],
+    "into": [
+     97,
+     154
+    ],
+    "account": [
+     98
+    ],
+    "(and": [
+     99
+    ],
+    "giving": [
+     100
+    ],
+    "bibliographical": [
+     101
+    ],
+    "references": [
+     102
+    ],
+    "for)": [
+     103
+    ],
+    "major": [
+     104
+    ],
+    "topical": [
+     105
+    ],
+    "knowledge": [
+     106
+    ],
+    "ideas.": [
+     108
+    ],
+    "work": [
+     110
+    ],
+    "has": [
+     111
+    ],
+    "proved": [
+     112
+    ],
+    "successful": [
+     114
+    ],
+    "textbook": [
+     115
+    ],
+    "sixth": [
+     117
+    ],
+    "form": [
+     118
+    ],
+    "students": [
+     119,
+     124
+    ],
+    "as": [
+     120,
+     122
+    ],
+    "well": [
+     121
+    ],
+    "undergraduate": [
+     123
+    ],
+    "faculties": [
+     126
+    ],
+    "economics,": [
+     128
+    ],
+    "history,": [
+     129
+    ],
+    "geography": [
+     130
+    ],
+    "social": [
+     132
+    ],
+    "science": [
+     133
+    ],
+    "generally.": [
+     134
+    ],
+    "It": [
+     135
+    ],
+    "is,": [
+     136
+    ],
+    "however,": [
+     137
+    ],
+    "sufficiently": [
+     138
+    ],
+    "nontechnical": [
+     139
+    ],
+    "to": [
+     140,
+     143
+    ],
+    "be": [
+     141
+    ],
+    "intelligible": [
+     142
+    ],
+    "general": [
+     145
+    ],
+    "reader": [
+     146
+    ],
+    "interested": [
+     147
+    ],
+    "putting": [
+     149
+    ],
+    "problems": [
+     150
+    ],
+    "historical": [
+     155
+    ],
+    "perspective.": [
+     156
+    ]
+   }
+  },
+  {
+   "id": "https://openalex.org/W2116940340",
+   "doi": "https://doi.org/10.1017/s0022050700014467",
+   "display_name": "The Industrial Revolution and the Industrious Revolution",
+   "publication_year": 1994,
+   "type": "article",
+   "cited_by_count": 1298,
+   "is_retracted": false,
+   "primary_location": {
+    "source": {
+     "display_name": "The Journal of Economic History",
+     "type": "journal"
+    }
+   },
+   "open_access": {
+    "is_oa": false
+   },
+   "abstract_inverted_index": {
+    "The": [
+     0,
+     26,
+     52
+    ],
+    "Industrial": [
+     1,
+     19,
+     66
+    ],
+    "Revolution": [
+     2,
+     20
+    ],
+    "as": [
+     3
+    ],
+    "a": [
+     4,
+     22,
+     30,
+     56,
+     68
+    ],
+    "historical": [
+     5,
+     24
+    ],
+    "concept": [
+     6
+    ],
+    "has": [
+     7,
+     72
+    ],
+    "many": [
+     8
+    ],
+    "shortcomings.": [
+     9
+    ],
+    "A": [
+     10
+    ],
+    "new": [
+     11
+    ],
+    "concept—the": [
+     12
+    ],
+    "“industrious": [
+     13
+    ],
+    "revolution”—is": [
+     14
+    ],
+    "proposed": [
+     15
+    ],
+    "to": [
+     16
+    ],
+    "place": [
+     17
+    ],
+    "the": [
+     18,
+     39,
+     47,
+     65
+    ],
+    "in": [
+     21
+    ],
+    "broader": [
+     23
+    ],
+    "setting.": [
+     25
+    ],
+    "industrious": [
+     27,
+     53
+    ],
+    "revolution": [
+     28,
+     54
+    ],
+    "was": [
+     29,
+     55
+    ],
+    "process": [
+     31
+    ],
+    "of": [
+     32,
+     41
+    ],
+    "household-based": [
+     33
+    ],
+    "resource": [
+     34
+    ],
+    "reallocation": [
+     35
+    ],
+    "that": [
+     36,
+     63
+    ],
+    "increased": [
+     37
+    ],
+    "both": [
+     38
+    ],
+    "supply": [
+     40
+    ],
+    "marketed": [
+     42
+    ],
+    "commodities": [
+     43
+    ],
+    "and": [
+     44,
+     46,
+     76
+    ],
+    "labor": [
+     45
+    ],
+    "demand": [
+     48
+    ],
+    "for": [
+     49,
+     74
+    ],
+    "market-supplied": [
+     50
+    ],
+    "goods.": [
+     51
+    ],
+    "household-level": [
+     57
+    ],
+    "change": [
+     58
+    ],
+    "with": [
+     59
+    ],
+    "important": [
+     60
+    ],
+    "demand-side": [
+     61
+    ],
+    "features": [
+     62
+    ],
+    "preceded": [
+     64
+    ],
+    "Revolution,": [
+     67
+    ],
+    "supply-side": [
+     69
+    ],
+    "phenomenon.": [
+     70
+    ],
+    "It": [
+     71
+    ],
+    "implications": [
+     73
+    ],
+    "nineteenth-": [
+     75
+    ],
+    "twentieth-century": [
+     77
+    ],
+    "economic": [
+     78
+    ],
+    "history.": [
+     79
+    ]
+   }
+  },
+  {
+   "id": "https://openalex.org/W2178659982",
+   "doi": "https://doi.org/10.2307/20031915",
+   "display_name": "Offshoring: The Next Industrial Revolution?",
+   "publication_year": 2006,
+   "type": "article",
+   "cited_by_count": 1034,
+   "is_retracted": false,
+   "primary_location": {
+    "source": {
+     "display_name": "Foreign Affairs",
+     "type": "journal"
+    }
+   },
+   "open_access": {
+    "is_oa": false
+   },
+   "abstract_inverted_index": {
+    "IN": [
+     0
+    ],
+    "FEBRUARY": [
+     1
+    ],
+    "2004,": [
+     2
+    ],
+    "when": [
+     3
+    ],
+    "N.": [
+     4
+    ],
+    "Gregory": [
+     5
+    ],
+    "Mankiw,": [
+     6
+    ],
+    "a": [
+     7,
+     23,
+     27,
+     104,
+     183
+    ],
+    "Harvard": [
+     8
+    ],
+    "professor": [
+     9
+    ],
+    "then": [
+     10
+    ],
+    "serving": [
+     11
+    ],
+    "as": [
+     12,
+     135
+    ],
+    "chairman": [
+     13
+    ],
+    "of": [
+     14,
+     19,
+     53,
+     76,
+     145,
+     154,
+     173
+    ],
+    "the": [
+     15,
+     41,
+     57,
+     73,
+     77,
+     100,
+     142,
+     171
+    ],
+    "White": [
+     16
+    ],
+    "House": [
+     17
+    ],
+    "Council": [
+     18
+    ],
+    "Economic": [
+     20
+    ],
+    "Advisers,": [
+     21
+    ],
+    "caused": [
+     22
+    ],
+    "national": [
+     24
+    ],
+    "uproar": [
+     25
+    ],
+    "with": [
+     26
+    ],
+    "textbook": [
+     28
+    ],
+    "statement": [
+     29
+    ],
+    "about": [
+     30,
+     85,
+     192
+    ],
+    "trade,": [
+     31
+    ],
+    "economists": [
+     32,
+     82,
+     122
+    ],
+    "rushed": [
+     33
+    ],
+    "to": [
+     34,
+     65,
+     125
+    ],
+    "his": [
+     35,
+     116,
+     127,
+     167
+    ],
+    "defense.": [
+     36
+    ],
+    "Mankiw": [
+     37,
+     69,
+     114,
+     165
+    ],
+    "was": [
+     38
+    ],
+    "commenting": [
+     39
+    ],
+    "on": [
+     40,
+     179
+    ],
+    "phenomenon": [
+     42
+    ],
+    "that": [
+     43,
+     81,
+     129,
+     149,
+     189
+    ],
+    "has": [
+     44
+    ],
+    "been": [
+     45
+    ],
+    "clumsily": [
+     46
+    ],
+    "dubbed": [
+     47
+    ],
+    "offshoring": [
+     48,
+     130,
+     174
+    ],
+    "(or": [
+     49
+    ],
+    "offshore": [
+     50
+    ],
+    "outsourcing)-the": [
+     51
+    ],
+    "migration": [
+     52
+    ],
+    "jobs,": [
+     54,
+     121
+    ],
+    "but": [
+     55
+    ],
+    "not": [
+     56
+    ],
+    "people": [
+     58
+    ],
+    "who": [
+     59
+    ],
+    "perform": [
+     60
+    ],
+    "them,": [
+     61
+    ],
+    "from": [
+     62,
+     79
+    ],
+    "rich": [
+     63
+    ],
+    "countries": [
+     64
+    ],
+    "poor": [
+     66
+    ],
+    "ones.": [
+     67
+    ],
+    "Offshoring,": [
+     68
+    ],
+    "said,": [
+     70
+    ],
+    "is": [
+     71,
+     131,
+     186
+    ],
+    "only": [
+     72
+    ],
+    "latest": [
+     74
+    ],
+    "manifestation": [
+     75
+    ],
+    "gains": [
+     78
+    ],
+    "trade": [
+     80,
+     150
+    ],
+    "have": [
+     83
+    ],
+    "talked": [
+     84
+    ],
+    "at": [
+     86
+    ],
+    "least": [
+     87
+    ],
+    "since": [
+     88
+    ],
+    "Adam": [
+     89
+    ],
+    "Smith.": [
+     90
+    ],
+    "...": [
+     91
+    ],
+    "More": [
+     92
+    ],
+    "things": [
+     93
+    ],
+    "are": [
+     94
+    ],
+    "tradable": [
+     95,
+     98
+    ],
+    "than": [
+     96
+    ],
+    "were": [
+     97,
+     139
+    ],
+    "in": [
+     99,
+     151,
+     160
+    ],
+    "past,": [
+     101
+    ],
+    "and": [
+     102,
+     109,
+     162,
+     166,
+     175
+    ],
+    "that's": [
+     103
+    ],
+    "good": [
+     105
+    ],
+    "thing.": [
+     106
+    ],
+    "Although": [
+     107
+    ],
+    "Democratic": [
+     108
+    ],
+    "Republican": [
+     110
+    ],
+    "politicians": [
+     111
+    ],
+    "alike": [
+     112
+    ],
+    "excoriated": [
+     113
+    ],
+    "for": [
+     115
+    ],
+    "callous": [
+     117
+    ],
+    "attitude": [
+     118
+    ],
+    "toward": [
+     119
+    ],
+    "American": [
+     120
+    ],
+    "lined": [
+     123
+    ],
+    "up": [
+     124
+    ],
+    "support": [
+     126
+    ],
+    "claim": [
+     128
+    ],
+    "simply": [
+     132
+    ],
+    "international": [
+     133
+    ],
+    "business": [
+     134
+    ],
+    "usual.": [
+     136
+    ],
+    "Their": [
+     137
+    ],
+    "economics": [
+     138
+    ],
+    "basically": [
+     140
+    ],
+    "sound:": [
+     141
+    ],
+    "well-known": [
+     143
+    ],
+    "principle": [
+     144
+    ],
+    "comparative": [
+     146
+    ],
+    "advantage": [
+     147
+    ],
+    "implies": [
+     148
+    ],
+    "new": [
+     152
+    ],
+    "kinds": [
+     153
+    ],
+    "products": [
+     155
+    ],
+    "will": [
+     156
+    ],
+    "bring": [
+     157
+    ],
+    "overall": [
+     158
+    ],
+    "improvements": [
+     159
+    ],
+    "productivity": [
+     161
+    ],
+    "well-being.": [
+     163
+    ],
+    "But": [
+     164
+    ],
+    "defenders": [
+     168
+    ],
+    "underestimated": [
+     169
+    ],
+    "both": [
+     170
+    ],
+    "importance": [
+     172
+    ],
+    "its": [
+     176
+    ],
+    "disruptive": [
+     177
+    ],
+    "effect": [
+     178
+    ],
+    "wealthy": [
+     180
+    ],
+    "countries.": [
+     181
+    ],
+    "Sometimes": [
+     182
+    ],
+    "quantitative": [
+     184
+    ],
+    "change": [
+     185
+    ],
+    "so": [
+     187
+    ],
+    "large": [
+     188
+    ],
+    "it": [
+     190
+    ],
+    "brings": [
+     191
+    ],
+    "qualitative": [
+     193
+    ],
+    "changes,": [
+     194
+    ]
+   }
+  },
+  {
+   "id": "https://openalex.org/W1870492898",
+   "doi": "https://doi.org/10.1017/cbo9780511779619",
+   "display_name": "Energy and the English Industrial Revolution",
+   "publication_year": 2010,
+   "type": "book",
+   "cited_by_count": 775,
+   "is_retracted": false,
+   "primary_location": {
+    "source": {
+     "display_name": "Cambridge University Press eBooks",
+     "type": "ebook platform"
+    }
+   },
+   "open_access": {
+    "is_oa": false
+   },
+   "abstract_inverted_index": {
+    "Societies": [
+     0
+    ],
+    "before": [
+     1
+    ],
+    "the": [
+     2,
+     8,
+     37,
+     63,
+     72,
+     84
+    ],
+    "Industrial": [
+     3,
+     38
+    ],
+    "Revolution": [
+     4
+    ],
+    "were": [
+     5
+    ],
+    "dependent": [
+     6
+    ],
+    "on": [
+     7
+    ],
+    "annual": [
+     9
+    ],
+    "cycle": [
+     10
+    ],
+    "of": [
+     11,
+     22,
+     65
+    ],
+    "plant": [
+     12,
+     54
+    ],
+    "photosynthesis": [
+     13
+    ],
+    "for": [
+     14,
+     71
+    ],
+    "both": [
+     15
+    ],
+    "heat": [
+     16
+    ],
+    "and": [
+     17,
+     30,
+     44
+    ],
+    "mechanical": [
+     18
+    ],
+    "energy.": [
+     19
+    ],
+    "The": [
+     20,
+     48
+    ],
+    "quantity": [
+     21
+    ],
+    "energy": [
+     23,
+     40,
+     49,
+     85
+    ],
+    "available": [
+     24
+    ],
+    "each": [
+     25,
+     91
+    ],
+    "year": [
+     26
+    ],
+    "was": [
+     27,
+     33,
+     89
+    ],
+    "therefore": [
+     28
+    ],
+    "limited,": [
+     29,
+     88
+    ],
+    "economic": [
+     31
+    ],
+    "growth": [
+     32
+    ],
+    "necessarily": [
+     34
+    ],
+    "constrained.": [
+     35
+    ],
+    "In": [
+     36
+    ],
+    "Revolution,": [
+     39
+    ],
+    "usage": [
+     41
+    ],
+    "increased": [
+     42
+    ],
+    "massively": [
+     43
+    ],
+    "output": [
+     45
+    ],
+    "rose": [
+     46
+    ],
+    "accordingly.": [
+     47
+    ],
+    "source": [
+     50
+    ],
+    "continued": [
+     51
+    ],
+    "to": [
+     52
+    ],
+    "be": [
+     53
+    ],
+    "photosynthesis,": [
+     55
+    ],
+    "but": [
+     56
+    ],
+    "accumulated": [
+     57
+    ],
+    "over": [
+     58
+    ],
+    "a": [
+     59,
+     69,
+     77
+    ],
+    "geological": [
+     60
+    ],
+    "age": [
+     61
+    ],
+    "in": [
+     62,
+     81
+    ],
+    "form": [
+     64
+    ],
+    "coal.": [
+     66
+    ],
+    "This": [
+     67
+    ],
+    "poses": [
+     68
+    ],
+    "problem": [
+     70
+    ],
+    "future.": [
+     73
+    ],
+    "Fossil": [
+     74
+    ],
+    "fuels": [
+     75
+    ],
+    "are": [
+     76
+    ],
+    "depleting": [
+     78
+    ],
+    "stock,": [
+     79
+    ],
+    "whereas": [
+     80
+    ],
+    "pre-industrial": [
+     82
+    ],
+    "time": [
+     83
+    ],
+    "source,": [
+     86
+    ],
+    "though": [
+     87
+    ],
+    "renewed": [
+     90
+    ],
+    "year.": [
+     92
+    ]
+   }
+  },
+  {
+   "id": "https://openalex.org/W2954330623",
+   "doi": "https://doi.org/10.6007/ijarbss/v8-i9/4593",
+   "display_name": "Industrial Revolution 4.0 and Education",
+   "publication_year": 2018,
+   "type": "article",
+   "cited_by_count": 706,
+   "is_retracted": false,
+   "primary_location": {
+    "source": {
+     "display_name": "International Journal of Academic Research in Business and Social Sciences",
+     "type": "journal"
+    }
+   },
+   "open_access": {
+    "is_oa": true
+   },
+   "abstract_inverted_index": {
+    "The": [
+     0,
+     88
+    ],
+    "purpose": [
+     1
+    ],
+    "of": [
+     2,
+     16,
+     41,
+     43,
+     53,
+     98,
+     125,
+     222,
+     243,
+     252,
+     303,
+     341,
+     356
+    ],
+    "this": [
+     3,
+     327,
+     329
+    ],
+    "paper": [
+     4
+    ],
+    "is": [
+     5,
+     24,
+     74,
+     102,
+     288
+    ],
+    "to": [
+     6,
+     10,
+     56,
+     312,
+     318,
+     322,
+     336
+    ],
+    "discuss": [
+     7
+    ],
+    "what": [
+     8
+    ],
+    "happen": [
+     9
+    ],
+    "education": [
+     11,
+     63,
+     126,
+     156,
+     244
+    ],
+    "system": [
+     12
+    ],
+    "in": [
+     13,
+     33,
+     84,
+     119,
+     152,
+     236
+    ],
+    "the": [
+     14,
+     25,
+     68,
+     72,
+     96,
+     128,
+     196,
+     220,
+     241,
+     265,
+     304,
+     332,
+     354
+    ],
+    "era": [
+     15
+    ],
+    "Industrial": [
+     17,
+     90
+    ],
+    "revolution": [
+     18,
+     118
+    ],
+    "4.0": [
+     19,
+     101,
+     144,
+     175,
+     259
+    ],
+    "(IR": [
+     20,
+     92
+    ],
+    "4.0).": [
+     21
+    ],
+    "Information": [
+     22
+    ],
+    "management": [
+     23
+    ],
+    "most": [
+     26
+    ],
+    "challenging": [
+     27
+    ],
+    "issue": [
+     28
+    ],
+    "faced": [
+     29
+    ],
+    "by": [
+     30,
+     104,
+     142,
+     168
+    ],
+    "any": [
+     31
+    ],
+    "organisations": [
+     32
+    ],
+    "developing": [
+     34
+    ],
+    "countries.": [
+     35
+    ],
+    "Everybody": [
+     36
+    ],
+    "has": [
+     37,
+     94,
+     121,
+     183,
+     263
+    ],
+    "an": [
+     38
+    ],
+    "excessive": [
+     39
+    ],
+    "number": [
+     40
+    ],
+    "wellsprings": [
+     42
+    ],
+    "leisure": [
+     44
+    ],
+    "activity.": [
+     45
+    ],
+    "Our": [
+     46
+    ],
+    "brains": [
+     47
+    ],
+    "are": [
+     48,
+     80,
+     235,
+     301
+    ],
+    "always": [
+     49
+    ],
+    "being": [
+     50
+    ],
+    "rewired": [
+     51
+    ],
+    "because": [
+     52
+    ],
+    "diminished": [
+     54
+    ],
+    "capacities": [
+     55
+    ],
+    "focus.": [
+     57
+    ],
+    "What": [
+     58
+    ],
+    "we": [
+     59,
+     310
+    ],
+    "realize": [
+     60
+    ],
+    "among": [
+     61
+    ],
+    "our": [
+     62
+    ],
+    "won't": [
+     64
+    ],
+    "keep": [
+     65
+    ],
+    "going": [
+     66
+    ],
+    "for": [
+     67,
+     127,
+     136,
+     204,
+     334
+    ],
+    "whole": [
+     69
+    ],
+    "career": [
+     70
+    ],
+    "as": [
+     71
+    ],
+    "technologies": [
+     73
+    ],
+    "speeding": [
+     75
+    ],
+    "up.": [
+     76
+    ],
+    "Indeed,": [
+     77
+    ],
+    "even": [
+     78
+    ],
+    "schools": [
+     79
+    ],
+    "not": [
+     81
+    ],
+    "extremely": [
+     82
+    ],
+    "supportive": [
+     83
+    ],
+    "picking": [
+     85
+    ],
+    "profession": [
+     86
+    ],
+    "way.": [
+     87
+    ],
+    "fourth": [
+     89
+    ],
+    "Revolution": [
+     91
+    ],
+    "4.0)": [
+     93
+    ],
+    "changed": [
+     95
+    ],
+    "landscape": [
+     97,
+     248
+    ],
+    "educational": [
+     99,
+     179,
+     320
+    ],
+    "innovation.IR": [
+     100
+    ],
+    "controlled": [
+     103
+    ],
+    "artificial": [
+     105
+    ],
+    "intelligence": [
+     106
+    ],
+    "and": [
+     107,
+     139,
+     162,
+     181,
+     193,
+     202,
+     211,
+     215,
+     228,
+     245,
+     256,
+     283,
+     285,
+     294,
+     299,
+     315,
+     343,
+     345
+    ],
+    "digital": [
+     108
+    ],
+    "physical": [
+     109
+    ],
+    "frameworks": [
+     110
+    ],
+    "that": [
+     111,
+     164,
+     172,
+     176,
+     260
+    ],
+    "make": [
+     112
+    ],
+    "human-machine": [
+     113
+    ],
+    "interface": [
+     114
+    ],
+    "more": [
+     115,
+     146,
+     187
+    ],
+    "universal.": [
+     116
+    ],
+    "Quick": [
+     117
+    ],
+    "innovation": [
+     120,
+     321
+    ],
+    "delivered": [
+     122
+    ],
+    "another": [
+     123
+    ],
+    "model": [
+     124
+    ],
+    "future": [
+     129,
+     137,
+     185,
+     266,
+     324
+    ],
+    "─": [
+     130,
+     276
+    ],
+    "Education": [
+     131,
+     174,
+     357
+    ],
+    "4.0.": [
+     132,
+     358
+    ],
+    "To": [
+     133
+    ],
+    "prepare": [
+     134
+    ],
+    "graduates": [
+     135
+    ],
+    "life": [
+     138
+    ],
+    "work": [
+     140
+    ],
+    "achieved": [
+     141
+    ],
+    "IR": [
+     143
+    ],
+    "where": [
+     145,
+     277
+    ],
+    "smart": [
+     147,
+     257,
+     291
+    ],
+    "robots": [
+     148
+    ],
+    "will": [
+     149
+    ],
+    "supplant": [
+     150
+    ],
+    "people": [
+     151
+    ],
+    "certain": [
+     153
+    ],
+    "activity": [
+     154
+    ],
+    "divisions,": [
+     155
+    ],
+    "should": [
+     157
+    ],
+    "harness": [
+     158
+    ],
+    "on": [
+     159,
+     178
+    ],
+    "pertinent": [
+     160
+    ],
+    "information": [
+     161,
+     210
+    ],
+    "abilities": [
+     163
+    ],
+    "couldn't": [
+     165
+    ],
+    "be": [
+     166
+    ],
+    "replaced": [
+     167
+    ],
+    "robots.": [
+     169
+    ],
+    "Innovation": [
+     170
+    ],
+    "interruption": [
+     171
+    ],
+    "produces": [
+     173
+    ],
+    "focuses": [
+     177
+    ],
+    "development": [
+     180
+    ],
+    "skill": [
+     182,
+     201
+    ],
+    "made": [
+     184
+    ],
+    "learning": [
+     186,
+     267,
+     344,
+     349
+    ],
+    "customized,": [
+     188
+    ],
+    "hyper,": [
+     189
+    ],
+    "intelligent,": [
+     190
+    ],
+    "portable,": [
+     191
+    ],
+    "worldwide": [
+     192
+    ],
+    "virtual.": [
+     194
+    ],
+    "Past": [
+     195
+    ],
+    "21st": [
+     197
+    ],
+    "century": [
+     198
+    ],
+    "abilities,": [
+     199
+    ],
+    "advanced": [
+     200
+    ],
+    "development,": [
+     203
+    ],
+    "example,": [
+     205
+    ],
+    "Artificial": [
+     206
+    ],
+    "Intelligence": [
+     207
+    ],
+    "(AI),": [
+     208
+    ],
+    "huge": [
+     209
+    ],
+    "examination,": [
+     212
+    ],
+    "distributed": [
+     213
+    ],
+    "computing": [
+     214
+    ],
+    "portable": [
+     216
+    ],
+    "arrangement,": [
+     217
+    ],
+    "online": [
+     218
+    ],
+    "networking,": [
+     219
+    ],
+    "Internet": [
+     221
+    ],
+    "Things": [
+     223
+    ],
+    "(IoT),": [
+     224
+    ],
+    "Virtual": [
+     225
+    ],
+    "Reality": [
+     226,
+     230
+    ],
+    "(VR)": [
+     227
+    ],
+    "Augmented": [
+     229
+    ],
+    "(AR)": [
+     231
+    ],
+    "with": [
+     232
+    ],
+    "computerized": [
+     233,
+     253
+    ],
+    "pleasures": [
+     234
+    ],
+    "a": [
+     237
+    ],
+    "general": [
+     238
+    ],
+    "sense": [
+     239
+    ],
+    "changing": [
+     240
+    ],
+    "flow": [
+     242
+    ],
+    "instructional": [
+     246
+    ],
+    "advances": [
+     247
+    ],
+    "into": [
+     249,
+     268,
+     290
+    ],
+    "new": [
+     250,
+     314
+    ],
+    "type": [
+     251
+    ],
+    "teaching": [
+     254
+    ],
+    "method": [
+     255
+    ],
+    "classroom.IR": [
+     258
+    ],
+    "detonated": [
+     261
+    ],
+    "exponentially": [
+     262
+    ],
+    "rambled": [
+     264
+    ],
+    "wonderland.": [
+     269
+    ],
+    "Sci-fi": [
+     270
+    ],
+    "moves": [
+     271
+    ],
+    "toward": [
+     272
+    ],
+    "becoming": [
+     273
+    ],
+    "science": [
+     274
+    ],
+    "certainty": [
+     275
+    ],
+    "creative": [
+     278,
+     316
+    ],
+    "energy": [
+     279
+    ],
+    "knows": [
+     280
+    ],
+    "no": [
+     281
+    ],
+    "bound;": [
+     282
+    ],
+    "virtual": [
+     284
+    ],
+    "augmented": [
+     286
+    ],
+    "reality": [
+     287
+    ],
+    "crawling": [
+     289
+    ],
+    "classroom.": [
+     292
+    ],
+    "Self-sufficient": [
+     293
+    ],
+    "intelligent": [
+     295
+    ],
+    "robots,": [
+     296
+    ],
+    "rambles,": [
+     297
+    ],
+    "vehicles": [
+     298
+    ],
+    "classrooms": [
+     300
+    ],
+    "joys": [
+     302
+    ],
+    "day.": [
+     305
+    ],
+    "As": [
+     306
+    ],
+    "cutting": [
+     307
+    ],
+    "edge": [
+     308
+    ],
+    "educators,": [
+     309
+    ],
+    "have": [
+     311
+    ],
+    "investigate": [
+     313
+    ],
+    "approaches": [
+     317
+    ],
+    "utilizing": [
+     319
+    ],
+    "upgrade": [
+     323,
+     346
+    ],
+    "learning.": [
+     325
+    ],
+    "In": [
+     326
+    ],
+    "regards,": [
+     328
+    ],
+    "introduction": [
+     330
+    ],
+    "hypothesizes": [
+     331
+    ],
+    "requirement": [
+     333
+    ],
+    "instructors": [
+     335
+    ],
+    "re-examine": [
+     337
+    ],
+    "their": [
+     338,
+     347
+    ],
+    "old": [
+     339
+    ],
+    "originations": [
+     340
+    ],
+    "instructing": [
+     342
+    ],
+    "understudies'": [
+     348
+    ],
+    "encounters": [
+     350
+    ],
+    "so": [
+     351
+    ],
+    "they": [
+     352
+    ],
+    "meet": [
+     353
+    ],
+    "requirements": [
+     355
+    ]
+   }
+  }
+ ]
+}

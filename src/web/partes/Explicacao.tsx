@@ -67,6 +67,35 @@ function TextoComTermos({ texto, glossario }: { texto: string; glossario: Aula['
   )
 }
 
+const TIPOS: Record<Aula['fontes'][number]['tipo'], string> = {
+  diretriz: 'Diretriz',
+  'revisao-sistematica': 'Revisão sistemática',
+  revisao: 'Revisão',
+  estudo: 'Estudo',
+  'sem-revisao-por-pares': 'Ainda sem revisão por pares',
+}
+
+/** Os artigos que sustentam a cena. A IA leu só o resumo de cada um. */
+export function Fontes({ fontes }: { fontes: Aula['fontes'] }) {
+  if (fontes.length === 0) return null
+  return (
+    <details className="fontes">
+      <summary>{`Baseado em ${fontes.length} ${fontes.length === 1 ? 'artigo' : 'artigos'}`}</summary>
+      <p>Com base no resumo de cada artigo, não no texto completo.</p>
+      <ul>
+        {fontes.map((f) => (
+          <li key={f.id}>
+            <a href={f.url} target="_blank" rel="noopener noreferrer">
+              {f.titulo}
+            </a>
+            <span>{[f.revista, f.ano, TIPOS[f.tipo]].filter(Boolean).join(' · ')}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
 export function Explicacao({
   cena,
   nivel,
@@ -75,7 +104,9 @@ export function Explicacao({
   aoTrocarJeito,
   tamanho,
   movimento = { tocando: true, pular: false },
+  fontes = [],
 }: {
+  fontes?: Aula['fontes']
   cena: Cena
   nivel: Nivel
   glossario: Aula['glossario']
@@ -102,6 +133,7 @@ export function Explicacao({
             <span>{cena.naVidaReal}</span>
           </div>
         )}
+        <Fontes fontes={fontes.filter((f) => cena.fonteIds.includes(f.id))} />
       </Trocar>
       <button type="button" className="botao-leve" onClick={aoTrocarJeito}>
         {outroJeito ? 'Ver explicação original' : 'Não entendi'}

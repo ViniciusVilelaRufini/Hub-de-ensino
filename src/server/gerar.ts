@@ -1,17 +1,32 @@
 import { AulaSchema, type Aula, type ErroIA, type Etapa, type Legenda, type Resultado, type Uso } from '../shared/tipos'
 import { validarAula } from '../shared/validar'
+import { juntarApoio } from './apoio'
+import { buscarArtigos, type Artigo } from './artigos'
+import type { ChamarCurto } from './assuntos'
 
 export type { ErroIA, Etapa, Uso }
 export type RespostaIA = { stopReason: string | null; texto: string; uso: Uso }
 /** `correcao`: o que a conferência recusou na resposta anterior. */
-export type ChamarIA = (
-  l: Legenda,
-  aoReceber: (trecho: string) => void,
-  correcao?: string,
-  /** Interrompe o pedido: ninguém mais espera a aula. */
-  sinal?: AbortSignal,
-) => Promise<RespostaIA>
-export type ResultadoDaAula = Resultado<Aula, ErroIA> & { uso: Uso }
+export type ChamarIA = {
+  (
+    l: Legenda,
+    aoReceber: (trecho: string) => void,
+    correcao?: string,
+    /** Interrompe o pedido: ninguém mais espera a aula. */
+    sinal?: AbortSignal,
+    /** Resumos de apoio, os únicos que a aula pode citar. */
+    artigos?: Artigo[],
+  ): Promise<RespostaIA>
+  /** O modelo pequeno do mesmo provedor. Sem ele, não há busca de artigos. */
+  curto?: ChamarCurto
+}
+export type ResultadoDaAula = Resultado<Aula, ErroIA> & {
+  uso: Uso
+  /** Gasto do modelo pequeno, que tem outro preço. */
+  curto?: { modelo: string; uso: Uso }
+  /** Procuramos artigos e nenhum chegou. */
+  semArtigos?: true
+}
 
 /** Cada provedor traduz os próprios erros. A mensagem nunca leva chave, token nem legenda. */
 export class FalhaIA extends Error {
@@ -30,6 +45,26 @@ export async function gerarAula(
   l: Legenda,
   aoAvancar: (e: Etapa) => void,
   chamar: ChamarIA,
+  sinal?: AbortSignal,
+  buscar: typeof buscarArtigos = buscarArtigos,
+): Promise<ResultadoDaAula> {
+  let artigos: Artigo[] = []
+  const extras: Pick<ResultadoDaAula, 'curto' | 'semArtigos'> = {}
+  const { curto } = chamar
+  if (curto) {
+    aoAvancar('artigos')
+    artigos = await juntarApoio(l, curto, sinal, (uso) => (extras.curto = { modelo: curto.modelo, uso }), buscar)
+    if (sinal?.aborted) return { ok: false, erro: 'indisponivel', uso: { entrada: 0, saida: 0 }, ...extras }
+    if (artigos.length === 0) extras.semArtigos = true
+  }
+  return { ...(await pedirAula(l, aoAvancar, chamar, artigos, sinal)), ...extras }
+}
+
+async function pedirAula(
+  l: Legenda,
+  aoAvancar: (e: Etapa) => void,
+  chamar: ChamarIA,
+  artigos: Artigo[],
   sinal?: AbortSignal,
 ): Promise<ResultadoDaAula> {
   const uso: Uso = { entrada: 0, saida: 0 }
@@ -57,6 +92,7 @@ export async function gerarAula(
         },
         correcao,
         sinal,
+        artigos,
       )
     } catch (erro) {
       if (erro instanceof FalhaIA) {
@@ -70,7 +106,7 @@ export async function gerarAula(
 
     somar(resposta.uso)
     if (resposta.stopReason === 'refusal') return { ok: false, erro: 'recusada', uso }
-    const conferida = conferir(resposta, l)
+    const conferida = conferir(resposta, l, artigos)
     if (conferida.ok) return { ...conferida, uso }
     if (sinal?.aborted) return { ok: false, erro: 'indisponivel', uso }
     correcao = resumirErros(conferida.erro)
@@ -106,7 +142,7 @@ function foraDaLegenda(cenas: Aula['cenas'], l: Legenda): string[] {
   })
 }
 
-function conferir({ stopReason, texto }: RespostaIA, l: Legenda): Resultado<Aula, string[]> {
+function conferir({ stopReason, texto }: RespostaIA, l: Legenda, artigos: Artigo[]): Resultado<Aula, string[]> {
   const recusar = (...erro: string[]) => ({ ok: false as const, erro })
   if (stopReason === 'max_tokens' || stopReason === 'model_context_window_exceeded')
     return recusar('a resposta ficou incompleta por falta de espaço: escreva de forma mais curta')
@@ -122,10 +158,21 @@ function conferir({ stopReason, texto }: RespostaIA, l: Legenda): Resultado<Aula
   if (!lida.success)
     return recusar(...lida.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`))
 
-  // A IA ainda não recebe artigos: qualquer fonte que ela cite é inventada.
+  // As fontes são as que mandamos, nunca as que a IA escreveu.
+  const enviadas = artigos.map(({ id, titulo, revista, ano, url, tipo }) => ({ id, titulo, revista, ano, url, tipo }))
   const temMarcas = l.temTempos || l.falas.some((f) => f.inicio !== null)
   const fora = foraDaLegenda(lida.data.cenas, l)
-  const validada = validarAula({ ...lida.data, fontes: [] }, { duracao: l.duracao, temTempos: temMarcas })
-  if (fora.length === 0) return validada
+  const validada = validarAula({ ...lida.data, fontes: enviadas }, { duracao: l.duracao, temTempos: temMarcas })
+  if (fora.length === 0) return validada.ok ? { ok: true, valor: comFontes(validada.valor) } : validada
   return recusar(...fora, ...(validada.ok ? [] : validada.erro))
+}
+
+/** Ficam as fontes citadas; em saúde, sem fonte não há "Na vida real". */
+function comFontes(aula: Aula): Aula {
+  const citadas = new Set(aula.cenas.flatMap((c) => c.fonteIds))
+  return {
+    ...aula,
+    fontes: aula.fontes.filter((f) => citadas.has(f.id)),
+    cenas: aula.cenas.map((c) => (aula.materia === 'saude' && c.fonteIds.length === 0 ? { ...c, naVidaReal: null } : c)),
+  }
 }

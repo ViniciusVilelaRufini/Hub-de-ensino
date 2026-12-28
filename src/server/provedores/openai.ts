@@ -1,9 +1,11 @@
 import OpenAI, { type ClientOptions } from 'openai'
 import { zodTextFormat } from 'openai/helpers/zod'
+import type { z } from 'zod'
 import { AulaSchema } from '../../shared/tipos'
+import type { ChamarCurto } from '../assuntos'
 import { FalhaIA, type ChamarIA, type ErroIA, type Uso } from '../gerar'
 import { INSTRUCOES, pedidoDaAula } from '../instrucoes'
-import { MODELO_OPENAI } from './modelos'
+import { MODELO_CURTO_OPENAI, MODELO_OPENAI } from './modelos'
 import { registrarFalha } from './registro'
 
 export type OpcoesOpenAI = {
@@ -37,14 +39,14 @@ export async function testarOpenAI(chave: string, criar: CriarCliente = criarCli
 
 export const chamarOpenAI =
   (chave: string, opcoes: OpcoesOpenAI = {}, criar: CriarCliente = criarCliente): ChamarIA =>
-  async (l, aoReceber, correcao, sinal) => {
+  async (l, aoReceber, correcao, sinal, artigos) => {
     const { modelo = MODELO_OPENAI, limiteDeSaida = 64000 } = opcoes
     try {
       const eventos = await criar(opcoesDoCliente(chave)).responses.create(
         {
           model: modelo,
           instructions: INSTRUCOES,
-          input: pedidoDaAula(l, correcao),
+          input: pedidoDaAula(l, correcao, artigos),
           text: { format: formatoDaAula() },
           reasoning: { effort: 'high' },
           ...(limiteDeSaida === null ? {} : { max_output_tokens: limiteDeSaida }),
@@ -93,6 +95,27 @@ export const chamarOpenAI =
       throw new FalhaIA(tipoDoErro(erro))
     }
   }
+
+/** O modelo pequeno, para tarefas curtas como tirar os assuntos do vídeo. */
+export function curtoOpenAI(chave: string, criar: CriarCliente = criarCliente): ChamarCurto {
+  const chamar = async (instrucoes: string, pedido: string, formato: z.ZodType, sinal?: AbortSignal) => {
+    const { type, name, strict, schema } = zodTextFormat(formato, 'resposta')
+    const r = await criar(opcoesDoCliente(chave)).responses.create(
+      {
+        model: MODELO_CURTO_OPENAI,
+        instructions: instrucoes,
+        input: pedido,
+        text: { format: { type, name, strict, schema } },
+        reasoning: { effort: 'low' },
+        max_output_tokens: 4000,
+        store: false,
+      },
+      { signal: sinal, maxRetries: 0 },
+    )
+    return { texto: r.output_text, uso: usoDe(r.usage) }
+  }
+  return Object.assign(chamar, { modelo: MODELO_CURTO_OPENAI })
+}
 
 function registrar(erro: unknown): void {
   const api = erro instanceof OpenAI.APIError ? erro : undefined

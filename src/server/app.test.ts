@@ -229,6 +229,18 @@ describe('/api/aula', () => {
     ])
   })
 
+  it('a chamada curta entra no custo, e a falta de artigos é avisada', async () => {
+    const gerarAula = vi.fn(async () => ({
+      ...pronta,
+      curto: { modelo: 'claude-haiku-5-5', uso: { entrada: 10_000, saida: 100 } },
+      semArtigos: true as const,
+    }))
+    await abrir({ gerarAula })
+    expect(await linhas(pedir('/api/aula', { corpo: { legenda } }))).toEqual([
+      { aula: aulaParada, uso: { entrada: 11_000, saida: 2100 }, custo: (1000 * 4 + 2000 * 20 + 10_000 * 0.1 + 100 * 0.5) / 1e6, semArtigos: true },
+    ])
+  })
+
   it('a falha da IA vai na última linha, com o que se gastou', async () => {
     await abrir({ gerarAula: async () => ({ ok: false, erro: 'recusada', uso }) })
     expect(await linhas(pedir('/api/aula', { corpo: { legenda } }))).toEqual([{ erro: 'recusada', uso, custo: 0.044 }])

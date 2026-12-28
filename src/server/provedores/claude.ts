@@ -3,9 +3,11 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 // O SDK não exporta este erro na raiz.
 import { WorkloadIdentityError } from '@anthropic-ai/sdk/lib/credentials/types'
 import { AulaSchema } from '../../shared/tipos'
+import type { z } from 'zod'
+import type { ChamarCurto } from '../assuntos'
 import { FalhaIA, type ChamarIA, type ErroIA } from '../gerar'
 import { INSTRUCOES, pedidoDaAula } from '../instrucoes'
-import { MODELO_CLAUDE } from './modelos'
+import { MODELO_CLAUDE, MODELO_CURTO_CLAUDE } from './modelos'
 import { registrarFalha } from './registro'
 
 type CriarCliente = (opcoes: ClientOptions) => Pick<Anthropic, 'beta' | 'models'>
@@ -33,7 +35,7 @@ export async function testarClaude(chave: string | null, criar: CriarCliente = c
 /** `chave` nula: o SDK procura a credencial deste computador (login do Console ou ambiente). */
 export const chamarClaude =
   (chave: string | null, criar: CriarCliente = criarCliente): ChamarIA =>
-  async (l, aoReceber, correcao, sinal) => {
+  async (l, aoReceber, correcao, sinal, artigos) => {
     /** O uso já informado, para não sumir se o fluxo falhar no meio. */
     let parcial: UsoDoClaude | undefined
     try {
@@ -49,7 +51,7 @@ export const chamarClaude =
           betas: ['server-side-fallback-2026-07-01'],
           fallbacks: 'default',
           system: INSTRUCOES,
-          messages: [{ role: 'user', content: pedidoDaAula(l, correcao) }],
+          messages: [{ role: 'user', content: pedidoDaAula(l, correcao, artigos) }],
         },
         { signal: sinal },
       )
@@ -67,6 +69,28 @@ export const chamarClaude =
       throw new FalhaIA(tipoDoErro(erro), parcial && usoDe(parcial))
     }
   }
+
+/** O modelo pequeno, para tarefas curtas como tirar os assuntos do vídeo. */
+export function curtoClaude(chave: string | null, criar: CriarCliente = criarCliente): ChamarCurto {
+  const chamar = async (instrucoes: string, pedido: string, formato: z.ZodType, sinal?: AbortSignal) => {
+    const { type, schema } = zodOutputFormat(formato)
+    const mensagem = await criar(opcoesDoCliente(chave)).beta.messages.create(
+      {
+        model: MODELO_CURTO_CLAUDE,
+        max_tokens: 4000,
+        output_config: { effort: 'low', format: { type, schema } },
+        system: instrucoes,
+        messages: [{ role: 'user', content: pedido }],
+      },
+      { signal: sinal, maxRetries: 0 },
+    )
+    // Numa recusa não há o que ler, mas o gasto conta.
+    const texto =
+      mensagem.stop_reason === 'refusal' ? '' : mensagem.content.map((b) => (b.type === 'text' ? b.text : '')).join('')
+    return { texto, uso: usoDe(mensagem.usage) }
+  }
+  return Object.assign(chamar, { modelo: MODELO_CURTO_CLAUDE })
+}
 
 type Parcela = {
   input_tokens: number

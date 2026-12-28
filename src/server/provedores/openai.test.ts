@@ -1,7 +1,8 @@
 import OpenAI from 'openai'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FalhaIA } from '../gerar'
-import { chamarOpenAI, formatoDaAula, testarOpenAI } from './openai'
+import { z } from 'zod'
+import { chamarOpenAI, curtoOpenAI, formatoDaAula, testarOpenAI } from './openai'
 
 const legenda = {
   videoId: 'abcdefghijk',
@@ -165,5 +166,19 @@ describe('testarOpenAI', () => {
   it('chave recusada vira sem-acesso', async () => {
     const criar = () => ({ models: { list: async () => Promise.reject(doSdk(401)) } }) as never
     await expect(testarOpenAI('sk-segredo', criar)).rejects.toMatchObject({ tipo: 'sem-acesso' })
+  })
+})
+
+describe('curtoOpenAI', () => {
+  it('usa o modelo pequeno, sem guardar, com o formato e o sinal', async () => {
+    const create = vi.fn(async () => ({ output_text: '{"a":"b"}', usage: uso }))
+    const curto = curtoOpenAI('sk-teste', () => ({ responses: { create } }) as never)
+    const sinal = new AbortController().signal
+    expect(curto.modelo).toBe('gpt-6-luna')
+    expect(await curto('regras', 'pedido', z.object({ a: z.string() }), sinal)).toEqual({ texto: '{"a":"b"}', uso: { entrada: 10, saida: 20 } })
+    const [pedido, extras] = create.mock.calls[0]! as unknown as [any, any]
+    expect(pedido).toMatchObject({ model: 'gpt-6-luna', instructions: 'regras', input: 'pedido', store: false })
+    expect(pedido.text.format.type).toBe('json_schema')
+    expect(extras.signal).toBe(sinal)
   })
 })

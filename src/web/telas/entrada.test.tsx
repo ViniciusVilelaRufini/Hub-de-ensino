@@ -190,7 +190,7 @@ describe('Preparação', () => {
     colar(URL_VIDEO)
     expect(await screen.findByRole('heading', { name: /Preparando/ })).toBeTruthy()
     const atual = () => document.querySelector('[aria-current="step"]')?.textContent
-    await waitFor(() => expect(atual()).toContain('Encontrando os assuntos'))
+    await waitFor(() => expect(atual()).toContain('Buscando artigos'))
     await f.enviar({ etapa: 'diagramas' })
     await waitFor(() => expect(atual()).toContain('Montando os diagramas'))
     expect(screen.getByText(/Tempo: 0:0\d/)).toBeTruthy()
@@ -270,6 +270,21 @@ describe('Preparação', () => {
     expect(await screen.findByText('Assunto identificado: Saúde')).toBeTruthy()
     expect(chamadas('/api/legenda')).toHaveLength(1)
     expect(chamadas('/api/aula')).toHaveLength(2)
+  })
+
+  it('mostra a busca de artigos como etapa, e avisa sem abrir sozinha quando não veio nenhum', async () => {
+    const f = fluxo()
+    rotas['/api/aula'] = () => f.resposta
+    abrir()
+    colar(URL_VIDEO)
+    const atual = () => document.querySelector('[aria-current="step"]')?.textContent
+    await waitFor(() => expect(atual()).toContain('Buscando artigos'))
+    await f.enviar({ etapa: 'artigos' })
+    await f.enviar({ etapa: 'assuntos' })
+    expect(atual()).toContain('Encontrando os assuntos')
+    await f.enviar({ ...pronta, semArtigos: true })
+    expect(await screen.findByText(/preparada sem eles/)).toBeTruthy()
+    expect(screen.queryByText('O vídeo abre sozinho quando tudo estiver pronto.')).toBeNull()
   })
 
   it('resposta que acaba no meio vira aviso sobre o servidor', async () => {

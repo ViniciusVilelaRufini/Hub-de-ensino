@@ -1,0 +1,50 @@
+// O material de apoio da aula: os assuntos do vídeo e, para cada um, os resumos de artigos.
+import type { Legenda, Uso } from '../shared/tipos'
+import { buscarArtigos, semRepetidos, type Artigo } from './artigos'
+import { tirarAssuntos, type ChamarCurto } from './assuntos'
+
+/** A aula não espera mais que isto pelos artigos. */
+const ESPERA = 12_000
+const MAXIMO = 8
+const MAXIMO_DO_RESUMO = 2000
+
+/** Um por assunto de cada vez, para o primeiro não ocupar todas as vagas. */
+const revezar = (listas: Artigo[][]) =>
+  Array.from({ length: Math.max(0, ...listas.map((l) => l.length)) }, (_, i) => listas.flatMap((l) => l[i] ?? [])).flat()
+
+/**
+ * No máximo 8 artigos com resumo, com ids curtos (a1, a2, ...) para a IA citar.
+ * Falha e demora nunca lançam: devolve o que tiver chegado.
+ */
+export async function juntarApoio(
+  l: Legenda,
+  curto: ChamarCurto,
+  sinal: AbortSignal | undefined,
+  aoGastar: (uso: Uso) => void,
+  buscar: typeof buscarArtigos,
+): Promise<Artigo[]> {
+  const prazo = new AbortController()
+  const relogio = setTimeout(() => prazo.abort(), ESPERA)
+  const parar = sinal ? AbortSignal.any([sinal, prazo.signal]) : prazo.signal
+  const achados: Artigo[][] = []
+  const acabou = new Promise<void>((pronto) => {
+    if (parar.aborted) pronto()
+    else parar.addEventListener('abort', () => pronto(), { once: true })
+  })
+  const procurar = async () => {
+    const assuntos = await tirarAssuntos(l, curto, parar, aoGastar)
+    if (parar.aborted) return
+    await Promise.all(
+      assuntos.map(async (assunto, i) => {
+        const r = await buscar(assunto, MAXIMO, undefined, parar).catch(() => null)
+        if (r?.ok) achados[i] = r.valor.filter((a) => a.resumo)
+      }),
+    )
+  }
+  await Promise.race([procurar(), acabou])
+  clearTimeout(relogio)
+  // `semRepetidos` preserva a ordem entre artigos com resumo.
+  return semRepetidos(revezar(achados.filter(Boolean)))
+    .slice(0, MAXIMO)
+    .map((a, i) => ({ ...a, id: `a${i + 1}`, resumo: a.resumo.slice(0, MAXIMO_DO_RESUMO) }))
+}

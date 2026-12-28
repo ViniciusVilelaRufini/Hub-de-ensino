@@ -15,7 +15,7 @@ export type Fase =
   | { fase: 'gerando'; etapa: Etapa }
   | { fase: 'falhou'; erro: Extract<FimDaAula, { erro: unknown }>['erro'] }
   | { fase: 'recusado'; erro: ErroDaLegenda | 'servidor' }
-  | { fase: 'pronta'; aula: Aula; custo: number | null; guardou: boolean }
+  | { fase: 'pronta'; aula: Aula; custo: number | null; guardou: boolean; semArtigos?: boolean }
 
 export type Preparo = Fase & { id: string; escolhas: Escolhas; legenda?: Legenda; desde: number }
 
@@ -111,7 +111,7 @@ function receber(legenda: Legenda) {
 export async function gerar() {
   const sinal = pedido.signal
   const legenda = atual!.legenda!
-  ir({ fase: 'gerando', etapa: 'assuntos' })
+  ir({ fase: 'gerando', etapa: 'artigos' })
   try {
     const provedor = (await lerConexoes()).find((c) => c.ativa)?.provedor ?? 'claude'
     if (sinal.aborted) return
@@ -133,7 +133,7 @@ export async function gerar() {
     }
     const guardou = guardados.salvar(registro)
     if (!guardou) emMemoria.set(legenda.videoId, registro)
-    ir({ fase: 'pronta', aula: fim.aula, custo: fim.custo, guardou })
+    ir({ fase: 'pronta', aula: fim.aula, custo: fim.custo, guardou, semArtigos: fim.semArtigos })
   } catch {
     if (!sinal.aborted) ir({ fase: 'falhou', erro: 'servidor' })
   }

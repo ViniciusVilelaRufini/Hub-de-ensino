@@ -1,0 +1,140 @@
+{
+ "hitCount": 2381,
+ "resultList": {
+  "result": [
+   {
+    "id": "42838865",
+    "source": "MED",
+    "doi": "10.1016/j.hlc.2026.04.121",
+    "title": "Global Rate of Bystander Cardiopulmonary Resuscitation in Out-of-Hospital Cardiac Arrest: A Systematic Review and Meta-Analysis.",
+    "pubYear": "2026",
+    "abstractText": "<h4>Background</h4>Out-of-hospital cardiac arrest (OHCA) is a leading cause of mortality worldwide, and bystander cardiopulmonary resuscitation (BCPR) is one of determinants of survival. This systematic review and meta-analysis aimed to determine the prevalence of BCPR and investigate sources of heterogeneity.<h4>Method</h4>We conducted a systematic search of PubMed, Scopus, Embase, and Web of Science from inception until 1 August 2025, for observational studies that reported the incidence of BCPR in OHCA. We performed a random-effects meta-analysis to calculate the pooled prevalence of BCPR. Subgroup analyses were conducted to explore heterogeneity based on geography, income level, patient demographics, and study characteristics.<h4>Results</h4>Our analysis included 229 studies encompassing 4,421,570 OHCA patients from 45 countries. The pooled prevalence of receiving BCPR was 32.1% (95% confidence interval [CI] 29.7%-34.5%), with substantial heterogeneity (I<sup>2</sup>=99.9%). BCPR rates were significantly higher in high-income countries compared to low- and middle-income countries (34.9% vs 13.9%; p<0.0001) and in paediatric versus adult populations (49.2% vs 31.4%; p=0.0002). OHCAs occurring in residential settings had a 28% lower likelihood of receiving BCPR than those in public locations (risk ratio [RR] 0.72; 95% CI 0.64-0.80). Furthermore, female patients were mildly less likely to receive BCPR than male patients (RR 0.96; 95% CI 0.93-0.99). Trend analysis revealed a modest but significant increase in BCPR prevalence over time (slope 0.29% per year; p=0.016).<h4>Conclusions</h4>Less than one-third of individuals with OHCA receive BCPR. Despite a modest temporal increase, significant and actionable disparities persist across income levels, geographic regions, patient populations, and arrest locations. These findings highlight the need for targeted public health interventions, policy reforms, and tailored educational strategies to address these inequities and improve the global response to OHCA.",
+    "isOpenAccess": "N",
+    "citedByCount": 0,
+    "pubTypeList": {
+     "pubType": [
+      "Meta-Analysis",
+      "Systematic Review",
+      "Journal Article"
+     ]
+    },
+    "journalInfo": {
+     "journal": {
+      "title": "Heart, lung & circulation"
+     }
+    }
+   },
+   {
+    "id": "42727699",
+    "source": "MED",
+    "doi": "10.1016/j.resuscitation.2026.111304",
+    "title": "Intravenous or intraosseous vascular access in cardiac arrest: an individual participant data meta-analysis.",
+    "pubYear": "2026",
+    "abstractText": "<h4>Objective</h4>To perform a systematic review and individual participant data meta-analysis of randomized trials comparing intraosseous-first with intravenous-first vascular access during cardiac arrest.<h4>Methods</h4>The PRISMA-IPD guidelines were followed. We searched Medline, Embase, and the Cochrane Library on March 18, 2026, for individually randomized clinical trials. Pairs of investigators reviewed studies for relevance, extracted data, and assessed risk of bias. Individual participant data meta-analyses were conducted using logistic regression with adjustment for prognostic factors. Bayesian analyses were conducted using prespecified prior distributions. The certainty of evidence was evaluated using GRADE methodology.<h4>Results</h4>Two randomized trials provided individual participant data for 7561 patients with out-of-hospital cardiac arrest. There was no difference in 30-day survival (odds ratio, 1.01; 95% confidence interval, 0.81-1.25; moderate certainty of evidence) and favorable neurological outcome at 30 days or hospital discharge (odds ratio, 1.08; 95% confidence interval, 0.83-1.41; low certainty of evidence) between patients receiving intraosseous compared with intravenous vascular access. For sustained return of spontaneous circulation, the point estimate favored intravenous access (odds ratio, 0.90; 95% confidence interval, 0.81-1.01; low certainty of evidence), although the result was not statistically significant. Bayesian analyses found a high probability that any difference between the two strategies was small.<h4>Conclusions</h4>In this individual participant data meta-analysis of two randomized trials, intraosseous-first compared with intravenous-first vascular access during out-of-hospital cardiac arrest did not result in a statistically significant difference in 30-day survival, sustained return of spontaneous circulation, and favorable neurological outcome.",
+    "isOpenAccess": "N",
+    "citedByCount": 0,
+    "pubTypeList": {
+     "pubType": [
+      "Meta-Analysis",
+      "Systematic Review",
+      "Journal Article"
+     ]
+    },
+    "journalInfo": {
+     "journal": {
+      "title": "Resuscitation"
+     }
+    }
+   },
+   {
+    "id": "42872895",
+    "source": "MED",
+    "doi": "10.1111/acem.70422",
+    "title": "Conservative Versus Higher Oxygen Targets Post-Cardiac Arrest: A Systematic Review, Meta-Analysis, and Trial Sequential Analysis.",
+    "pubYear": "2026",
+    "abstractText": "<h4>Background</h4>Optimal oxygenation following return of spontaneous circulation (ROSC) remains uncertain, as both hypoxemia and hyperoxemia risk secondary injury. We conducted an updated systematic review and meta-analysis comparing the efficacy of restrictive versus higher oxygenation targets.<h4>Methods</h4>A systematic review and meta-analysis following the PRISMA 2020 protocol was carried out from database inception through June 2026. Only RCTs examining the impact of restrictive oxygenation versus higher oxygenation for adult CA patients undergoing invasive mechanical ventilation were included. Risks of bias and the quality of the evidence were evaluated using RoB 2 and GRADE tools. A random-effects model was used for data synthesis and presented the results in RR/MD.<h4>Results</h4>Eleven RCTs (12 reports) involving 4136 participants were included. Restrictive oxygenation showed no significant difference in all-cause mortality (RR 0.96, 95% CI 0.88-1.06) or unfavorable neurological outcomes (RR 0.96, 95% CI 0.88-1.04). Most subgroup analyses were non-significant, except for reduced mortality in the strict hypothermia subgroup (33°C-34°C), although TSA showed unstable evidence. No significant differences were observed in secondary outcomes. Restrictive oxygenation increased hypoxemia risk (RR 1.65) but improved ventilator-free days (MD 2.14).<h4>Conclusion</h4>There is no significant improvement in overall mortality, neurological outcome, or any other major clinical endpoint in adult CA patients with restrictive oxygen compared to higher oxygen therapy. Under current normothermia (36°C-37.5°C) protocols, the accumulated evidence trends toward futility for a restrictive approach, though the definitive information size has not yet been entirely accrued. Although restrictive levels could lead to an increased number of ventilator-free days, there will be an increased risk of hypoxemia.",
+    "isOpenAccess": "N",
+    "citedByCount": 0,
+    "pubTypeList": {
+     "pubType": [
+      "Meta-Analysis",
+      "Systematic Review",
+      "Journal Article"
+     ]
+    },
+    "journalInfo": {
+     "journal": {
+      "title": "Academic emergency medicine : official journal of the Society for Academic Emergency Medicine"
+     }
+    }
+   },
+   {
+    "id": "42863592",
+    "source": "MED",
+    "doi": "10.1016/j.resuscitation.2026.111345",
+    "title": "Mechanical versus manual bag-valve ventilation during cardiopulmonary resuscitation in adults with cardiac arrest: a systematic review and Bayesian meta-analysis.",
+    "pubYear": "2026",
+    "abstractText": "<h4>Background/objective</h4>Optimal ventilation delivery during cardiopulmonary resuscitation (CPR) remains uncertain. Current resuscitation guidelines do not recommend mechanical ventilation (MV) over manual bag-valve ventilation (BV). We evaluated the association between MV use during CPR and clinical outcomes in adults with cardiac arrest compared with manual BV.<h4>Methods</h4>We searched 6 bibliographic databases from inception through May 31, 2026. Included studies compared MV and BV ventilation CPR in adult cardiac arrest patients. Patients receiving MV at any moment during CPR were classified as the MV group; those receiving only BV comprised the BV group. Primary outcomes included return of spontaneous circulation (ROSC), survival to hospital admission, survival to hospital discharge, and good neurological outcome. Secondary outcomes included physiologic variables and pneumothorax. We calculated pooled risk ratios (RRs) and mean differences with 95% credible intervals (CrIs) using Bayesian random-effects meta-analyses.<h4>Results</h4>Eight studies involving 6847 patients were included. For the primary outcome, MV use during CPR was associated with a higher rate of ROSC than BV use (pooled RR, 1.20; 95% CrI, 1.04-1.42), with a 99% posterior probability of benefit. Posterior probabilities favoring MV for survival to admission, survival to discharge, and good neurological outcome were 92.3%, 93.6%, and 92.2%, respectively. Pneumothorax incidence was similar between groups.<h4>Conclusion</h4>In adult cardiac arrest, MV use during CPR was associated with higher ROSC compared with manual BV. Evidence for improved survival and neurological outcomes remains imprecise and inconclusive.",
+    "isOpenAccess": "N",
+    "citedByCount": 2,
+    "pubTypeList": {
+     "pubType": [
+      "Meta-Analysis",
+      "Systematic Review",
+      "Journal Article"
+     ]
+    },
+    "journalInfo": {
+     "journal": {
+      "title": "Resuscitation"
+     }
+    }
+   },
+   {
+    "id": "42724101",
+    "source": "MED",
+    "doi": "10.3389/fpubh.2026.1913160",
+    "title": "Population-level association of layperson cardiopulmonary resuscitation training with survival after out-of-hospital cardiac arrest: a systematic review and meta-analysis.",
+    "pubYear": "2026",
+    "abstractText": "<h4>Background</h4>Out-of-hospital cardiac arrest (OHCA) is a significant worldwide cause of death and is highly dependent upon bystander intervention. Layperson cardiopulmonary resuscitation (CPR) training has been widely promoted, but its population-level association with survival after out-of-hospital cardiac arrest remains incompletely characterized.<h4>Methods</h4>This systematic review and meta-analysis was conducted according to PRISMA guidelines and registered in PROSPERO. PubMed, Embase, Web of science and Cochrane Library and major Chinese database were searched from inception to June 1, 2026. Studies evaluating the association between layperson CPR training and OHCA survival outcomes were included. The main outcome measure was survival to hospital discharge. Random-effects models were used for calculation of pooled odds ratios (ORs) and 95% confidence intervals (CIs). I<sup>2</sup> statistics and Egger's / Begg's tests were used to evaluate heterogeneity and publication bias.<h4>Results</h4>Nineteen observational studies comprising 159,378 participants from eight countries were included in the systematic review. Seventeen studies comprising 144,775 participants contributed to the training-modality-specific meta-analyses. Layperson CPR training was associated with higher survival to hospital discharge. In the training-modality-specific analyses, favorable associations were observed for both CPR-only training (OR = 1.74, 95% CI: 1.39-2.19) and CPR combined with AED training (OR = 1.42, 95% CI: 1.15-1.77). There was evidence of significant heterogeneity among the studies, but no evidence of publication bias.<h4>Conclusion</h4>Layperson CPR training was associated with higher population-level survival after OHCA and should be viewed as one component of an integrated community resuscitation system.<h4>Systematic review registration</h4>https://www.crd.york.ac.uk/prospero/record_view.phprecid=CRD420261479204.",
+    "isOpenAccess": "Y",
+    "citedByCount": 0,
+    "pubTypeList": {
+     "pubType": [
+      "Meta-Analysis",
+      "Systematic Review",
+      "systematic-review",
+      "Journal Article"
+     ]
+    },
+    "journalInfo": {
+     "journal": {
+      "title": "Frontiers in public health"
+     }
+    }
+   },
+   {
+    "id": "42946077",
+    "source": "MED",
+    "doi": "10.1016/j.amjcard.2026.10.019",
+    "title": "Clinical Factors Associated With Survival in In-Hospital Cardiac Arrest.",
+    "pubYear": "2027",
+    "abstractText": "Despite advancements in resuscitation guidelines, in-hospital cardiac arrests (IHCA) remain associated with high mortality and morbidity. We aimed to evaluate predictive factors associated with survival in patients suffering an IHCA. A systematic literature search was conducted to identify studies reporting factors associated with survival to hospital discharge following IHCA (2000 to 2024; English language). Data were extracted for all reported variables, including patient demographics, arrest characteristics, and interventions. Variables with low heterogeneity were meta-analyzed using a random-effects model to generate odds ratios (OR) or standardized mean differences (SMD) for survival. Twelve studies comprising 5,088 patients were included. Key predictors of survival included witnessed arrest (odds ratio [OR] 2.99, p = 0.009), arrest in the operating room (OR 2.19, p = 0.005), initial shockable rhythm (OR 3.96, p < 0.001), and cardiac cause for arrest (OR 3.44, p < 0.001). Conversely, pulseless electrical activity as the initial rhythm (OR 0.47, p < 0.001) and older age (SMD -0.30, p = 0.03) were associated with increased mortality. Sex, baseline comorbidities, CPR duration, and requirement of extracorporeal membrane oxygenation were not significant, and high heterogeneity was observed for CPR (I² = 97%), witnessed arrest (I² = 89%), and shockable rhythm (I² = 83%), which should be considered when interpreting the pooled estimates. In conclusion, survival following IHCA is more strongly associated with arrest characteristics and clinical context than baseline comorbidity burden. These findings may support early risk stratification and guide peri-arrest decision-making.",
+    "isOpenAccess": "N",
+    "citedByCount": 1,
+    "pubTypeList": {
+     "pubType": [
+      "Meta-Analysis",
+      "Review",
+      "Journal Article"
+     ]
+    },
+    "journalInfo": {
+     "journal": {
+      "title": "The American journal of cardiology"
+     }
+    }
+   }
+  ]
+ }
+}

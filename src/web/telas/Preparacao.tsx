@@ -9,7 +9,8 @@ import { navegar } from '../rota'
 import { comecar } from './comecar'
 import { AVISO_DA_CONTA, SEM_SERVIDOR } from './mensagens'
 
-const PASSOS = ['Lendo a legenda', 'Encontrando os assuntos', 'Montando os diagramas']
+const PASSOS = ['Lendo a legenda', 'Buscando artigos', 'Encontrando os assuntos', 'Montando os diagramas']
+const PASSO_DA_ETAPA = { artigos: 1, assuntos: 2, diagramas: 3 }
 const ABRIR_EM_MS = 2500
 
 const FALHAS: Record<Extract<Preparo, { fase: 'falhou' }>['erro'], string> = {
@@ -84,7 +85,8 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
   useEffect(() => {
     if (preparo?.fase === 'recusado')
       navegar(`/?erro=${preparo.erro}&link=${encodeURIComponent(urlDoVideo(id))}`, { substituir: true })
-    if (preparo?.fase === 'pronta' && preparo.guardou && preparo.aula.cenas.length > 0) {
+    // Com um aviso na tela, a pessoa abre quando tiver lido.
+    if (preparo?.fase === 'pronta' && preparo.guardou && !preparo.semArtigos && preparo.aula.cenas.length > 0) {
       const espera = setTimeout(() => assistir(id, preparo.escolhas.t, true), ABRIR_EM_MS)
       return () => clearTimeout(espera)
     }
@@ -118,7 +120,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
     )
 
   const { legenda, escolhas } = preparo
-  const passo = preparo.fase === 'gerando' ? (preparo.etapa === 'diagramas' ? 2 : 1) : 0
+  const passo = preparo.fase === 'gerando' ? PASSO_DA_ETAPA[preparo.etapa] : 0
   const sair = () => {
     cancelar()
     navegar('/')
@@ -256,6 +258,9 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
             )}
             {preparo.custo !== null && (
               <p className="custo">Custo estimado desta aula: US$ {preparo.custo.toFixed(2).replace('.', ',')}</p>
+            )}
+            {preparo.semArtigos && preparo.aula.cenas.length > 0 && (
+              <p>Não conseguimos artigos de apoio desta vez: a aula foi preparada sem eles.</p>
             )}
             {!preparo.guardou && (
               <p className="erro-do-campo" role="alert">

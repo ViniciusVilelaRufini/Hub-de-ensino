@@ -147,6 +147,16 @@ describe('Assistir', () => {
     expect(container.querySelector('.parte.espera')).toBeNull()
   })
 
+  it('mostra os artigos da cena, com o aviso de que se leu só o resumo', () => {
+    const fontes = [{ id: 'a1', titulo: 'Uma revisão', revista: 'Revista', ano: 2025, url: 'https://doi.org/10.1/1', tipo: 'revisao-sistematica' as const }]
+    abrir({ aula: { ...aulaParada, fontes, cenas: aulaParada.cenas.map((c) => ({ ...c, fonteIds: ['a1'] })) }, parouEm: fv!.inicio! + 5 })
+    expect(screen.getByText('Baseado em 1 artigo')).toBeTruthy()
+    const link = screen.getByRole('link', { name: 'Uma revisão' })
+    expect([link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]).toEqual(['https://doi.org/10.1/1', '_blank', 'noopener noreferrer'])
+    expect(screen.getByText('Revista · 2025 · Revisão sistemática')).toBeTruthy()
+    expect(screen.getByText(/com base no resumo/i)).toBeTruthy()
+  })
+
   describe('abrir no meio, com o vídeo parado, mostra o estado final', () => {
     const esperando = () => document.querySelectorAll('.parte.espera, .mapa .brota').length
 
