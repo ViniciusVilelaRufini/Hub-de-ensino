@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react()],
   server: {
+    // Espera o arquivo terminar de ser gravado; sem isso, o Windows pode entregar uma versão vazia.
+    watch: { awaitWriteFinish: { stabilityThreshold: 250, pollInterval: 50 } },
     host: '127.0.0.1',
     proxy: { '/api': 'http://127.0.0.1:3001' },
   },
