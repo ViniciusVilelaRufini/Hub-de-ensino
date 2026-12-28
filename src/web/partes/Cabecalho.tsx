@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 
 const PAGINAS = [
   ['/', 'Início'],
+  ['/biblioteca', 'Biblioteca'],
   ['/hoje', 'Revisão do dia'],
   ['/conectar', 'Conectar IA'],
 ] as const

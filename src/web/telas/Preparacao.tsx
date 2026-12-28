@@ -7,7 +7,8 @@ import { aulaEmMemoria, assinar, cancelar, enviarTranscricao, gerar, lerPreparo,
 import { Assunto } from '../partes/Assunto'
 import { emMinutos } from '../partes/tempo'
 import { navegar } from '../rota'
-import { comecar } from './comecar'
+import { registroDoVideo } from '../registroPronto'
+import { comecar, comecarDeNovo } from './comecar'
 import { AVISO_DA_CONTA, SEM_SERVIDOR } from './mensagens'
 
 const PASSOS = ['Lendo a legenda', 'Buscando artigos', 'Encontrando os assuntos', 'Montando os diagramas']
@@ -102,13 +103,19 @@ function VideoEscolhido({ id, escolhas }: { id: string; escolhas: Escolhas }) {
 export function Preparacao({ id, busca }: { id: string; busca: string }) {
   const atual = useSyncExternalStore(assinar, lerPreparo)
   const preparo = atual?.id === id ? atual : null
-  const jaTemAula = !preparo && (id === videoPronto.id || (guardados.ler(id) ?? aulaEmMemoria(id)) !== null)
+  const paraRefazer = new URLSearchParams(busca).has('refazer')
+  const temAula = id === videoPronto.id || (guardados.ler(id) ?? aulaEmMemoria(id)) !== null
+  const jaTemAula = !preparo && !paraRefazer && temAula
+  /** A aula que se quer refazer; a pronta vem do código e não se refaz. */
+  const antiga = !preparo && paraRefazer && id !== videoPronto.id ? registroDoVideo(id) : null
+  const semOQueRefazer = !preparo && paraRefazer && !antiga
   const [semServidor, setSemServidor] = useState(false)
   const [ocupado, setOcupado] = useState(false)
 
   useEffect(() => {
-    if (jaTemAula) navegar(`/assistir/${id}`, { substituir: true })
-  }, [jaTemAula, id])
+    if (jaTemAula || (semOQueRefazer && temAula)) navegar(`/assistir/${id}`, { substituir: true })
+    else if (semOQueRefazer) navegar('/?erro=sem-aula', { substituir: true })
+  }, [jaTemAula, semOQueRefazer, temAula, id])
 
   useEffect(() => {
     if (preparo?.fase === 'recusado')
@@ -120,7 +127,49 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
     }
   }, [preparo, id])
 
-  if (jaTemAula || preparo?.fase === 'recusado') return null
+  if (jaTemAula || semOQueRefazer || preparo?.fase === 'recusado') return null
+
+  if (antiga)
+    return (
+      <Moldura>
+        <Capa id={id}>
+          <h2>{antiga.legenda.titulo}</h2>
+          <p>{nomeDas({ ...antiga, t: null })}</p>
+        </Capa>
+        <div className="lado-do-preparo">
+          <h1>
+            Refazer <em>a aula</em>
+          </h1>
+          <p>Uma aula nova é preparada com a legenda guardada. Isso usa a sua conta de IA, e o uso é cobrado nela.</p>
+          <p>
+            A aula atual só é trocada quando a nova estiver pronta. O ponto do vídeo e os momentos ficam; respostas e cartões deste vídeo
+            recomeçam.
+          </p>
+          <div className="botoes">
+            <button
+              type="button"
+              className="principal"
+              disabled={ocupado}
+              onClick={async () => {
+                setOcupado(true)
+                setSemServidor((await comecarDeNovo(antiga)) !== null)
+                setOcupado(false)
+              }}
+            >
+              Refazer a aula
+            </button>
+            <a className="secundario" href={`/revisao/${id}`}>
+              Manter a atual
+            </a>
+          </div>
+          {semServidor && (
+            <p className="erro-do-campo" role="alert">
+              {SEM_SERVIDOR}
+            </p>
+          )}
+        </div>
+      </Moldura>
+    )
 
   // Recarregar ou abrir o endereço direto nunca gasta sozinho.
   if (!preparo) {
@@ -159,7 +208,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
   const passo = preparo.fase === 'gerando' ? PASSO_DA_ETAPA[preparo.etapa] : 0
   const sair = () => {
     cancelar()
-    navegar('/')
+    navegar(preparo.refazendo ? `/revisao/${id}` : '/')
   }
   const cancelarPreparo = (
     <button type="button" className="botao-leve" onClick={sair}>
@@ -269,6 +318,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
             <p className="erro-do-campo" role="alert">
               {FALHAS[preparo.erro]}
             </p>
+            {preparo.refazendo && <p>A aula atual continua como estava.</p>}
             <div className="botoes">
               <button type="button" className="principal" onClick={tentarDeNovo}>
                 Tentar de novo

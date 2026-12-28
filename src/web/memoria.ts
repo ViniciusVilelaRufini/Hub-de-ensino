@@ -3,7 +3,6 @@
 // Cada operação relê antes de gravar, para uma aba não desfazer o que a outra fez.
 import { z } from 'zod'
 import type { Aula, Nivel } from '../shared/tipos'
-import { registroDoVideo } from './registroPronto'
 
 const PREFIXO = 'hub:cartoes:v1:'
 const copiaDe = (videoId: string) => `hub:copia:v1:${videoId}:cartoes:`
@@ -108,25 +107,4 @@ export const memoria = {
       // Sem armazenamento não há o que remover.
     }
   },
-}
-
-export type CartaoParaRever = { estado: EstadoCartao; cartao: Aula['cartoes'][number]; titulo: string; inicio: number | null }
-
-/** Os cartões cujo vídeo ainda está aqui: sem a aula não há frente nem verso. */
-export function cartoesDisponiveis(): CartaoParaRever[] {
-  const aulas = new Map<string, ReturnType<typeof registroDoVideo>>()
-  return memoria.listar().flatMap((estado) => {
-    if (!aulas.has(estado.videoId)) aulas.set(estado.videoId, registroDoVideo(estado.videoId))
-    const registro = aulas.get(estado.videoId)
-    const cartao = registro?.aula.cartoes.find((c) => c.id === estado.cartaoId)
-    if (!registro || !cartao) return []
-    const inicio = registro.aula.cenas.find((c) => c.id === cartao.cenaId)?.inicio ?? null
-    return [{ estado, cartao, titulo: registro.legenda.titulo, inicio }]
-  })
-}
-
-/** Os de hoje, na ordem de rever. */
-export function revisaoDeHoje(todos = cartoesDisponiveis(), hoje = hojeLocal()): CartaoParaRever[] {
-  const porEstado = new Map(todos.map((c) => [c.estado, c]))
-  return paraHoje(todos.map((c) => c.estado), hoje).map((e) => porEstado.get(e)!)
 }

@@ -1,8 +1,9 @@
 // A revisão do dia: até 20 cartões vencidos, um de cada vez. Nada aqui chama a IA.
 import { useEffect, useRef, useState } from 'react'
-import { cartoesDisponiveis, hojeLocal, memoria, responder, revisaoDeHoje } from '../memoria'
+import { hojeLocal, memoria, responder } from '../memoria'
 import { Cabecalho } from '../partes/Cabecalho'
 import { emMinutos } from '../partes/tempo'
+import { cartoesDisponiveis, revisaoDeHoje } from '../revisaoDeHoje'
 import { RODAPE_GERAL } from './mensagens'
 
 function porExtenso(dia: string): string {

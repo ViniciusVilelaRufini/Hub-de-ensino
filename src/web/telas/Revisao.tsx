@@ -173,6 +173,11 @@ function Conteudo({ registro }: { registro: Guardado }) {
             <a className="principal" href={`/assistir/${id}?t=0`}>
               Assistir de novo
             </a>
+            {id !== videoPronto.id && (
+              <a className="botao-leve" href={`/preparar/${id}?refazer=1`}>
+                Refazer a aula
+              </a>
+            )}
           </div>
           <section className="cartao-do-mapa" aria-labelledby="titulo-do-mapa" ref={mapa.ref}>
             <h2 id="titulo-do-mapa">Mapa mental completo</h2>

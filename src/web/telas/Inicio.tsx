@@ -4,9 +4,11 @@ import { videoPronto } from '../../shared/aulaPronta'
 import { extrairTempo, extrairVideoId } from '../../shared/link'
 import type { Nivel } from '../../shared/tipos'
 import { guardados, type Guardado } from '../guardados'
-import { memoria, revisaoDeHoje } from '../memoria'
+import { AvisoDeIlegiveis } from '../partes/AvisoDeIlegiveis'
 import { Cabecalho } from '../partes/Cabecalho'
-import { emMinutos } from '../partes/tempo'
+import { capa, CartaoDeVideo } from '../partes/CartaoDeVideo'
+import { apagarVideo } from '../refazer'
+import { revisaoDeHoje } from '../revisaoDeHoje'
 import { comecar } from './comecar'
 import { AVISO_DA_CONTA, RODAPE_GERAL, SEM_SERVIDOR } from './mensagens'
 
@@ -56,37 +58,6 @@ function Grupo<T extends string>(props: { titulo: string; nome: string; opcoes: 
         ))}
       </div>
     </fieldset>
-  )
-}
-
-const capa = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
-
-function Cartao({ registro, aoRemover }: { registro: Guardado; aoRemover: () => void }) {
-  const [confirmando, setConfirmando] = useState(false)
-  const { videoId, titulo, duracao } = registro.legenda
-  const onde = registro.terminou
-    ? 'Assistido até o fim'
-    : `Parou em ${emMinutos(registro.parouEm)}${duracao ? ` de ${emMinutos(duracao)}` : ''}`
-  return (
-    <li className="cartao-de-video">
-      <img src={capa(videoId)} alt="" loading="lazy" />
-      <div>
-        <h3>{titulo}</h3>
-        <p>{onde}</p>
-        <div className="acoes-do-cartao">
-          {registro.terminou ? <a href={`/revisao/${videoId}`}>Revisar</a> : <a href={`/assistir/${videoId}`}>Retomar</a>}
-          <button
-            type="button"
-            aria-label={confirmando ? `Confirmar remoção de ${titulo}` : `Remover ${titulo}`}
-            className={confirmando ? 'confirmar' : ''}
-            onClick={() => (confirmando ? aoRemover() : setConfirmando(true))}
-            onBlur={() => setConfirmando(false)}
-          >
-            {confirmando ? 'Confirmar remoção' : 'Remover'}
-          </button>
-        </div>
-      </div>
-    </li>
   )
 }
 
@@ -205,21 +176,15 @@ export function Inicio({ busca }: { busca: string }) {
           <h2 className="surge">
             Vídeos já <em>estudados</em>
           </h2>
-          {ilegiveis > 0 && (
-            <p className="erro-do-campo">
-              {ilegiveis === 1 ? '1 aula guardada neste navegador não pôde ser lida' : `${ilegiveis} aulas guardadas neste navegador não puderam ser lidas`}
-              . Nada foi apagado. Preparar o vídeo de novo usa a sua conta de IA outra vez.
-            </p>
-          )}
+          <AvisoDeIlegiveis quantas={ilegiveis} />
           {videos.length > 0 ? (
             <ul>
-              {videos.map((v) => (
-                <Cartao
+              {videos.slice(0, 3).map((v) => (
+                <CartaoDeVideo
                   key={v.legenda.videoId}
                   registro={v}
                   aoRemover={() => {
-                    guardados.remover(v.legenda.videoId)
-                    memoria.removerVideo(v.legenda.videoId)
+                    apagarVideo(v.legenda.videoId)
                     setVideos(guardados.listar())
                     setParaRevisar(revisaoDeHoje().length)
                   }}
@@ -235,6 +200,11 @@ export function Inicio({ busca }: { busca: string }) {
                 <span>Ver o exemplo: {videoPronto.titulo}</span>
               </a>
             </div>
+          )}
+          {videos.length > 3 && (
+            <a className="ver-todos" href="/biblioteca">
+              Ver todos
+            </a>
           )}
         </section>
         <footer>{RODAPE_GERAL}</footer>

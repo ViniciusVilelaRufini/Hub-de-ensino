@@ -1,7 +1,7 @@
 import { videoPronto } from '../../shared/aulaPronta'
 import { lerConexoes } from '../api'
-import { guardados } from '../guardados'
-import { aulaEmMemoria, preparar, type Escolhas } from '../preparo'
+import { guardados, type Guardado } from '../guardados'
+import { aulaEmMemoria, preparar, refazer, type Escolhas } from '../preparo'
 import { registroPronto } from '../registroPronto'
 import { navegar } from '../rota'
 
@@ -24,6 +24,30 @@ export async function comecar(id: string, escolhas: Escolhas): Promise<'servidor
     navegar(`/assistir/${id}${t === null ? '' : `?t=${t}`}`)
     return null
   }
+  const conectada = await haConta()
+  if (typeof conectada !== 'boolean') return conectada
+  const destino = enderecoDePreparo(id, escolhas)
+  if (!conectada) irConectar(destino)
+  else {
+    preparar(id, escolhas)
+    navegar(destino)
+  }
+  return null
+}
+
+/** Depois de a pessoa confirmar que quer pagar por uma aula nova. */
+export async function comecarDeNovo(registro: Guardado): Promise<'servidor' | null> {
+  const conectada = await haConta()
+  if (typeof conectada !== 'boolean') return conectada
+  if (!conectada) irConectar(endereco())
+  else refazer(registro)
+  return null
+}
+
+const irConectar = (voltar: string) => navegar(`/conectar?voltar=${encodeURIComponent(voltar)}`)
+
+/** Há conta de IA? 'servidor' se ele não respondeu; nulo se a pessoa saiu da tela enquanto esperava. */
+async function haConta(): Promise<boolean | 'servidor' | null> {
   const antes = endereco()
   let conectada: boolean
   try {
@@ -31,12 +55,5 @@ export async function comecar(id: string, escolhas: Escolhas): Promise<'servidor
   } catch {
     return 'servidor'
   }
-  if (endereco() !== antes) return null
-  const destino = enderecoDePreparo(id, escolhas)
-  if (!conectada) navegar(`/conectar?voltar=${encodeURIComponent(destino)}`)
-  else {
-    preparar(id, escolhas)
-    navegar(destino)
-  }
-  return null
+  return endereco() === antes ? conectada : null
 }

@@ -4,6 +4,7 @@ import { guardados } from './guardados'
 import { aulaEmMemoria, cancelar, esquecerTranscricoes, lerPreparo } from './preparo'
 import { interceptarLinks, navegar, useEndereco } from './rota'
 import { Assistir } from './telas/Assistir'
+import { Biblioteca } from './telas/Biblioteca'
 import { ConectarIA } from './telas/ConectarIA'
 import { Demonstracao } from './telas/Demonstracao'
 import { Inicio } from './telas/Inicio'
@@ -59,6 +60,8 @@ export function App() {
             ? 'Demonstração'
             : rota === '/hoje'
               ? 'Revisão do dia'
+              : rota === '/biblioteca'
+                ? 'Biblioteca'
             : rota === '/'
               ? ''
               : 'Página não encontrada'
@@ -68,6 +71,7 @@ export function App() {
   if (rota === '/') return <Inicio key={endereco} busca={busca} />
   if (rota === '/demonstracao') return <Demonstracao />
   if (rota === '/hoje') return <RevisaoDoDia />
+  if (rota === '/biblioteca') return <Biblioteca />
   if (rota === '/conectar') return <ConectarIA busca={busca} />
   if (revisaoAntiga) return null
   if (emRevisao) return <Revisao key={emRevisao} videoId={emRevisao} />

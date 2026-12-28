@@ -18,8 +18,8 @@ export const registroPronto = (): Guardado => ({
 
 /** O que se sabe do vídeo neste navegador; nulo se não há aula. */
 export function registroDoVideo(id: string): Guardado | null {
-  // Sem espaço no navegador, a aula recém-preparada só existe nesta aba.
-  const guardado = guardados.ler(id) ?? aulaEmMemoria(id)
+  // Sem espaço no navegador, o que há de mais novo só existe nesta aba.
+  const guardado = aulaEmMemoria(id) ?? guardados.ler(id)
   // A aula pronta vem sempre do código; do navegador, só o que é da pessoa.
   if (id === videoPronto.id) return { ...(guardado ?? registroPronto()), aula: aulaPronta }
   return guardado

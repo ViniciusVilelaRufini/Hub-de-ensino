@@ -3,6 +3,8 @@
 import type { Aula, Etapa, Legenda, Nivel } from '../shared/tipos'
 import { enviarTranscricao as mandarTranscricao, gerarNoServidor, lerConexoes, lerLegenda, type ErroDaLegenda, type FimDaAula } from './api'
 import { guardados, type Guardado } from './guardados'
+import { memoria } from './memoria'
+import { trocarAula } from './refazer'
 
 export type Escolhas = { nivel: Nivel; momento: Guardado['momento']; t: number | null }
 
@@ -17,7 +19,7 @@ export type Fase =
   | { fase: 'recusado'; erro: ErroDaLegenda | 'servidor' }
   | { fase: 'pronta'; aula: Aula; custo: number | null; guardou: boolean; semArtigos?: boolean }
 
-export type Preparo = Fase & { id: string; escolhas: Escolhas; legenda?: Legenda; desde: number }
+export type Preparo = Fase & { id: string; escolhas: Escolhas; legenda?: Legenda; desde: number; refazendo?: boolean }
 
 let atual: Preparo | null = null
 let pedido = new AbortController()
@@ -46,8 +48,8 @@ function publicar(novo: Preparo | null) {
 }
 
 function ir(fase: Fase) {
-  const { id, escolhas, legenda, desde } = atual!
-  publicar({ id, escolhas, legenda, desde, ...fase })
+  const { id, escolhas, legenda, desde, refazendo } = atual!
+  publicar({ id, escolhas, legenda, desde, refazendo, ...fase })
 }
 
 /** Interrompe o pedido anterior: a resposta dele, se ainda chegar, é ignorada. */
@@ -70,6 +72,15 @@ export function preparar(id: string, escolhas: Escolhas) {
   const colada = transcricoes.get(id)
   if (colada) receber(colada)
   else void ler()
+}
+
+/** Uma aula nova para um vídeo já estudado, com a legenda guardada. A antiga fica até a nova estar pronta. */
+export function refazer(registro: Guardado) {
+  cancelar()
+  pedido = new AbortController()
+  const { legenda, nivel, momento } = registro
+  publicar({ id: legenda.videoId, escolhas: { nivel, momento, t: null }, legenda, desde: Date.now(), refazendo: true, fase: 'gerando', etapa: 'artigos' })
+  void gerar()
 }
 
 /** Gera de novo sem reler a legenda, quando ela já foi lida. */
@@ -136,7 +147,9 @@ export async function gerar() {
     if (sinal.aborted) return
     if ('erro' in fim) return ir({ fase: 'falhou', erro: fim.erro })
     const { nivel, momento } = atual!.escolhas
-    const registro: Guardado = {
+    // Ao refazer, parte do que está guardado agora: outra aba pode ter salvado um momento.
+    const antigo = atual!.refazendo ? (emMemoria.get(legenda.videoId) ?? guardados.ler(legenda.videoId)) : null
+    const registro: Guardado = antigo ? trocarAula(antigo, fim.aula, provedor) : {
       legenda,
       aula: fim.aula,
       nivel,
@@ -149,7 +162,10 @@ export async function gerar() {
       atualizadoEm: new Date().toISOString(),
     }
     const guardou = guardados.salvar(registro)
-    if (!guardou) emMemoria.set(legenda.videoId, registro)
+    if (guardou) emMemoria.delete(legenda.videoId)
+    else emMemoria.set(legenda.videoId, registro)
+    // O conteúdo mudou: os cartões daquele vídeo recomeçam.
+    if (guardou && antigo) memoria.removerVideo(legenda.videoId)
     transcricoes.delete(legenda.videoId)
     ir({ fase: 'pronta', aula: fim.aula, custo: fim.custo, guardou, semArtigos: fim.semArtigos })
   } catch {
