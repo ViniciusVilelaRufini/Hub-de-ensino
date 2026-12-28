@@ -19,13 +19,15 @@ function falso(
 ) {
   const pedidos: any[] = []
   const opcoes: unknown[] = []
+  const opcoesDoPedido: unknown[] = []
   const criar = (...args: unknown[]) => {
     opcoes.push(args)
     return {
       beta: {
         messages: {
-          stream(pedido: object) {
+          stream(pedido: object, extras?: object) {
             pedidos.push(pedido)
+            opcoesDoPedido.push(extras)
             let ouvinte = (_: string) => {}
             return {
               on(_: string, f: (t: string) => void) {
@@ -46,7 +48,7 @@ function falso(
       },
     } as never
   }
-  return { criar, pedidos, opcoes }
+  return { criar, pedidos, opcoes, opcoesDoPedido }
 }
 
 const doSdk = (status: number, mensagem = 'x') =>
@@ -75,6 +77,13 @@ describe('chamarClaude', () => {
     expect(pedidos[0].messages[0].content).toContain('SEGREDO DA LEGENDA')
     expect(trechos).toEqual(['{}'])
     expect(r).toEqual({ stopReason: 'end_turn', texto: '{}', uso: { entrada: 11, saida: 20 } })
+  })
+
+  it('passa o sinal de interrupção ao SDK', async () => {
+    const { criar, opcoesDoPedido } = falso()
+    const { signal } = new AbortController()
+    await chamarClaude(null, criar)(legenda, () => {}, undefined, signal)
+    expect(opcoesDoPedido).toEqual([{ signal }])
   })
 
   it('sem chave, usa o cliente sem argumentos', async () => {

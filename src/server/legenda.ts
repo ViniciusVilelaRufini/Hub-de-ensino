@@ -56,10 +56,11 @@ export function escolherIdioma(lista: Idioma[]): string | null {
   return escolhida?.languageCode ?? null
 }
 
-export async function lerLegenda(
+/** O link é de um vídeo que existe e pode tocar no site? */
+export async function conferirVideo(
   url: string,
   dep: DependenciasYoutube = youtube,
-): Promise<Resultado<Legenda, ErroLegenda>> {
+): Promise<Resultado<{ videoId: string; titulo: string }, ErroLegenda>> {
   const videoId = extrairVideoId(url)
   if (!videoId) return falha('link-invalido')
 
@@ -74,6 +75,16 @@ export async function lerLegenda(
   if (video.status === 401) return falha('video-bloqueado')
   if (video.status === 429) return falha('limite')
   if (video.status !== 200) return falha('video-indisponivel')
+  return { ok: true, valor: { videoId, titulo: video.titulo ?? '' } }
+}
+
+export async function lerLegenda(
+  url: string,
+  dep: DependenciasYoutube = youtube,
+): Promise<Resultado<Legenda, ErroLegenda>> {
+  const video = await conferirVideo(url, dep)
+  if (!video.ok) return video
+  const { videoId } = video.valor
 
   try {
     const idioma = escolherIdioma(await dep.listarIdiomas(videoId))
@@ -89,7 +100,7 @@ export async function lerLegenda(
       ok: true,
       valor: {
         videoId,
-        titulo: titulo || video.titulo || '',
+        titulo: titulo || video.valor.titulo,
         duracao: duracao > 0 ? duracao : null,
         idioma,
         temTempos: true,

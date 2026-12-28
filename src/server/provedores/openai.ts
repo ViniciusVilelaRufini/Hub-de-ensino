@@ -32,19 +32,22 @@ export async function testarOpenAI(chave: string, criar: CriarCliente = criarCli
 
 export const chamarOpenAI =
   (chave: string, opcoes: OpcoesOpenAI = {}, criar: CriarCliente = criarCliente): ChamarIA =>
-  async (l, aoReceber, correcao) => {
+  async (l, aoReceber, correcao, sinal) => {
     const { modelo = MODELO_OPENAI, limiteDeSaida = 64000 } = opcoes
     try {
-      const eventos = await criar({ apiKey: chave }).responses.create({
-        model: modelo,
-        instructions: INSTRUCOES,
-        input: pedidoDaAula(l, correcao),
-        text: { format: formatoDaAula() },
-        reasoning: { effort: 'high' },
-        ...(limiteDeSaida === null ? {} : { max_output_tokens: limiteDeSaida }),
-        store: false,
-        stream: true,
-      })
+      const eventos = await criar({ apiKey: chave }).responses.create(
+        {
+          model: modelo,
+          instructions: INSTRUCOES,
+          input: pedidoDaAula(l, correcao),
+          text: { format: formatoDaAula() },
+          reasoning: { effort: 'high' },
+          ...(limiteDeSaida === null ? {} : { max_output_tokens: limiteDeSaida }),
+          store: false,
+          stream: true,
+        },
+        { signal: sinal },
+      )
 
       let texto = ''
       let recusou = false

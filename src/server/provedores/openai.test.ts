@@ -19,12 +19,14 @@ const completo = { type: 'response.completed', response: { usage: uso } }
 function falso(eventos: object[] = [delta('{'), delta('}'), completo], falha?: unknown) {
   const pedidos: any[] = []
   const opcoes: unknown[] = []
+  const opcoesDoPedido: unknown[] = []
   const criar = (o: unknown) => {
     opcoes.push(o)
     return {
       responses: {
-        async create(pedido: object) {
+        async create(pedido: object, extras?: object) {
           pedidos.push(pedido)
+          opcoesDoPedido.push(extras)
           if (falha) throw falha
           return (async function* () {
             yield* eventos
@@ -33,7 +35,7 @@ function falso(eventos: object[] = [delta('{'), delta('}'), completo], falha?: u
       },
     } as never
   }
-  return { criar, pedidos, opcoes }
+  return { criar, pedidos, opcoes, opcoesDoPedido }
 }
 
 const chamar = (criar: ReturnType<typeof falso>['criar']) => chamarOpenAI('sk-segredo', {}, criar)(legenda, () => {})
@@ -61,6 +63,13 @@ describe('chamarOpenAI', () => {
     expect(pedidos[0].input).toContain('SEGREDO DA LEGENDA')
     expect(trechos).toEqual(['{', '}'])
     expect(r).toEqual({ stopReason: 'end_turn', texto: '{}', uso: { entrada: 10, saida: 20 } })
+  })
+
+  it('passa o sinal de interrupção ao SDK', async () => {
+    const { criar, opcoesDoPedido } = falso()
+    const { signal } = new AbortController()
+    await chamarOpenAI('sk-teste', {}, criar)(legenda, () => {}, undefined, signal)
+    expect(opcoesDoPedido).toEqual([{ signal }])
   })
 
   it.each([

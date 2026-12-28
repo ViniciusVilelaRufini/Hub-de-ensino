@@ -1,12 +1,16 @@
-import { AulaSchema, type Aula, type ErroIA, type Etapa, type Legenda, type Resultado } from '../shared/tipos'
+import { AulaSchema, type Aula, type ErroIA, type Etapa, type Legenda, type Resultado, type Uso } from '../shared/tipos'
 import { validarAula } from '../shared/validar'
 
-export type { ErroIA, Etapa }
-/** Tokens gastos, somando todas as tentativas. */
-export type Uso = { entrada: number; saida: number }
+export type { ErroIA, Etapa, Uso }
 export type RespostaIA = { stopReason: string | null; texto: string; uso: Uso }
 /** `correcao`: o que a conferência recusou na resposta anterior. */
-export type ChamarIA = (l: Legenda, aoReceber: (trecho: string) => void, correcao?: string) => Promise<RespostaIA>
+export type ChamarIA = (
+  l: Legenda,
+  aoReceber: (trecho: string) => void,
+  correcao?: string,
+  /** Interrompe o pedido: ninguém mais espera a aula. */
+  sinal?: AbortSignal,
+) => Promise<RespostaIA>
 export type ResultadoDaAula = Resultado<Aula, ErroIA> & { uso: Uso }
 
 /** Cada provedor traduz os próprios erros. A mensagem nunca leva chave, token nem legenda. */
@@ -22,7 +26,12 @@ export class FalhaIA extends Error {
   }
 }
 
-export async function gerarAula(l: Legenda, aoAvancar: (e: Etapa) => void, chamar: ChamarIA): Promise<ResultadoDaAula> {
+export async function gerarAula(
+  l: Legenda,
+  aoAvancar: (e: Etapa) => void,
+  chamar: ChamarIA,
+  sinal?: AbortSignal,
+): Promise<ResultadoDaAula> {
   const uso: Uso = { entrada: 0, saida: 0 }
   const somar = (parcela?: Uso) => {
     uso.entrada += parcela?.entrada ?? 0
@@ -47,6 +56,7 @@ export async function gerarAula(l: Legenda, aoAvancar: (e: Etapa) => void, chama
           }
         },
         correcao,
+        sinal,
       )
     } catch (erro) {
       if (erro instanceof FalhaIA) {
@@ -62,6 +72,7 @@ export async function gerarAula(l: Legenda, aoAvancar: (e: Etapa) => void, chama
     if (resposta.stopReason === 'refusal') return { ok: false, erro: 'recusada', uso }
     const conferida = conferir(resposta, l)
     if (conferida.ok) return { ...conferida, uso }
+    if (sinal?.aborted) return { ok: false, erro: 'indisponivel', uso }
     correcao = conferida.erro.join('\n')
   }
   return { ok: false, erro: 'resposta-invalida', uso }

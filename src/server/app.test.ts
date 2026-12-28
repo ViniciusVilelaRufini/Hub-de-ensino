@@ -1,0 +1,325 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { request, type IncomingHttpHeaders, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { aulaParada } from '../shared/exemplos'
+import type { Legenda } from '../shared/tipos'
+import { criarApp, type Dependencias } from './app'
+import { criarConexoes, type Chamador, type Conexoes } from './conexoes'
+import { FalhaIA, type ResultadoDaAula } from './gerar'
+
+const legenda: Legenda = {
+  videoId: 'abcdefghijk',
+  titulo: 'Parada cardíaca',
+  duracao: 522,
+  idioma: 'pt',
+  temTempos: true,
+  falas: [{ inicio: 48, texto: 'SEGREDO DA LEGENDA' }],
+}
+const CHAVE = 'sk-ant-api03-SEGREDO-claude-AAAA'
+const chamador = Object.assign(vi.fn(), { modelo: 'claude-opus-5-6' }) as unknown as Chamador
+const uso = { entrada: 1000, saida: 2000 }
+const pronta: ResultadoDaAula = { ok: true, valor: aulaParada, uso }
+
+let pasta: string
+let servidor: Server
+let porta: number
+let conexoes: Conexoes
+
+/** Um `gerarAula` falso que só termina quando o teste manda. */
+function gerarControlado() {
+  const pedidos: { sinal: AbortSignal; terminar: (r?: ResultadoDaAula) => void }[] = []
+  const gerarAula = vi.fn(
+    (_l, aoAvancar, _c, sinal) =>
+      new Promise<ResultadoDaAula>((resolver) => {
+        aoAvancar('assuntos')
+        pedidos.push({ sinal: sinal!, terminar: (r = pronta) => resolver(r) })
+      }),
+  ) as NonNullable<Dependencias['gerarAula']> & ReturnType<typeof vi.fn>
+  return { gerarAula, pedidos }
+}
+
+async function abrir(dep: Dependencias = {}) {
+  const app = criarApp({ conexoes, site: null, ...dep })
+  servidor = await new Promise<Server>((pronto) => {
+    const s = app.listen(0, '127.0.0.1', () => pronto(s))
+  })
+  porta = (servidor.address() as AddressInfo).port
+}
+
+type Resposta = { status: number; cabecalhos: IncomingHttpHeaders; texto: string }
+function pedir(caminho: string, opcoes: { metodo?: string; corpo?: unknown; cabecalhos?: Record<string, string> } = {}) {
+  const corpo = opcoes.corpo === undefined ? undefined : typeof opcoes.corpo === 'string' ? opcoes.corpo : JSON.stringify(opcoes.corpo)
+  let pedido!: ReturnType<typeof request>
+  const resposta = new Promise<Resposta>((pronto, falhou) => {
+    pedido = request(
+      {
+        host: '127.0.0.1',
+        port: porta,
+        path: caminho,
+        method: opcoes.metodo ?? (corpo === undefined ? 'GET' : 'POST'),
+        headers: { ...(corpo === undefined ? {} : { 'content-type': 'application/json' }), ...opcoes.cabecalhos },
+      },
+      (r) => {
+        let texto = ''
+        r.setEncoding('utf8')
+        r.on('data', (t) => (texto += t))
+        r.on('end', () => pronto({ status: r.statusCode!, cabecalhos: r.headers, texto }))
+      },
+    )
+    pedido.on('error', falhou)
+    pedido.end(corpo)
+  })
+  return Object.assign(resposta, { desistir: () => pedido.destroy() })
+}
+const json = async (p: Promise<Resposta>) => JSON.parse((await p).texto)
+const linhas = async (p: Promise<Resposta>) => (await p).texto.trim().split('\n').map((l) => JSON.parse(l))
+
+beforeEach(async () => {
+  pasta = await mkdtemp(join(tmpdir(), 'hub-app-'))
+  conexoes = criarConexoes(join(pasta, 'config'), { claude: vi.fn(async () => {}), openai: vi.fn(async () => {}) })
+  vi.spyOn(conexoes, 'chamarAtiva').mockResolvedValue(chamador)
+})
+afterEach(async () => {
+  servidor.closeAllConnections()
+  await new Promise((pronto) => servidor.close(pronto))
+  await rm(pasta, { recursive: true, force: true })
+  vi.restoreAllMocks()
+})
+
+describe('quem pode pedir', () => {
+  it.each([
+    ['Host de outro nome (DNS rebinding)', { host: 'hub.outro.com' }],
+    ['Host em outra porta', { host: 'localhost:9999' }],
+    ['Origin de outro site', { origin: 'https://outro.com' }],
+    ['Origin nula', { origin: 'null' }],
+    ['Origin de outra porta local', { origin: 'http://localhost:9999' }],
+  ])('%s: 403', async (_, cabecalhos) => {
+    await abrir()
+    expect((await pedir('/api/conexoes', { cabecalhos })).status).toBe(403)
+    expect((await pedir('/api/aula', { corpo: { legenda }, cabecalhos })).status).toBe(403)
+  })
+
+  it('aceita o próprio servidor e o site em desenvolvimento, sem cabeçalhos CORS', async () => {
+    await abrir()
+    const casos: Record<string, string>[] = [
+      { host: `localhost:${porta}`, origin: `http://localhost:${porta}` },
+      { origin: 'http://localhost:5173' },
+      { origin: 'http://127.0.0.1:5173' },
+    ]
+    for (const cabecalhos of casos) {
+      const r = await pedir('/api/conexoes', { cabecalhos })
+      expect(r.status).toBe(200)
+      expect(Object.keys(r.cabecalhos).filter((c) => c.startsWith('access-control'))).toEqual([])
+    }
+  })
+
+  it('pedido que muda algo precisa ser JSON', async () => {
+    await abrir()
+    const r = await pedir('/api/conexoes/remover', { corpo: 'provedor=claude', cabecalhos: { 'content-type': 'application/x-www-form-urlencoded' } })
+    expect(r.status).toBe(415)
+    expect((await pedir('/api/conexoes', { metodo: 'OPTIONS' })).cabecalhos['access-control-allow-origin']).toBeUndefined()
+  })
+
+  it('corpo acima de 2 MB: 413; JSON quebrado: 400, sem repetir o corpo', async () => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await abrir()
+    expect((await pedir('/api/legenda', { corpo: { url: 'a'.repeat(2_100_000) } })).status).toBe(413)
+    const r = await pedir('/api/conexoes/chave', { corpo: `{"chave":"${CHAVE}"` })
+    expect(r.status).toBe(400)
+    expect(r.texto + aviso.mock.calls.flat().join(' ')).not.toContain('SEGREDO')
+  })
+
+  it('rota que não existe: 404 em JSON', async () => {
+    await abrir()
+    expect((await pedir('/api/nada')).status).toBe(404)
+  })
+})
+
+describe('legenda e transcrição', () => {
+  it('devolve o que a leitura devolver', async () => {
+    const lerLegenda = vi.fn(async () => ({ ok: false as const, erro: 'link-invalido' as const }))
+    await abrir({ lerLegenda })
+    expect(await json(pedir('/api/legenda', { corpo: { url: 'oi' } }))).toEqual({ ok: false, erro: 'link-invalido' })
+    expect(lerLegenda).toHaveBeenCalledWith('oi')
+  })
+
+  it('link sem texto é pedido inválido', async () => {
+    await abrir()
+    expect((await pedir('/api/legenda', { corpo: {} })).status).toBe(400)
+    expect((await pedir('/api/transcricao', { corpo: { url: 'x' } })).status).toBe(400)
+  })
+
+  it('vídeo bloqueado: avisa e não gera aula', async () => {
+    const gerar = gerarControlado()
+    const bloqueado = async () => ({ ok: false as const, erro: 'video-bloqueado' as const })
+    await abrir({ conferirVideo: bloqueado, lerLegenda: bloqueado, gerarAula: gerar.gerarAula })
+    expect(await json(pedir('/api/legenda', { corpo: { url: 'u' } }))).toMatchObject({ erro: 'video-bloqueado' })
+    expect(await json(pedir('/api/transcricao', { corpo: { url: 'u', texto: 'oi' } }))).toMatchObject({ erro: 'video-bloqueado' })
+    expect(gerar.gerarAula).not.toHaveBeenCalled()
+  })
+
+  it('transcrição colada vira legenda', async () => {
+    await abrir({ conferirVideo: async () => ({ ok: true, valor: { videoId: 'abcdefghijk', titulo: 'T' } }) })
+    expect(await json(pedir('/api/transcricao', { corpo: { url: 'u', texto: '0:05 olá\n0:09 tchau' } }))).toEqual({
+      ok: true,
+      valor: {
+        videoId: 'abcdefghijk',
+        titulo: 'T',
+        duracao: null,
+        idioma: 'desconhecido',
+        temTempos: true,
+        falas: [{ inicio: 5, texto: 'olá' }, { inicio: 9, texto: 'tchau' }],
+      },
+    })
+    expect(await json(pedir('/api/transcricao', { corpo: { url: 'u', texto: '  ' } }))).toEqual({ ok: false, erro: 'sem-legenda' })
+  })
+})
+
+describe('/api/aula', () => {
+  it.each([
+    ['fora do formato', { videoId: 'x' }, 400, 'legenda-invalida'],
+    ['sem falas', { ...legenda, falas: [] }, 400, 'legenda-invalida'],
+    ['longa demais', { ...legenda, falas: [{ inicio: 0, texto: 'a'.repeat(500_000) }] }, 413, 'legenda-longa'],
+  ])('legenda %s é recusada sem chamar a IA', async (_, ruim, status, erro) => {
+    const gerar = gerarControlado()
+    await abrir({ gerarAula: gerar.gerarAula })
+    const r = await pedir('/api/aula', { corpo: { legenda: ruim } })
+    expect([r.status, JSON.parse(r.texto).erro]).toEqual([status, erro])
+    expect(gerar.gerarAula).not.toHaveBeenCalled()
+  })
+
+  it('sem conexão ativa não chama nada', async () => {
+    const gerar = gerarControlado()
+    vi.mocked(conexoes.chamarAtiva).mockResolvedValue(null)
+    await abrir({ gerarAula: gerar.gerarAula })
+    expect(await linhas(pedir('/api/aula', { corpo: { legenda } }))).toEqual([{ erro: 'sem-conexao' }])
+    expect(gerar.gerarAula).not.toHaveBeenCalled()
+  })
+
+  it('emite as etapas e a aula, nessa ordem, com tokens e custo', async () => {
+    await abrir({
+      gerarAula: async (_, aoAvancar) => {
+        aoAvancar('assuntos')
+        aoAvancar('diagramas')
+        return pronta
+      },
+    })
+    const r = pedir('/api/aula', { corpo: { legenda } })
+    expect((await r).cabecalhos['content-type']).toContain('application/x-ndjson')
+    expect(await linhas(r)).toEqual([
+      { etapa: 'assuntos' },
+      { etapa: 'diagramas' },
+      { aula: aulaParada, uso, custo: (1000 * 4 + 2000 * 20) / 1e6 },
+    ])
+  })
+
+  it('a falha da IA vai na última linha, com o que se gastou', async () => {
+    await abrir({ gerarAula: async () => ({ ok: false, erro: 'recusada', uso }) })
+    expect(await linhas(pedir('/api/aula', { corpo: { legenda } }))).toEqual([{ erro: 'recusada', uso, custo: 0.044 }])
+  })
+
+  it('erro inesperado vira indisponivel, sem registrar a mensagem', async () => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await abrir({ gerarAula: async () => Promise.reject(new FalhaIA('limite')) })
+    expect(await linhas(pedir('/api/aula', { corpo: { legenda } }))).toEqual([{ erro: 'indisponivel' }])
+    expect(aviso.mock.calls.flat().join(' ')).not.toContain('SEGREDO')
+  })
+
+  it('a mesma aula pedida duas vezes ao mesmo tempo chama a IA uma vez', async () => {
+    const gerar = gerarControlado()
+    await abrir({ gerarAula: gerar.gerarAula })
+    const primeira = pedir('/api/aula', { corpo: { legenda } })
+    await vi.waitFor(() => expect(gerar.pedidos).toHaveLength(1))
+    const segunda = pedir('/api/aula', { corpo: { legenda } })
+    await vi.waitFor(() => expect(conexoes.chamarAtiva).toHaveBeenCalledTimes(2))
+    await new Promise((r) => setTimeout(r, 20))
+    gerar.pedidos[0]!.terminar()
+    for (const r of [primeira, segunda])
+      expect((await linhas(r)).map((l) => Object.keys(l)[0])).toEqual(['etapa', 'aula'])
+    expect(gerar.gerarAula).toHaveBeenCalledTimes(1)
+
+    // Terminada, um novo pedido gera de novo.
+    const terceira = pedir('/api/aula', { corpo: { legenda } })
+    await vi.waitFor(() => expect(gerar.pedidos).toHaveLength(2))
+    gerar.pedidos[1]!.terminar()
+    await terceira
+  })
+
+  it('quem desiste sozinho interrompe a geração; com outro esperando, ela continua', async () => {
+    const gerar = gerarControlado()
+    await abrir({ gerarAula: gerar.gerarAula })
+    const primeira = pedir('/api/aula', { corpo: { legenda } })
+    primeira.catch(() => {})
+    await vi.waitFor(() => expect(gerar.pedidos).toHaveLength(1))
+    const segunda = pedir('/api/aula', { corpo: { legenda } })
+    segunda.catch(() => {})
+    await vi.waitFor(() => expect(conexoes.chamarAtiva).toHaveBeenCalledTimes(2))
+    await new Promise((r) => setTimeout(r, 20))
+
+    primeira.desistir()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(gerar.pedidos[0]!.sinal.aborted).toBe(false)
+    segunda.desistir()
+    await vi.waitFor(() => expect(gerar.pedidos[0]!.sinal.aborted).toBe(true))
+
+    // A geração interrompida não serve a quem chega depois.
+    const nova = pedir('/api/aula', { corpo: { legenda } })
+    await vi.waitFor(() => expect(gerar.pedidos).toHaveLength(2))
+    gerar.pedidos[0]!.terminar({ ok: false, erro: 'indisponivel', uso })
+    gerar.pedidos[1]!.terminar()
+    expect((await linhas(nova)).at(-1)).toHaveProperty('aula')
+  })
+})
+
+describe('conexões', () => {
+  it('salva, lista, ativa, testa, usa o login e remove, sem nunca devolver a chave', async () => {
+    await abrir()
+    const textos: string[] = []
+    const enviar = async (rota: string, corpo: object) => {
+      const r = await pedir(`/api/conexoes/${rota}`, { corpo })
+      textos.push(r.texto)
+      return JSON.parse(r.texto)
+    }
+    expect(await enviar('chave', { provedor: 'claude', chave: CHAVE })).toEqual({
+      ok: true,
+      valor: [{ provedor: 'claude', modo: 'chave', final: 'AAAA', ativa: true }],
+    })
+    await enviar('chave', { provedor: 'openai', chave: 'sk-proj-SEGREDO-openai-BBBB' })
+    expect((await enviar('ativar', { provedor: 'openai' })).valor[1].ativa).toBe(true)
+    expect(await enviar('testar', { provedor: 'openai' })).toEqual({ ok: true, valor: null })
+    expect((await enviar('login', { provedor: 'claude' })).valor[0]).toMatchObject({ modo: 'login', final: null })
+    expect((await enviar('remover', { provedor: 'openai' })).valor).toHaveLength(1)
+    expect(await json(pedir('/api/conexoes'))).toHaveLength(1)
+    expect(textos.join()).not.toContain('SEGREDO')
+  })
+
+  it.each([
+    ['chave', { provedor: 'openai', chave: CHAVE }, 'chave-invalida'],
+    ['chave', { provedor: 'outro', chave: CHAVE }, 'pedido-invalido'],
+    ['chave', { provedor: 'claude' }, 'pedido-invalido'],
+    ['login', { provedor: 'openai' }, 'pedido-invalido'],
+    ['ativar', { provedor: 'openai' }, 'sem-conexao'],
+  ])('%s com %o: 400 %s, sem a chave na resposta', async (rota, corpo, erro) => {
+    await abrir()
+    const r = await pedir(`/api/conexoes/${rota}`, { corpo })
+    expect([r.status, JSON.parse(r.texto).erro]).toEqual([400, erro])
+    expect(r.texto).not.toContain('SEGREDO')
+  })
+})
+
+describe('o site construído', () => {
+  it('serve os arquivos e devolve o index.html para as páginas', async () => {
+    const site = join(pasta, 'dist')
+    await (await import('node:fs/promises')).mkdir(site)
+    await writeFile(join(site, 'index.html'), '<p>inicio</p>')
+    await writeFile(join(site, 'a.js'), '1')
+    await abrir({ site })
+    expect((await pedir('/assistir/abcdefghijk')).texto).toBe('<p>inicio</p>')
+    expect((await pedir('/a.js')).texto).toBe('1')
+    expect((await pedir('/api/nada')).status).toBe(404)
+    expect((await pedir('/', { cabecalhos: { host: 'outro.com' } })).status).toBe(403)
+  })
+})

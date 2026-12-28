@@ -1,0 +1,205 @@
+// As rotas do hub. Escuta só este computador, e só atende o próprio site.
+import express, { type ErrorRequestHandler, type Request, type Response } from 'express'
+import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  LegendaSchema,
+  ProvedorSchema,
+  type ErroDoServidor,
+  type Legenda,
+  type LinhaDaAula,
+  type Uso,
+} from '../shared/tipos'
+import { ChaveInvalida, criarConexoes, SemConexao, type Chamador, type Conexoes } from './conexoes'
+import { gerarAula as gerarComIA } from './gerar'
+import { conferirVideo as conferirNoYoutube, lerLegenda as lerNoYoutube } from './legenda'
+import { custoEmDolares } from './provedores/modelos'
+import { lerTranscricao } from './transcricao'
+
+export type Dependencias = {
+  conexoes?: Conexoes
+  lerLegenda?: typeof lerNoYoutube
+  conferirVideo?: typeof conferirNoYoutube
+  gerarAula?: typeof gerarComIA
+  /** Pasta do site construído; nulo serve só a API. */
+  site?: string | null
+}
+
+/** O site em desenvolvimento (Vite), que repassa `/api` para cá. */
+const PORTA_DO_VITE = 5173
+const NOMES_LOCAIS = ['localhost', '127.0.0.1']
+/** Uma legenda de muitas horas fica bem abaixo disto. */
+const MAXIMO_DE_LETRAS = 400_000
+const MAXIMO_DE_FALAS = 30_000
+
+const siteConstruido = () => {
+  const pasta = fileURLToPath(new URL('../../dist', import.meta.url))
+  return existsSync(join(pasta, 'index.html')) ? pasta : null
+}
+
+const recusar = (res: Response, status: number, erro: ErroDoServidor, mensagem?: string) =>
+  void res.status(status).json({ ok: false, erro, mensagem })
+
+const longa = (l: Legenda) =>
+  l.falas.length > MAXIMO_DE_FALAS ||
+  l.falas.reduce((soma, f) => soma + f.texto.length, l.titulo.length + l.idioma.length) > MAXIMO_DE_LETRAS
+
+/** Uma geração em andamento, que vários pedidos iguais podem acompanhar. */
+type Geracao = { linhas: LinhaDaAula[]; ouvintes: Set<(linha: LinhaDaAula) => void>; parar: AbortController; terminou: boolean }
+
+export function criarApp(dep: Dependencias = {}) {
+  const {
+    conexoes = criarConexoes(),
+    lerLegenda = lerNoYoutube,
+    conferirVideo = conferirNoYoutube,
+    gerarAula = gerarComIA,
+    site = siteConstruido(),
+  } = dep
+  const emAndamento = new Map<string, Geracao>()
+
+  function iniciar(chave: string, legenda: Legenda, chamar: Chamador): Geracao {
+    const geracao: Geracao = { linhas: [], ouvintes: new Set(), parar: new AbortController(), terminou: false }
+    emAndamento.set(chave, geracao)
+    const emitir = (linha: LinhaDaAula) => {
+      geracao.linhas.push(linha)
+      geracao.ouvintes.forEach((ouvinte) => ouvinte(linha))
+    }
+    const terminar = (linha: LinhaDaAula) => {
+      geracao.terminou = true
+      if (emAndamento.get(chave) === geracao) emAndamento.delete(chave)
+      emitir(linha)
+    }
+    const gasto = (uso: Uso) => ({ uso, custo: custoEmDolares(chamar.modelo, uso) })
+
+    gerarAula(legenda, (etapa) => emitir({ etapa }), chamar, geracao.parar.signal).then(
+      (r) => terminar(r.ok ? { aula: r.valor, ...gasto(r.uso) } : { erro: r.erro, ...gasto(r.uso) }),
+      (erro: unknown) => {
+        registrar(erro)
+        terminar({ erro: 'indisponivel' })
+      },
+    )
+    return geracao
+  }
+
+  const app = express()
+  app.disable('x-powered-by')
+
+  app.use((req, res, next) => {
+    // Conferir o Host barra um site de fora que aponte o próprio nome para 127.0.0.1.
+    const locais = NOMES_LOCAIS.flatMap((nome) => [`${nome}:${req.socket.localPort}`, `${nome}:${PORTA_DO_VITE}`])
+    const origem = req.headers.origin
+    if (!locais.includes(req.headers.host ?? '') || (origem !== undefined && !locais.some((l) => origem === `http://${l}`)))
+      return recusar(res, 403, 'origem-recusada')
+    // Exigir JSON obriga o navegador a perguntar antes (preflight), e não respondemos CORS.
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !/^application\/json\b/i.test(req.headers['content-type'] ?? ''))
+      return recusar(res, 415, 'pedido-invalido')
+    next()
+  })
+  app.use(express.json({ limit: '2mb' }))
+
+  const campos = (req: Request): Record<string, unknown> => (req.body ?? {}) as Record<string, unknown>
+
+  app.post('/api/legenda', async (req, res) => {
+    const { url } = campos(req)
+    if (typeof url !== 'string') return recusar(res, 400, 'pedido-invalido')
+    res.json(await lerLegenda(url))
+  })
+
+  app.post('/api/transcricao', async (req, res) => {
+    const { url, texto } = campos(req)
+    if (typeof url !== 'string' || typeof texto !== 'string') return recusar(res, 400, 'pedido-invalido')
+    const video = await conferirVideo(url)
+    if (!video.ok) return void res.json(video)
+    const { temTempos, falas } = lerTranscricao(texto)
+    if (falas.length === 0) return void res.json({ ok: false, erro: 'sem-legenda' })
+    const legenda: Legenda = { ...video.valor, duracao: null, idioma: 'desconhecido', temTempos, falas }
+    if (longa(legenda)) return recusar(res, 413, 'legenda-longa')
+    res.json({ ok: true, valor: legenda })
+  })
+
+  app.post('/api/aula', async (req, res) => {
+    const lida = LegendaSchema.safeParse(campos(req).legenda)
+    if (!lida.success || lida.data.falas.length === 0) return recusar(res, 400, 'legenda-invalida')
+    if (longa(lida.data)) return recusar(res, 413, 'legenda-longa')
+
+    let desistiu = false
+    let sair = () => {}
+    res.on('close', () => {
+      desistiu = true
+      sair()
+    })
+    const chamar = await conexoes.chamarAtiva()
+    if (desistiu) return
+
+    res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+    res.setHeader('Cache-Control', 'no-store')
+    const enviar = (linha: LinhaDaAula) => {
+      res.write(`${JSON.stringify(linha)}\n`)
+      if (!('etapa' in linha)) res.end()
+    }
+    if (!chamar) return enviar({ erro: 'sem-conexao' })
+
+    const chave = createHash('sha256').update(`${chamar.modelo}\n${JSON.stringify(lida.data)}`).digest('hex')
+    const geracao = emAndamento.get(chave) ?? iniciar(chave, lida.data, chamar)
+    geracao.linhas.forEach(enviar)
+    geracao.ouvintes.add(enviar)
+    sair = () => {
+      geracao.ouvintes.delete(enviar)
+      if (geracao.terminou || geracao.ouvintes.size > 0) return
+      // Ninguém mais espera: interrompe para não gastar à toa.
+      geracao.parar.abort()
+      if (emAndamento.get(chave) === geracao) emAndamento.delete(chave)
+    }
+  })
+
+  app.get('/api/conexoes', async (_req, res) => {
+    res.json(await conexoes.listar())
+  })
+
+  app.post('/api/conexoes/:acao', async (req, res, next) => {
+    const { acao } = req.params
+    const { provedor: bruto, chave } = campos(req)
+    const provedor = ProvedorSchema.safeParse(bruto)
+    if (!provedor.success) return recusar(res, 400, 'pedido-invalido')
+    const p = provedor.data
+    try {
+      if (acao === 'testar') return void res.json(await conexoes.testar(p))
+      if (acao === 'chave' && typeof chave === 'string') await conexoes.salvarChave(p, chave)
+      else if (acao === 'login' && p === 'claude') await conexoes.usarLogin(p)
+      else if (acao === 'ativar') await conexoes.ativar(p)
+      else if (acao === 'remover') await conexoes.remover(p)
+      else return recusar(res, 400, 'pedido-invalido')
+      res.json({ ok: true, valor: await conexoes.listar() })
+    } catch (erro) {
+      if (erro instanceof ChaveInvalida) return recusar(res, 400, 'chave-invalida', erro.message)
+      if (erro instanceof SemConexao) return recusar(res, 400, 'sem-conexao', erro.message)
+      next(erro)
+    }
+  })
+
+  app.use('/api', (_req, res) => recusar(res, 404, 'nao-encontrado'))
+
+  if (site) {
+    app.use(express.static(site))
+    // As páginas do site (como /assistir/...) são todas o mesmo index.html.
+    app.use((req, res, next) => (req.method === 'GET' ? res.sendFile('index.html', { root: site }) : next()))
+  }
+
+  const aoFalhar: ErrorRequestHandler = (erro: { status?: number }, _req, res, _next) => {
+    if (erro.status === 413) return recusar(res, 413, 'pedido-grande')
+    if (erro.status === 400) return recusar(res, 400, 'pedido-invalido')
+    registrar(erro)
+    if (res.headersSent) return void res.end()
+    recusar(res, 500, 'falha')
+  }
+  app.use(aoFalhar)
+
+  return app
+}
+
+/** Só o tipo: a mensagem pode levar a legenda, o corpo do pedido ou a chave. */
+function registrar(erro: unknown): void {
+  console.warn(`Falha no servidor: ${erro instanceof Error ? erro.constructor.name : typeof erro}`)
+}

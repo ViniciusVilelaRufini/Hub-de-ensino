@@ -202,3 +202,25 @@ export type ErroIA = 'sem-acesso' | 'sem-credito' | 'limite' | 'recusada' | 'ind
 
 /** O que o site sabe de uma conexão. A chave nunca sai do servidor: só os 4 últimos caracteres. */
 export type Conexao = { provedor: Provedor; modo: 'chave' | 'login'; final: string | null; ativa: boolean }
+
+/** Tokens gastos numa geração, somando as tentativas. */
+export type Uso = { entrada: number; saida: number }
+
+export type ErroAula = ErroIA | 'sem-conexao'
+/** Recusas do próprio servidor, antes de falar com o YouTube ou com a IA. */
+export type ErroDoServidor =
+  | 'pedido-invalido'
+  | 'pedido-grande'
+  | 'legenda-invalida'
+  | 'legenda-longa'
+  | 'chave-invalida'
+  | 'sem-conexao'
+  | 'origem-recusada'
+  | 'nao-encontrado'
+  | 'falha'
+
+/** Uma linha da resposta de `/api/aula`. `custo` em dólares, estimado; nulo se o preço é desconhecido. */
+export type LinhaDaAula =
+  | { etapa: Etapa }
+  | { aula: Aula; uso: Uso; custo: number | null }
+  | { erro: ErroAula; uso?: Uso; custo?: number | null }

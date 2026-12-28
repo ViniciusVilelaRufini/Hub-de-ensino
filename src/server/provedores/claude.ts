@@ -22,21 +22,24 @@ export async function testarClaude(chave: string | null, criar: CriarCliente = c
 /** `chave` nula: o SDK procura a credencial deste computador (login do Console ou ambiente). */
 export const chamarClaude =
   (chave: string | null, criar: CriarCliente = criarCliente): ChamarIA =>
-  async (l, aoReceber, correcao) => {
+  async (l, aoReceber, correcao, sinal) => {
     try {
       const cliente = chave === null ? criar() : criar({ apiKey: chave })
       // Sem o `parse` do SDK: ele interpretaria o texto antes de conferirmos o `stop_reason`.
       const { type, schema } = zodOutputFormat(AulaSchema)
-      const fluxo = cliente.beta.messages.stream({
-        model: MODELO_CLAUDE,
-        max_tokens: 64000,
-        thinking: { type: 'adaptive' },
-        output_config: { effort: 'high', format: { type, schema } },
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
-        system: INSTRUCOES,
-        messages: [{ role: 'user', content: pedidoDaAula(l, correcao) }],
-      })
+      const fluxo = cliente.beta.messages.stream(
+        {
+          model: MODELO_CLAUDE,
+          max_tokens: 64000,
+          thinking: { type: 'adaptive' },
+          output_config: { effort: 'high', format: { type, schema } },
+          betas: ['server-side-fallback-2026-07-01'],
+          fallbacks: 'default',
+          system: INSTRUCOES,
+          messages: [{ role: 'user', content: pedidoDaAula(l, correcao) }],
+        },
+        { signal: sinal },
+      )
       fluxo.on('text', (trecho) => aoReceber(trecho))
       const mensagem = await fluxo.finalMessage()
 

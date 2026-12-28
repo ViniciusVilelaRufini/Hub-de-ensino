@@ -107,4 +107,17 @@ describe('gerarAula', () => {
     expect(aviso.mock.calls.flat().join(' ')).toContain('TypeError')
     expect(aviso.mock.calls.flat().join(' ')).not.toMatch(/sk-123|SEGREDO/)
   })
+
+  it('leva o sinal de interrupção à chamada e não repete depois dele', async () => {
+    const parar = new AbortController()
+    const sinais: unknown[] = []
+    const chamar: ChamarIA = async (_, __, ___, sinal) => {
+      sinais.push(sinal)
+      parar.abort()
+      return resposta({ texto: 'cortado' })
+    }
+    const r = await gerarAula(legenda, () => {}, chamar, parar.signal)
+    expect(sinais).toEqual([parar.signal])
+    expect(r).toMatchObject({ ok: false, erro: 'indisponivel', uso: { entrada: 100 } })
+  })
 })
