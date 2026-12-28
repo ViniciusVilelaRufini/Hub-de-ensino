@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import type { Aula, Cena, Nivel } from '../../shared/tipos'
 import type { Movimento } from './construcao'
+import { Fontes } from './Fontes'
 import { marcarTermos } from './marcarTermos'
 
 /** Entra suavemente só se o vídeo está tocando e não houve pulo, decidido na chegada. */
@@ -67,40 +68,6 @@ function TextoComTermos({ texto, glossario }: { texto: string; glossario: Aula['
   )
 }
 
-const TIPOS: Record<Aula['fontes'][number]['tipo'], string> = {
-  diretriz: 'Diretriz',
-  'revisao-sistematica': 'Revisão sistemática',
-  revisao: 'Revisão',
-  estudo: 'Estudo',
-  'sem-revisao-por-pares': 'Ainda sem revisão por pares',
-}
-
-/** Os artigos que sustentam a cena. A IA leu só o resumo de cada um. */
-export function Fontes({ fontes, aoAbrir }: { fontes: Aula['fontes']; aoAbrir?: () => void }) {
-  if (fontes.length === 0) return null
-  return (
-    <details className="fontes">
-      <summary
-        onClick={(e) => {
-          // O clique chega antes de o bloco mudar.
-          if (!(e.currentTarget.parentElement as HTMLDetailsElement).open) aoAbrir?.()
-        }}
-      >{`Baseado em ${fontes.length} ${fontes.length === 1 ? 'artigo' : 'artigos'}`}</summary>
-      <p>Com base no resumo de cada artigo, não no texto completo.</p>
-      <ul>
-        {fontes.map((f) => (
-          <li key={f.id}>
-            <a href={f.url} target="_blank" rel="noopener noreferrer">
-              {f.titulo}
-            </a>
-            <span>{[f.revista, f.ano, TIPOS[f.tipo]].filter(Boolean).join(' · ')}</span>
-          </li>
-        ))}
-      </ul>
-    </details>
-  )
-}
-
 export function Explicacao({
   cena,
   nivel,
@@ -111,7 +78,10 @@ export function Explicacao({
   movimento = { tocando: true, pular: false },
   fontes = [],
   aoAbrirFontes,
+  saude = false,
 }: {
+  /** Em conteúdo de saúde, uma cena sem artigo diz isso. */
+  saude?: boolean
   fontes?: Aula['fontes']
   /** Para a cena não trocar enquanto se lê. */
   aoAbrirFontes?: () => void
@@ -123,6 +93,7 @@ export function Explicacao({
   tamanho: 'medio' | 'grande'
   movimento?: Movimento
 }) {
+  const daCena = fontes.filter((f) => cena.fonteIds.includes(f.id))
   return (
     <div className={`explicacao explicacao-${tamanho}`}>
       {/* A chave faz a troca de cena ou de texto entrar suavemente. */}
@@ -141,7 +112,11 @@ export function Explicacao({
             <span>{cena.naVidaReal}</span>
           </div>
         )}
-        <Fontes fontes={fontes.filter((f) => cena.fonteIds.includes(f.id))} aoAbrir={aoAbrirFontes} />
+        {daCena.length > 0 ? (
+          <Fontes fontes={daCena} aoAbrir={aoAbrirFontes} />
+        ) : (
+          saude && <p className="sem-fonte">Sem artigo de apoio</p>
+        )}
       </Trocar>
       <button type="button" className="botao-leve" onClick={aoTrocarJeito}>
         {outroJeito ? 'Ver explicação original' : 'Não entendi'}

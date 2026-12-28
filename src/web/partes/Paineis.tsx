@@ -1,7 +1,8 @@
 // Os painéis ao lado do vídeo: explicação, diagrama e mapa; e a visão de resumo.
 import type { Aula, Nivel } from '../../shared/tipos'
 import { DiagramaView } from './diagramas/DiagramaView'
-import { Explicacao, Fontes } from './Explicacao'
+import { Explicacao } from './Explicacao'
+import { Fontes } from './Fontes'
 import { Mapa } from './Mapa'
 import type { usePaineis } from './usePaineis'
 
@@ -26,6 +27,7 @@ export function Paineis({ paineis, aula, nivel, t }: { paineis: ReturnType<typeo
             aoTrocarJeito={paineis.trocarJeito}
             tamanho="medio"
             fontes={aula.fontes}
+            saude={aula.materia === 'saude'}
             aoAbrirFontes={paineis.fixar}
             movimento={movimento}
           />

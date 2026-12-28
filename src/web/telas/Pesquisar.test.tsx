@@ -111,6 +111,14 @@ describe('Pesquisar', () => {
     expect(fora()).toBeTruthy()
   })
 
+  it('a falha dos artigos não afeta o hub nem os vídeos', async () => {
+    rotas['/api/pesquisa/artigos'] = () => Promise.reject(new Error('rede'))
+    abrir('/pesquisar?q=luz')
+    expect(await screen.findByText('Não deu para buscar os artigos agora.')).toBeTruthy()
+    expect(parte('Vídeos').getByText(video.titulo)).toBeTruthy()
+    expect(parte('No seu hub').getByText(tema.titulo)).toBeTruthy()
+  })
+
   it('a resposta de uma busca antiga não substitui a nova', async () => {
     const soltar: Record<string, (r: Response) => void> = {}
     rotas['/api/pesquisa/videos'] = (url) => new Promise<Response>((r) => (soltar[url.searchParams.get('q')!] = r))

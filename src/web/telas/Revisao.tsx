@@ -8,7 +8,8 @@ import { Assunto } from '../partes/Assunto'
 import { Cabecalho } from '../partes/Cabecalho'
 import { DiagramaView } from '../partes/diagramas/DiagramaView'
 import { Escolha } from '../partes/Escolha'
-import { Explicacao, Fontes } from '../partes/Explicacao'
+import { Explicacao } from '../partes/Explicacao'
+import { Fontes } from '../partes/Fontes'
 import { Mapa } from '../partes/Mapa'
 import { useNaTela } from '../partes/naTela'
 import { rodape } from '../partes/rodape'
@@ -55,7 +56,7 @@ function CenaRevista({ cena, aula, nivel, videoId }: { cena: Cena; aula: Aula; n
           outroJeito={outroJeito}
           aoTrocarJeito={() => setOutroJeito(!outroJeito)}
           tamanho="medio"
-          fontes={aula.fontes}
+          fontes={aula.fontes} saude={aula.materia === 'saude'}
         />
       </div>
       {cena.diagrama[nivel] && (

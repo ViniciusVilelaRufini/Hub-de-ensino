@@ -468,3 +468,35 @@ describe('pesquisa', () => {
     expect((await pedir('/api/pesquisa/videos?q=a&q=b')).status).toBe(400)
   })
 })
+
+describe('pesquisa de artigos', () => {
+  const artigo = { id: 'a', titulo: 'Fotossíntese', revista: 'R', ano: 2024, url: 'https://doi.org/10.1/x', tipo: 'revisao' as const, gratuito: true }
+  const achar = () => vi.fn(async () => ({ ok: true as const, valor: [{ ...artigo, resumo: 'RESUMO LONGO', doi: '10.1/x', citacoes: 3 }] }))
+
+  it('busca a pergunta em português, sem as palavras de pergunta, no OpenAlex e no Europe PMC, e não manda o resumo', async () => {
+    const buscarArtigos = achar()
+    await abrir({ buscarArtigos })
+    const r = await pedir(`/api/pesquisa/artigos?q=${encodeURIComponent('O que é a fotossíntese?')}`)
+    expect(buscarArtigos).toHaveBeenCalledWith({ pt: 'fotossíntese', en: 'fotossíntese', area: 'saude' }, 10)
+    expect(JSON.parse(r.texto)).toEqual({ ok: true, valor: [artigo] })
+  })
+
+  it.each([
+    ['como funciona a inflação', 'inflação'],
+    ['Revolução Francesa', 'Revolução Francesa'],
+    ['o que é', 'o que é'],
+  ])('%s vira %s', async (q, termo) => {
+    const buscarArtigos = achar()
+    await abrir({ buscarArtigos })
+    await pedir(`/api/pesquisa/artigos?q=${encodeURIComponent(q)}`)
+    expect(buscarArtigos.mock.calls[0]).toEqual([{ pt: termo, en: termo, area: 'saude' }, 10])
+  })
+
+  it('base fora do ar vira erro da parte; outro site não busca', async () => {
+    const buscarArtigos = vi.fn(async () => ({ ok: false as const, erro: 'limite' as const }))
+    await abrir({ buscarArtigos })
+    expect(JSON.parse((await pedir('/api/pesquisa/artigos?q=x')).texto)).toEqual({ ok: false, erro: 'limite' })
+    expect((await pedir('/api/pesquisa/artigos?q=x', { cabecalhos: { 'sec-fetch-site': 'cross-site' } })).status).toBe(403)
+    expect(buscarArtigos).toHaveBeenCalledTimes(1)
+  })
+})

@@ -1,9 +1,11 @@
-// Pesquisar um assunto: primeiro o que já está no hub, depois vídeos. Cada parte carrega e falha
+// Pesquisar um assunto: primeiro o que já está no hub, depois vídeos e artigos. Cada parte carrega e falha
 // sozinha. O que vem do YouTube é texto de fora: aparece só como texto.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { lerEntrada } from '../../shared/entrada'
-import { pesquisar, type ItemDoHub } from '../api'
+import type { ItemDoHub } from '../api'
+import { Artigos } from '../partes/Artigos'
 import { Cabecalho } from '../partes/Cabecalho'
+import { Secao, useParte } from '../partes/Parte'
 import { emMinutos } from '../partes/tempo'
 import { navegar } from '../rota'
 import { RODAPE_GERAL } from './mensagens'
@@ -24,31 +26,6 @@ const FALHA_DOS_VIDEOS: Record<ErroDeVideo | 'indisponivel', ReactNode> = {
   ),
   limite: 'O limite de buscas de hoje acabou.',
   indisponivel: 'Não deu para buscar os vídeos agora.',
-}
-
-type Parte<T, E> = { itens: T[] } | { erro: E | 'indisponivel' } | null
-
-/** Uma parte da pesquisa. Sair da tela ou mudar a pergunta cancela o pedido. */
-function useParte<T, E = never>(nome: 'hub' | 'videos' | 'artigos', q: string): Parte<T, E> {
-  const [parte, setParte] = useState<Parte<T, E>>(null)
-  useEffect(() => {
-    const pedido = new AbortController()
-    pesquisar<T, E>(nome, q, pedido.signal).then(
-      (r) => !pedido.signal.aborted && setParte(r.ok ? { itens: r.valor } : { erro: r.erro }),
-      () => !pedido.signal.aborted && setParte({ erro: 'indisponivel' }),
-    )
-    return () => pedido.abort()
-  }, [nome, q])
-  return parte
-}
-
-function Secao({ nome, children }: { nome: string; children: ReactNode }) {
-  return (
-    <section className="parte-da-pesquisa" aria-label={nome}>
-      <h2>{nome}</h2>
-      <div aria-live="polite">{children}</div>
-    </section>
-  )
 }
 
 function DoHub({ q }: { q: string }) {
@@ -156,6 +133,7 @@ export function Pesquisar({ busca }: { busca: string }) {
           <div className="partes-da-pesquisa" key={q}>
             <DoHub q={q} />
             <Videos q={q} />
+            <Artigos texto={q} />
           </div>
         )}
         <footer>

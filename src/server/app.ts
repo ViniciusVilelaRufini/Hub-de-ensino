@@ -18,6 +18,17 @@ import { conferirVideo as conferirNoYoutube, lerLegenda as lerNoYoutube } from '
 import { custoEmDolares } from './provedores/modelos'
 import { lerTranscricao } from './transcricao'
 import { buscarVideos as buscarNoYoutube } from './videos'
+import { buscarArtigos as buscarNasBases } from './artigos'
+
+/** O começo de uma pergunta, que não ajuda a achar artigo: "o que é a …", "como funciona o …". */
+const PALAVRAS_DE_PERGUNTA = new Set(
+  'o a os as um uma que qual quais como por porque quando onde quem é são funciona funcionam serve significa acontece do da de sobre'.split(' '),
+)
+function semPergunta(q: string): string {
+  const palavras = q.replace(/[?!]+\s*$/, '').split(/\s+/)
+  const inicio = palavras.findIndex((p) => !PALAVRAS_DE_PERGUNTA.has(p.toLowerCase()))
+  return inicio < 0 ? q : palavras.slice(inicio).join(' ')
+}
 
 export type Dependencias = {
   conexoes?: Conexoes
@@ -26,6 +37,7 @@ export type Dependencias = {
   gerarAula?: typeof gerarComIA
   acervo?: Acervo
   buscarVideos?: typeof buscarNoYoutube
+  buscarArtigos?: typeof buscarNasBases
   /** Pasta do site construído; nulo serve só a API. */
   site?: string | null
 }
@@ -60,6 +72,7 @@ export function criarApp(dep: Dependencias = {}) {
     gerarAula = gerarComIA,
     acervo = criarAcervo(),
     buscarVideos = buscarNoYoutube,
+    buscarArtigos = buscarNasBases,
     site = siteConstruido(),
   } = dep
   const emAndamento = new Map<string, Geracao>()
@@ -215,6 +228,16 @@ export function criarApp(dep: Dependencias = {}) {
     if (q === null) return
     const chave = await conexoes.chaveYoutube()
     res.json(chave ? await buscarVideos(q, chave) : { ok: false, erro: 'sem-chave' })
+  })
+
+  app.get('/api/pesquisa/artigos', async (req, res) => {
+    const q = pergunta(req, res)
+    if (q === null) return
+    // Sem IA não há tradução: vai como foi escrita. "saude" é o que consulta o Europe PMC e o OpenAlex.
+    const termo = semPergunta(q)
+    const r = await buscarArtigos({ pt: termo, en: termo, area: 'saude' }, 10)
+    if (!r.ok) return void res.json(r)
+    res.json({ ok: true, valor: r.valor.map(({ id, titulo, revista, ano, url, tipo, gratuito }) => ({ id, titulo, revista, ano, url, tipo, gratuito })) })
   })
 
   /** Da chave só saem os 4 últimos caracteres. */
