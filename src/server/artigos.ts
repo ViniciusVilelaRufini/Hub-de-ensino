@@ -27,7 +27,7 @@ export function esquecerBuscas() {
 const ENTIDADES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 
 /** Texto puro: decodifica as entidades e tira as marcas, para nada virar HTML na tela. */
-function limpo(bruto: unknown): string {
+export function limpo(bruto: unknown): string {
   return String(bruto ?? '')
     .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (tudo, e: string) => {
       if (e[0] !== '#') return ENTIDADES[e.toLowerCase()] ?? tudo

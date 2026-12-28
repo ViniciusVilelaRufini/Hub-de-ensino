@@ -174,3 +174,23 @@ describe('conexoes', () => {
     expect((await c.chamarAtiva())?.modelo).toBe('claude-opus-5-6')
   })
 })
+
+describe('chave do YouTube', () => {
+  const YOUTUBE = 'AIzaSEGREDO-youtube-0123456789WXYZ'
+
+  it('é guardada como as outras, sem virar uma conexão de IA', async () => {
+    expect(await nova().chaveYoutube()).toBeNull()
+    await nova().salvarChaveYoutube(` ${YOUTUBE}\n`)
+    expect(await nova().chaveYoutube()).toBe(YOUTUBE)
+    expect(await nova().listar()).toEqual([])
+    await nova().salvarChave('claude', CLAUDE)
+    expect(await nova().chaveYoutube()).toBe(YOUTUBE)
+    await nova().removerYoutube()
+    expect(await nova().chaveYoutube()).toBeNull()
+    expect(await nova().listar()).toHaveLength(1)
+  })
+
+  it.each(['', 'curta', 'com espaço no meio dela inteira', CLAUDE, OPENAI])('recusa %j', async (ruim) => {
+    await expect(nova().salvarChaveYoutube(ruim)).rejects.toThrow(ChaveInvalida)
+  })
+})

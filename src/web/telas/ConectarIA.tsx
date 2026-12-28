@@ -3,7 +3,7 @@
 import { Cabecalho } from '../partes/Cabecalho'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Conexao, ErroIA, Provedor } from '../../shared/tipos'
-import { lerConexoes, mudarConexao, testarConexao } from '../api'
+import { lerConexoes, mudarConexao, testarConexao, lerChaveYoutube, mudarChaveYoutube } from '../api'
 import { comecar } from './comecar'
 import { AVISO_DA_CONTA, SEM_SERVIDOR } from './mensagens'
 
@@ -229,6 +229,7 @@ export function ConectarIA({ busca }: { busca: string }) {
         )}
         {cartao('claude', 'Chave da API do Claude', campoDeChave('claude', 'platform.claude.com', 'https://platform.claude.com/'))}
         {cartao('openai', 'Chave da API da OpenAI', campoDeChave('openai', 'platform.openai.com', 'https://platform.openai.com/api-keys'))}
+        <ChaveDoYoutube />
       </main>
     </div>
   )
@@ -298,5 +299,81 @@ function FormDaChave(props: {
         </div>
       </form>
     </>
+  )
+}
+
+/** A chave da busca de vídeos: não é uma IA e não é obrigatória. */
+function ChaveDoYoutube() {
+  const [final, setFinal] = useState<string | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const campo = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    lerChaveYoutube().then((c) => setFinal(c.final), () => {})
+  }, [])
+
+  const mudar = async (chave: string | null) => {
+    setOcupado(true)
+    setErro(null)
+    try {
+      const r = await mudarChaveYoutube(chave)
+      if (r.ok) {
+        setFinal(r.valor.final)
+        if (campo.current) campo.current.value = ''
+      } else setErro(r.mensagem ?? 'Não deu para fazer essa mudança.')
+    } catch {
+      setErro('Não deu para falar com o servidor do hub.')
+    }
+    setOcupado(false)
+  }
+
+  return (
+    <section className="cartao-de-conexao surge" aria-labelledby="conexao-youtube">
+      <h2 id="conexao-youtube">Busca de vídeos no YouTube</h2>
+      <p>
+        Opcional e gratuita: com uma chave da YouTube Data API, a pesquisa mostra os vídeos aqui (cota padrão de 100 buscas por dia). Sem
+        ela, o resto funciona igual.
+      </p>
+      <ol className="passos-da-chave">
+        <li>
+          Entre em{' '}
+          <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener noreferrer">
+            console.cloud.google.com
+          </a>{' '}
+          e ative a “YouTube Data API v3”.
+        </li>
+        <li>Crie uma chave de API e copie.</li>
+        <li>Cole aqui e salve.</li>
+      </ol>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void mudar(campo.current!.value)
+        }}
+      >
+        <label htmlFor="chave-youtube">Chave do YouTube</label>
+        <div>
+          <input ref={campo} id="chave-youtube" type="password" autoComplete="new-password" spellCheck={false} />
+          <button type="submit" className="principal" disabled={ocupado}>
+            Salvar
+          </button>
+        </div>
+      </form>
+      {final && (
+        <div className="conexao-guardada">
+          <p>Chave guardada, termina em {final}</p>
+          <div className="botoes">
+            <EmDoisPassos className="botao-leve" confirmacao="Confirmar remoção" ocupado={ocupado} aoConfirmar={() => void mudar(null)}>
+              Remover
+            </EmDoisPassos>
+          </div>
+        </div>
+      )}
+      {erro && (
+        <p className="erro-do-campo" role="alert">
+          {erro}
+        </p>
+      )}
+    </section>
   )
 }

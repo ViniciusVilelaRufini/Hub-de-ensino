@@ -22,6 +22,7 @@ beforeEach(() => {
   pedidos = []
   rotas = {
     '/api/conexoes': () => json(lista),
+    '/api/conexoes/youtube': () => json({ final: null }),
     '/api/conexoes/chave': (c) => {
       lista = [{ provedor: c.provedor, modo: 'chave', final: c.chave.slice(-4), ativa: true }]
       return json({ ok: true, valor: lista })
@@ -77,6 +78,7 @@ describe('Conectar IA', () => {
       expect.stringMatching(LOGIN),
       expect.stringMatching(CLAUDE),
       expect.stringMatching(OPENAI),
+      'Busca de vídeos no YouTube',
     ])
     expect(cartao(LOGIN).getByText('ant auth login')).toBeTruthy()
     for (const [nome, url] of [[CLAUDE, 'https://platform.claude.com/'], [OPENAI, 'https://platform.openai.com/api-keys']] as const) {
@@ -239,5 +241,40 @@ describe('Conectar IA: antes de saber o que há guardado', () => {
     rotas['/api/conexoes'] = () => new Promise(() => {})
     abrir()
     expect(cartao(LOGIN).getByRole<HTMLButtonElement>('button', { name: 'Usar o login deste computador' }).disabled).toBe(true)
+  })
+})
+
+describe('chave do YouTube', () => {
+  const YOUTUBE = 'AIzaSEGREDO-youtube-0123456789WXYZ'
+  const secao = () => cartao(/Busca de vídeos no YouTube/)
+
+  it('é opcional e gratuita; salva sem voltar para a tela, e dá para remover em dois cliques', async () => {
+    let final: string | null = null
+    rotas['/api/conexoes/youtube'] = (corpo) => {
+      if (corpo === undefined) return json({ final })
+      final = corpo.chave ? corpo.chave.slice(-4) : null
+      return json({ ok: true, valor: { final } })
+    }
+    abrir()
+    expect(secao().getByText(/opcional e gratuita/i)).toBeTruthy()
+    expect(secao().getByRole('link', { name: /console.cloud.google.com/ }).getAttribute('rel')).toBe('noopener noreferrer')
+    const campoDaChave = secao().getByLabelText<HTMLInputElement>('Chave do YouTube')
+    fireEvent.change(campoDaChave, { target: { value: YOUTUBE } })
+    fireEvent.click(secao().getByRole('button', { name: 'Salvar' }))
+    expect(await secao().findByText(/termina em WXYZ/)).toBeTruthy()
+    expect(campoDaChave.value).toBe('')
+    expect(document.body.textContent).not.toContain('SEGREDO')
+    fireEvent.click(secao().getByRole('button', { name: 'Remover' }))
+    fireEvent.click(secao().getByRole('button', { name: 'Confirmar remoção' }))
+    await waitFor(() => expect(secao().queryByText(/termina em/)).toBeNull())
+  })
+
+  it('chave recusada mostra o motivo', async () => {
+    rotas['/api/conexoes/youtube'] = (corpo) =>
+      corpo === undefined ? json({ final: null }) : json({ ok: false, erro: 'chave-invalida', mensagem: 'A chave parece curta.' }, 400)
+    abrir()
+    fireEvent.change(secao().getByLabelText('Chave do YouTube'), { target: { value: 'x' } })
+    fireEvent.click(secao().getByRole('button', { name: 'Salvar' }))
+    expect(await secao().findByText('A chave parece curta.')).toBeTruthy()
   })
 })

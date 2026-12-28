@@ -63,6 +63,8 @@ function pedir(caminho: string, opcoes: { metodo?: string; corpo?: unknown; cabe
         // Como o navegador: todo pedido com corpo leva a origem do site.
         headers: {
           ...(corpo === undefined ? {} : { 'content-type': 'application/json', ...(opcoes.semOrigem ? {} : { origin: 'http://localhost:5173' }) }),
+          // O Node não diz o tamanho do corpo num DELETE; o navegador diz.
+          ...(corpo === undefined ? {} : { 'content-length': String(Buffer.byteLength(corpo)) }),
           ...opcoes.cabecalhos,
         },
       },
@@ -398,5 +400,71 @@ describe('/api/video', () => {
     const resposta = await pedir('/api/video', { corpo: { url: 'https://youtu.be/abcdefghijk' } })
     expect(JSON.parse(resposta.texto)).toEqual({ ok: true, valor: { videoId: 'abcdefghijk', titulo: 'T' } })
     expect((await pedir('/api/video', { corpo: {} })).status).toBe(400)
+  })
+})
+
+describe('pesquisa', () => {
+  const YOUTUBE = 'AIzaSEGREDO-youtube-0123456789WXYZ'
+  const tema = {
+    id: 'abc123',
+    titulo: 'Fotossíntese',
+    etiquetas: [],
+    palavras: [],
+    outroJeito: { curioso: 'curto', estudante: 'longo' },
+    naVidaReal: null,
+    diagrama: { curioso: null, estudante: null },
+    cartoes: [],
+    termos: [],
+    videoId: 'aaaaaaaaaaa',
+  }
+  const acervo = () => ({ buscar: vi.fn(async () => [tema]), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn() })
+
+  it('a chave do YouTube é guardada e nunca volta', async () => {
+    await abrir()
+    const guardar = await pedir('/api/conexoes/youtube', { metodo: 'PUT', corpo: { chave: YOUTUBE } })
+    expect(guardar.status).toBe(200)
+    const ler = await pedir('/api/conexoes/youtube')
+    expect(JSON.parse(ler.texto)).toEqual({ final: 'WXYZ' })
+    expect(guardar.texto + ler.texto).not.toContain('SEGREDO')
+    expect((await pedir('/api/conexoes/youtube', { metodo: 'DELETE', corpo: {} })).status).toBe(200)
+    expect(JSON.parse((await pedir('/api/conexoes/youtube')).texto)).toEqual({ final: null })
+  })
+
+  it('guardar e apagar a chave exigem a origem do site; chave ruim é recusada', async () => {
+    await abrir()
+    expect((await pedir('/api/conexoes/youtube', { metodo: 'PUT', corpo: { chave: YOUTUBE }, semOrigem: true })).status).toBe(403)
+    expect((await pedir('/api/conexoes/youtube', { metodo: 'DELETE', corpo: {}, semOrigem: true })).status).toBe(403)
+    const ruim = await pedir('/api/conexoes/youtube', { metodo: 'PUT', corpo: { chave: 'curta' } })
+    expect([ruim.status, JSON.parse(ruim.texto).erro]).toEqual([400, 'chave-invalida'])
+  })
+
+  it('no hub: o que o acervo tem sobre o assunto, sem material interno', async () => {
+    const a = acervo()
+    await abrir({ acervo: a })
+    const r = await pedir('/api/pesquisa/hub?q=fotoss%C3%ADntese', { semOrigem: true })
+    expect(a.buscar).toHaveBeenCalledWith('fotossíntese', 12)
+    expect(JSON.parse(r.texto)).toEqual({
+      ok: true,
+      valor: [{ id: 'abc123', titulo: 'Fotossíntese', texto: tema.outroJeito, termos: [], videoId: 'aaaaaaaaaaa' }],
+    })
+  })
+
+  it('vídeos: sem chave avisa e não busca; com chave, busca com ela sem devolvê-la', async () => {
+    const buscarVideos = vi.fn(async () => ({ ok: true as const, valor: [] }))
+    await abrir({ buscarVideos })
+    expect(JSON.parse((await pedir('/api/pesquisa/videos?q=ciclo')).texto)).toEqual({ ok: false, erro: 'sem-chave' })
+    expect(buscarVideos).not.toHaveBeenCalled()
+    await pedir('/api/conexoes/youtube', { metodo: 'PUT', corpo: { chave: YOUTUBE } })
+    const r = await pedir('/api/pesquisa/videos?q=ciclo')
+    expect(buscarVideos).toHaveBeenCalledWith('ciclo', YOUTUBE)
+    expect(r.texto).not.toContain('SEGREDO')
+  })
+
+  it('outro site não consegue gastar a cota com um GET, e pergunta vazia ou enorme é recusada', async () => {
+    const buscarVideos = vi.fn(async () => ({ ok: true as const, valor: [] }))
+    await abrir({ buscarVideos })
+    expect((await pedir('/api/pesquisa/videos?q=x', { cabecalhos: { 'sec-fetch-site': 'cross-site' } })).status).toBe(403)
+    for (const q of ['', '%20%20', 'a'.repeat(301)]) expect((await pedir(`/api/pesquisa/videos?q=${q}`)).status).toBe(400)
+    expect((await pedir('/api/pesquisa/videos?q=a&q=b')).status).toBe(400)
   })
 })

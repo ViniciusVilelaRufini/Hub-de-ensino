@@ -22,6 +22,9 @@ export type Conexoes = {
   remover(p: Provedor): Promise<void>
   testar(p: Provedor): Promise<Resultado<null, ErroIA>>
   chamarAtiva(): Promise<Chamador | null>
+  chaveYoutube(): Promise<string | null>
+  salvarChaveYoutube(chave: string): Promise<void>
+  removerYoutube(): Promise<void>
 }
 
 /** A mensagem é para a pessoa, e nunca leva a chave. */
@@ -39,12 +42,14 @@ const ArquivoSchema = z.object({
   claude: z.discriminatedUnion('modo', [ComChave, z.object({ modo: z.literal('login') })]).optional(),
   // O login do ChatGPT entra aqui na Tarefa 3D.
   openai: ComChave.optional(),
+  /** Chave gratuita da YouTube Data API, só para a busca de vídeos. */
+  youtube: z.string().min(1).optional(),
 })
 type Arquivo = z.infer<typeof ArquivoSchema>
 
 const PROVEDORES = ProvedorSchema.options
 
-function conferirChave(p: Provedor, bruta: string): string {
+function conferirChave(p: Provedor | 'youtube', bruta: string): string {
   const chave = bruta.trim()
   const recusar = (mensagem: string): never => {
     throw new ChaveInvalida(mensagem)
@@ -56,6 +61,7 @@ function conferirChave(p: Provedor, bruta: string): string {
   if (p === 'openai' && chave.startsWith('sk-ant-')) recusar('Essa chave é do Claude. Cole no campo do Claude.')
   if (p === 'claude' && chave.startsWith('sk-') && !chave.startsWith('sk-ant-'))
     recusar('Essa chave é da OpenAI. Cole no campo da OpenAI.')
+  if (p === 'youtube' && chave.startsWith('sk-')) recusar('Essa chave é de uma IA. Aqui vai a chave do YouTube.')
   return chave
 }
 
@@ -160,6 +166,22 @@ export function criarConexoes(
         return { ok: false, erro: erro instanceof FalhaIA ? erro.tipo : 'indisponivel' }
       }
     },
+
+    async chaveYoutube() {
+      return (await ler()).youtube ?? null
+    },
+
+    async salvarChaveYoutube(bruta) {
+      const chave = conferirChave('youtube', bruta)
+      await mudar((dados) => {
+        dados.youtube = chave
+      })
+    },
+
+    removerYoutube: () =>
+      mudar((dados) => {
+        delete dados.youtube
+      }),
 
     async chamarAtiva() {
       const dados = await ler()

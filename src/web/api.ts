@@ -8,8 +8,8 @@ export type ErroDaLegenda = ErroLegenda | 'legenda-longa'
 
 export type FimDaAula = { aula: Aula; uso: Uso; custo: number | null; semArtigos?: true } | { erro: ErroAula | 'legenda-longa' | 'servidor' }
 
-async function pedir(caminho: string, corpo?: unknown, sinal?: AbortSignal): Promise<Response> {
-  const envio = corpo === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }
+async function pedir(caminho: string, corpo?: unknown, sinal?: AbortSignal, metodo = 'POST'): Promise<Response> {
+  const envio = corpo === undefined ? {} : { method: metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }
   try {
     return await fetch(caminho, { ...envio, signal: sinal })
   } catch {
@@ -98,4 +98,34 @@ export async function testarConexao(provedor: Provedor): Promise<Resultado<null,
   const dados = await json(await pedir('/api/conexoes/testar', { provedor }))
   if (typeof dados?.ok !== 'boolean' || dados.erro === 'falha') throw new SemServidor()
   return dados
+}
+
+type ChaveDoYoutube = { final: string | null }
+
+export async function lerChaveYoutube(): Promise<ChaveDoYoutube> {
+  const dados = await json(await pedir('/api/conexoes/youtube'))
+  if (dados?.final !== null && typeof dados?.final !== 'string') throw new SemServidor()
+  return dados
+}
+
+/** `null` apaga a chave guardada. */
+export async function mudarChaveYoutube(chave: string | null): Promise<{ ok: true; valor: ChaveDoYoutube } | { ok: false; mensagem?: string }> {
+  const dados = await json(await pedir('/api/conexoes/youtube', chave === null ? {} : { chave }, undefined, chave === null ? 'DELETE' : 'PUT'))
+  if (typeof dados?.ok !== 'boolean' || dados.erro === 'falha') throw new SemServidor()
+  return dados
+}
+
+export type ItemDoHub = {
+  id: string
+  titulo: string
+  texto: { curioso: string; estudante: string }
+  termos: { termo: string; significado: string }[]
+  videoId: string
+}
+
+/** Uma parte da pesquisa, pedida e mostrada sem depender das outras. */
+export async function pesquisar<T, E = never>(parte: 'hub' | 'videos' | 'artigos', q: string, sinal: AbortSignal) {
+  const dados = await json(await pedir(`/api/pesquisa/${parte}?${new URLSearchParams({ q })}`, undefined, sinal))
+  if (typeof dados?.ok !== 'boolean') throw new SemServidor()
+  return dados as Resultado<T[], E | 'indisponivel'>
 }

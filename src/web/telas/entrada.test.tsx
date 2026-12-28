@@ -72,7 +72,7 @@ const chamadas = (caminho: string) => pedidos.filter((p) => p.caminho === caminh
 const botao = (nome: string | RegExp) => screen.getByRole('button', { name: nome })
 const clicar = (nome: string | RegExp) => fireEvent.click(botao(nome))
 function colar(texto: string) {
-  fireEvent.change(screen.getByRole('textbox', { name: /Cole o link/ }), { target: { value: texto } })
+  fireEvent.change(screen.getByRole('textbox', { name: /cole um link/ }), { target: { value: texto } })
   clicar('Começar')
 }
 const onde = () => window.location.pathname + window.location.search
@@ -179,7 +179,7 @@ describe('Início', () => {
       window.history.replaceState(null, '', '/')
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
-    expect(screen.getByRole('textbox', { name: /Cole o link/ })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: /cole um link/ })).toBeTruthy()
     expect(document.title).toBe('Hub de ensino')
   })
 })

@@ -1,7 +1,8 @@
 // Início: colar o link, escolher nível e momento, e os vídeos já estudados.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { videoPronto } from '../../shared/aulaPronta'
-import { extrairTempo, extrairVideoId } from '../../shared/link'
+import { lerEntrada } from '../../shared/entrada'
+import { extrairTempo } from '../../shared/link'
 import type { Nivel } from '../../shared/tipos'
 import { guardados, type Guardado } from '../guardados'
 import { AvisoDeIlegiveis } from '../partes/AvisoDeIlegiveis'
@@ -9,10 +10,12 @@ import { Cabecalho } from '../partes/Cabecalho'
 import { capa, CartaoDeVideo } from '../partes/CartaoDeVideo'
 import { apagarVideo } from '../refazer'
 import { revisaoDeHoje } from '../revisaoDeHoje'
+import { navegar } from '../rota'
 import { comecar } from './comecar'
 import { AVISO_DA_CONTA, RODAPE_GERAL, SEM_SERVIDOR } from './mensagens'
 
 const ERROS: Record<string, ReactNode> = {
+  vazio: 'Escreva um assunto ou cole um link antes de começar.',
   'link-invalido': (
     <>
       <strong>Este link não é de um vídeo do YouTube.</strong> Confira se ele começa com youtube.com ou youtu.be e cole de novo.
@@ -79,11 +82,13 @@ export function Inicio({ busca }: { busca: string }) {
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault()
-    const id = extrairVideoId(link)
-    if (!id) return setErro('link-invalido')
+    const entrada = lerEntrada(link)
+    if (entrada.tipo === 'link-invalido') return setErro('link-invalido')
+    if (entrada.tipo === 'pesquisa')
+      return entrada.texto ? navegar(`/pesquisar?${new URLSearchParams({ q: entrada.texto.slice(0, 300) })}`) : setErro('vazio')
     setErro(null)
     setConferindo(true)
-    const falha = await comecar(id, { nivel, momento, t: extrairTempo(link) })
+    const falha = await comecar(entrada.videoId, { nivel, momento, t: extrairTempo(link) })
     setConferindo(false)
     if (falha) setErro(falha)
   }
@@ -109,16 +114,15 @@ export function Inicio({ busca }: { busca: string }) {
 
         <form className="novo-video surge" aria-label="Novo vídeo" noValidate onSubmit={enviar}>
           <div className="campo-do-link">
-            <label htmlFor="link">Cole o link de um vídeo do YouTube</label>
+            <label htmlFor="link">O que você quer aprender? Escreva um assunto ou cole um link do YouTube</label>
             <div>
               <input
                 id="link"
                 type="text"
-                inputMode="url"
                 autoComplete="off"
                 spellCheck={false}
                 value={link}
-                placeholder="https://www.youtube.com/watch?v=…"
+                placeholder="Revolução Francesa ou https://www.youtube.com/watch?v=…"
                 aria-describedby="erro-link"
                 aria-invalid={erro !== null && erro !== 'servidor' && erro !== 'sem-aula'}
                 onChange={(e) => {
@@ -130,6 +134,7 @@ export function Inicio({ busca }: { busca: string }) {
                 Começar
               </button>
             </div>
+            <p className="exemplos-de-assunto">Por exemplo: fotossíntese, Revolução Francesa, juros compostos ou figuras de linguagem.</p>
             <div id="erro-link" aria-live="polite">
               {erro && <p className="erro-do-campo">{ERROS[erro] ?? ERRO_DESCONHECIDO}</p>}
             </div>

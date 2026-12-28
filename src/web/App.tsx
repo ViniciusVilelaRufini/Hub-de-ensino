@@ -8,6 +8,7 @@ import { Biblioteca } from './telas/Biblioteca'
 import { ConectarIA } from './telas/ConectarIA'
 import { Demonstracao } from './telas/Demonstracao'
 import { Inicio } from './telas/Inicio'
+import { Pesquisar } from './telas/Pesquisar'
 import { Preparacao } from './telas/Preparacao'
 import { Revisao } from './telas/Revisao'
 import { RevisaoDoDia } from './telas/RevisaoDoDia'
@@ -62,6 +63,8 @@ export function App() {
               ? 'Revisão do dia'
               : rota === '/biblioteca'
                 ? 'Biblioteca'
+                : rota === '/pesquisar'
+                  ? 'Pesquisa'
             : rota === '/'
               ? ''
               : 'Página não encontrada'
@@ -72,6 +75,7 @@ export function App() {
   if (rota === '/demonstracao') return <Demonstracao />
   if (rota === '/hoje') return <RevisaoDoDia />
   if (rota === '/biblioteca') return <Biblioteca />
+  if (rota === '/pesquisar') return <Pesquisar busca={busca} />
   if (rota === '/conectar') return <ConectarIA busca={busca} />
   if (revisaoAntiga) return null
   if (emRevisao) return <Revisao key={emRevisao} videoId={emRevisao} />

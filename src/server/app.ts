@@ -17,6 +17,7 @@ import { gerarAula as gerarComIA } from './gerar'
 import { conferirVideo as conferirNoYoutube, lerLegenda as lerNoYoutube } from './legenda'
 import { custoEmDolares } from './provedores/modelos'
 import { lerTranscricao } from './transcricao'
+import { buscarVideos as buscarNoYoutube } from './videos'
 
 export type Dependencias = {
   conexoes?: Conexoes
@@ -24,6 +25,7 @@ export type Dependencias = {
   conferirVideo?: typeof conferirNoYoutube
   gerarAula?: typeof gerarComIA
   acervo?: Acervo
+  buscarVideos?: typeof buscarNoYoutube
   /** Pasta do site construído; nulo serve só a API. */
   site?: string | null
 }
@@ -57,6 +59,7 @@ export function criarApp(dep: Dependencias = {}) {
     conferirVideo = conferirNoYoutube,
     gerarAula = gerarComIA,
     acervo = criarAcervo(),
+    buscarVideos = buscarNoYoutube,
     site = siteConstruido(),
   } = dep
   const emAndamento = new Map<string, Geracao>()
@@ -182,6 +185,58 @@ export function criarApp(dep: Dependencias = {}) {
       geracao.parar.abort()
       if (emAndamento.get(chave) === geracao) emAndamento.delete(chave)
     }
+  })
+
+  /** A pergunta de uma pesquisa, ou nulo (e o pedido já recusado). */
+  const pergunta = (req: Request, res: Response): string | null => {
+    // Um GET de outro site (uma imagem, por exemplo) não traz `Origin`: o navegador diz de onde veio aqui.
+    const de = req.headers['sec-fetch-site']
+    if (de !== undefined && de !== 'same-origin' && de !== 'none') {
+      recusar(res, 403, 'origem-recusada')
+      return null
+    }
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
+    if (!q || q.length > 300) {
+      recusar(res, 400, 'pedido-invalido')
+      return null
+    }
+    return q
+  }
+
+  app.get('/api/pesquisa/hub', async (req, res) => {
+    const q = pergunta(req, res)
+    if (q === null) return
+    const temas = await acervo.buscar(q, 12)
+    res.json({ ok: true, valor: temas.map(({ id, titulo, outroJeito, termos, videoId }) => ({ id, titulo, texto: outroJeito, termos, videoId })) })
+  })
+
+  app.get('/api/pesquisa/videos', async (req, res) => {
+    const q = pergunta(req, res)
+    if (q === null) return
+    const chave = await conexoes.chaveYoutube()
+    res.json(chave ? await buscarVideos(q, chave) : { ok: false, erro: 'sem-chave' })
+  })
+
+  /** Da chave só saem os 4 últimos caracteres. */
+  const youtube = async () => ({ final: (await conexoes.chaveYoutube())?.slice(-4) ?? null })
+
+  app.get('/api/conexoes/youtube', async (_req, res) => {
+    res.json(await youtube())
+  })
+  app.put('/api/conexoes/youtube', soDoSite, async (req, res, next) => {
+    const { chave } = campos(req)
+    if (typeof chave !== 'string') return recusar(res, 400, 'pedido-invalido')
+    try {
+      await conexoes.salvarChaveYoutube(chave)
+      res.json({ ok: true, valor: await youtube() })
+    } catch (erro) {
+      if (erro instanceof ChaveInvalida) return recusar(res, 400, 'chave-invalida', erro.message)
+      next(erro)
+    }
+  })
+  app.delete('/api/conexoes/youtube', soDoSite, async (_req, res) => {
+    await conexoes.removerYoutube()
+    res.json({ ok: true, valor: await youtube() })
   })
 
   app.get('/api/conexoes', async (_req, res) => {
