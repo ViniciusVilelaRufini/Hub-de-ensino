@@ -1,8 +1,7 @@
-import { AulaSchema, type Aula, type Legenda, type Resultado } from '../shared/tipos'
+import { AulaSchema, type Aula, type ErroIA, type Etapa, type Legenda, type Resultado } from '../shared/tipos'
 import { validarAula } from '../shared/validar'
 
-export type Etapa = 'assuntos' | 'diagramas'
-export type ErroIA = 'sem-acesso' | 'sem-credito' | 'limite' | 'recusada' | 'indisponivel' | 'resposta-invalida'
+export type { ErroIA, Etapa }
 /** Tokens gastos, somando todas as tentativas. */
 export type Uso = { entrada: number; saida: number }
 export type RespostaIA = { stopReason: string | null; texto: string; uso: Uso }

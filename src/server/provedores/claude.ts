@@ -5,9 +5,19 @@ import { FalhaIA, type ChamarIA, type ErroIA } from '../gerar'
 import { INSTRUCOES, pedidoDaAula } from '../instrucoes'
 import { MODELO_CLAUDE } from './modelos'
 
-type CriarCliente = (opcoes?: { apiKey: string }) => Pick<Anthropic, 'beta'>
+type CriarCliente = (opcoes?: { apiKey: string }) => Pick<Anthropic, 'beta' | 'models'>
 
 const criarCliente: CriarCliente = (...opcoes) => new Anthropic(...opcoes)
+
+/** Confere o acesso sem gerar texto (e sem custo). */
+export async function testarClaude(chave: string | null, criar: CriarCliente = criarCliente): Promise<void> {
+  try {
+    const cliente = chave === null ? criar() : criar({ apiKey: chave })
+    await cliente.models.list({ limit: 1 }, { timeout: 10_000, maxRetries: 0 })
+  } catch (erro) {
+    throw new FalhaIA(tipoDoErro(erro))
+  }
+}
 
 /** `chave` nula: o SDK procura a credencial deste computador (login do Console ou ambiente). */
 export const chamarClaude =

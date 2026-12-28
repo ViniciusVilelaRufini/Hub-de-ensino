@@ -1,7 +1,7 @@
 import OpenAI from 'openai'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FalhaIA } from '../gerar'
-import { chamarOpenAI, formatoDaAula } from './openai'
+import { chamarOpenAI, formatoDaAula, testarOpenAI } from './openai'
 
 const legenda = {
   videoId: 'abcdefghijk',
@@ -119,5 +119,18 @@ describe('formatoDaAula (modo estrito)', () => {
     const texto = JSON.stringify(formatoDaAula())
     expect(texto).not.toMatch(/"(oneOf|allOf|not|if|patternProperties|default|format|pattern|minLength|maxLength|minimum|maximum|minItems|maxItems)":[[{\d"tf]/)
     expect('$parseRaw' in formatoDaAula()).toBe(false)
+  })
+})
+
+describe('testarOpenAI', () => {
+  it('só lista os modelos, com prazo', async () => {
+    const list = vi.fn(async () => ({}))
+    await testarOpenAI('sk-teste', () => ({ models: { list } }) as never)
+    expect(list).toHaveBeenCalledWith({ timeout: 10_000, maxRetries: 0 })
+  })
+
+  it('chave recusada vira sem-acesso', async () => {
+    const criar = () => ({ models: { list: async () => Promise.reject(doSdk(401)) } }) as never
+    await expect(testarOpenAI('sk-segredo', criar)).rejects.toMatchObject({ tipo: 'sem-acesso' })
   })
 })

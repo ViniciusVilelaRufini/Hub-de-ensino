@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FalhaIA } from '../gerar'
-import { chamarClaude } from './claude'
+import { chamarClaude, testarClaude } from './claude'
 
 const legenda = {
   videoId: 'abcdefghijk',
@@ -125,5 +125,22 @@ describe('chamarClaude', () => {
     expect(erro.tipo).toBe(tipo)
     expect(`${erro.message} ${JSON.stringify(erro)} ${aviso.mock.calls.flat().join(' ')}`).not.toMatch(/sk-segredo|SEGREDO/)
     expect(erro.cause).toBeUndefined()
+  })
+})
+
+describe('testarClaude', () => {
+  it('só lista os modelos, com prazo', async () => {
+    const list = vi.fn(async () => ({}))
+    const opcoes: unknown[] = []
+    const criar = (...a: unknown[]) => (opcoes.push(a), { models: { list } }) as never
+    await testarClaude('sk-ant-teste', criar)
+    await testarClaude(null, criar)
+    expect(opcoes).toEqual([[{ apiKey: 'sk-ant-teste' }], []])
+    expect(list).toHaveBeenCalledWith({ limit: 1 }, { timeout: 10_000, maxRetries: 0 })
+  })
+
+  it('chave recusada vira sem-acesso', async () => {
+    const criar = () => ({ models: { list: async () => Promise.reject(doSdk(401)) } }) as never
+    await expect(testarClaude('sk-segredo', criar)).rejects.toMatchObject({ tipo: 'sem-acesso' })
   })
 })

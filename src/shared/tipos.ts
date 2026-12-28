@@ -196,3 +196,9 @@ export type Aula = z.infer<typeof AulaSchema>
 
 export const ProvedorSchema = z.enum(['claude', 'openai'])
 export type Provedor = z.infer<typeof ProvedorSchema>
+
+export type Etapa = 'assuntos' | 'diagramas'
+export type ErroIA = 'sem-acesso' | 'sem-credito' | 'limite' | 'recusada' | 'indisponivel' | 'resposta-invalida'
+
+/** O que o site sabe de uma conexão. A chave nunca sai do servidor: só os 4 últimos caracteres. */
+export type Conexao = { provedor: Provedor; modo: 'chave' | 'login'; final: string | null; ativa: boolean }

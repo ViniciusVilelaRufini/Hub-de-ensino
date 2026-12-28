@@ -11,7 +11,7 @@ export type OpcoesOpenAI = {
   limiteDeSaida?: number | null
 }
 
-type CriarCliente = (opcoes: { apiKey: string }) => Pick<OpenAI, 'responses'>
+type CriarCliente = (opcoes: { apiKey: string }) => Pick<OpenAI, 'responses' | 'models'>
 
 const criarCliente: CriarCliente = (opcoes) => new OpenAI(opcoes)
 
@@ -19,6 +19,15 @@ const criarCliente: CriarCliente = (opcoes) => new OpenAI(opcoes)
 export function formatoDaAula() {
   const { type, name, strict, schema } = zodTextFormat(AulaSchema, 'aula')
   return { type, name, strict, schema }
+}
+
+/** Confere o acesso sem gerar texto (e sem custo). */
+export async function testarOpenAI(chave: string, criar: CriarCliente = criarCliente): Promise<void> {
+  try {
+    await criar({ apiKey: chave }).models.list({ timeout: 10_000, maxRetries: 0 })
+  } catch (erro) {
+    throw new FalhaIA(tipoDoErro(erro))
+  }
 }
 
 export const chamarOpenAI =

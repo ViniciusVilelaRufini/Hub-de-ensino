@@ -1,0 +1,133 @@
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ChaveInvalida, criarConexoes } from './conexoes'
+import { FalhaIA } from './gerar'
+
+const CLAUDE = 'sk-ant-api03-SEGREDO-claude-AAAA'
+const OPENAI = 'sk-proj-SEGREDO-openai-BBBB'
+
+let pasta: string
+const testes = { claude: vi.fn(async (_: string | null) => {}), openai: vi.fn(async (_: string | null) => {}) }
+const nova = () => criarConexoes(pasta, testes)
+const arquivo = () => readFile(join(pasta, 'conexoes.json'), 'utf8')
+
+beforeEach(async () => {
+  pasta = join(await mkdtemp(join(tmpdir(), 'hub-')), '.hub-de-ensino')
+  vi.clearAllMocks()
+})
+afterEach(async () => {
+  await rm(join(pasta, '..'), { recursive: true, force: true })
+})
+
+describe('conexoes', () => {
+  it('sem arquivo, não há conexão nem chamada ativa', async () => {
+    expect(await nova().listar()).toEqual([])
+    expect(await nova().chamarAtiva()).toBeNull()
+  })
+
+  it('lista só os 4 últimos caracteres; a primeira conectada fica ativa e sobrevive a reabrir', async () => {
+    await nova().salvarChave('claude', `  ${CLAUDE}\n`)
+    await nova().salvarChave('openai', OPENAI)
+    const lista = await nova().listar()
+    expect(lista).toEqual([
+      { provedor: 'claude', modo: 'chave', final: 'AAAA', ativa: true },
+      { provedor: 'openai', modo: 'chave', final: 'BBBB', ativa: false },
+    ])
+    expect(JSON.stringify(lista)).not.toContain('SEGREDO')
+    expect(await arquivo()).toContain(CLAUDE)
+    expect(await readdir(pasta)).toEqual(['conexoes.json'])
+  })
+
+  it('gravações ao mesmo tempo não se apagam', async () => {
+    const c = nova()
+    await Promise.all([c.salvarChave('claude', CLAUDE), c.salvarChave('openai', OPENAI)])
+    expect(await c.listar()).toHaveLength(2)
+  })
+
+  it('o login do Claude não tem final nem guarda segredo', async () => {
+    await nova().usarLogin('claude')
+    expect(await nova().listar()).toEqual([{ provedor: 'claude', modo: 'login', final: null, ativa: true }])
+    expect(testes.claude).not.toHaveBeenCalled()
+    await expect(nova().usarLogin('openai' as 'claude')).rejects.toThrow()
+  })
+
+  it('ativar troca a ativa; só vale para quem está conectado', async () => {
+    const c = nova()
+    await c.salvarChave('claude', CLAUDE)
+    await expect(c.ativar('openai')).rejects.toThrow()
+    await c.salvarChave('openai', OPENAI)
+    await c.ativar('openai')
+    expect((await c.listar()).map((x) => x.ativa)).toEqual([false, true])
+  })
+
+  it('remover apaga do arquivo; removendo a ativa, passa para a outra', async () => {
+    const c = nova()
+    await c.salvarChave('claude', CLAUDE)
+    await c.salvarChave('openai', OPENAI)
+    await c.remover('claude')
+    expect(await arquivo()).not.toContain('claude-AAAA')
+    expect(await c.listar()).toEqual([{ provedor: 'openai', modo: 'chave', final: 'BBBB', ativa: true }])
+    await c.remover('openai')
+    expect(await c.listar()).toEqual([])
+    expect(await c.chamarAtiva()).toBeNull()
+  })
+
+  it.each(['{quebrado', 'null', '{"ativa":"claude","claude":{"modo":"magia"}}'])(
+    'arquivo corrompido (%s) vira nenhuma conexão e pode ser regravado',
+    async (texto) => {
+      await nova().salvarChave('claude', CLAUDE)
+      await writeFile(join(pasta, 'conexoes.json'), texto)
+      expect(await nova().listar()).toEqual([])
+      await nova().salvarChave('openai', OPENAI)
+      expect(await nova().listar()).toHaveLength(1)
+    },
+  )
+
+  it.each([
+    ['claude', '   ', /Cole a chave/],
+    ['claude', 'sk-ant-api03 SEGREDO quebrada', /espaços/],
+    ['claude', 'sk-ant-SEGREDO\nabcdefgh', /espaços/],
+    ['claude', 'sk-ant-SEGREDO-ção-abcdefgh', /caracteres/],
+    ['openai', 'sk-curta', /curta/],
+    ['openai', CLAUDE, /é do Claude/],
+    ['claude', OPENAI, /é da OpenAI/],
+  ] as const)('recusa chave de %s inválida, sem repeti-la no erro', async (provedor, chave, mensagem) => {
+    const erro = await nova()
+      .salvarChave(provedor, chave)
+      .catch((e) => e)
+    expect(erro).toBeInstanceOf(ChaveInvalida)
+    expect(erro.message).toMatch(mensagem)
+    expect(erro.message).not.toContain('SEGREDO')
+    expect(await nova().listar()).toEqual([])
+  })
+
+  it('testar usa a chave guardada, ou nenhuma no login', async () => {
+    const c = nova()
+    await c.salvarChave('openai', OPENAI)
+    await c.usarLogin('claude')
+    expect(await c.testar('openai')).toEqual({ ok: true, valor: null })
+    expect(await c.testar('claude')).toEqual({ ok: true, valor: null })
+    expect(testes.openai).toHaveBeenCalledWith(OPENAI)
+    expect(testes.claude).toHaveBeenCalledWith(null)
+  })
+
+  it('testar devolve o tipo da falha; sem conexão é sem-acesso', async () => {
+    const c = nova()
+    expect(await c.testar('claude')).toEqual({ ok: false, erro: 'sem-acesso' })
+    await c.salvarChave('claude', CLAUDE)
+    testes.claude.mockRejectedValueOnce(new FalhaIA('limite')).mockRejectedValueOnce(new Error(CLAUDE))
+    expect(await c.testar('claude')).toEqual({ ok: false, erro: 'limite' })
+    expect(await c.testar('claude')).toEqual({ ok: false, erro: 'indisponivel' })
+  })
+
+  it('chamarAtiva devolve a chamada do provedor ativo, com o modelo', async () => {
+    const c = nova()
+    await c.salvarChave('openai', OPENAI)
+    expect((await c.chamarAtiva())?.modelo).toBe('gpt-6.3-astra')
+    await c.usarLogin('claude')
+    await c.ativar('claude')
+    expect((await c.chamarAtiva())?.modelo).toBe('claude-opus-5-6')
+  })
+})
