@@ -7,12 +7,13 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { ProvedorSchema, type Conexao, type ErroIA, type Provedor, type Resultado } from '../shared/tipos'
 import { FalhaIA, type ChamarIA } from './gerar'
-import { chamarClaude, curtoClaude, testarClaude } from './provedores/claude'
+import type { PerguntarIA } from './responder'
+import { chamarClaude, curtoClaude, perguntarClaude, testarClaude } from './provedores/claude'
 import { MODELO_CLAUDE, MODELO_OPENAI } from './provedores/modelos'
-import { chamarOpenAI, curtoOpenAI, testarOpenAI } from './provedores/openai'
+import { chamarOpenAI, curtoOpenAI, perguntarOpenAI, testarOpenAI } from './provedores/openai'
 
 /** A chamada da conexão ativa, com o modelo que ela usa (para estimar o custo). */
-export type Chamador = ChamarIA & { modelo: string; provedor: Provedor }
+export type Chamador = ChamarIA & { modelo: string; provedor: Provedor; perguntar: PerguntarIA }
 
 export type Conexoes = {
   listar(): Promise<Conexao[]>
@@ -189,10 +190,10 @@ export function criarConexoes(
       if (!guardada) return null
       if (dados.ativa === 'claude') {
         const chave = guardada.modo === 'chave' ? guardada.chave : null
-        return Object.assign(chamarClaude(chave), { modelo: MODELO_CLAUDE, provedor: 'claude' as const, curto: curtoClaude(chave) })
+        return Object.assign(chamarClaude(chave), { modelo: MODELO_CLAUDE, provedor: 'claude' as const, curto: curtoClaude(chave), perguntar: perguntarClaude(chave) })
       }
       return guardada.modo === 'chave'
-        ? Object.assign(chamarOpenAI(guardada.chave), { modelo: MODELO_OPENAI, provedor: 'openai' as const, curto: curtoOpenAI(guardada.chave) })
+        ? Object.assign(chamarOpenAI(guardada.chave), { modelo: MODELO_OPENAI, provedor: 'openai' as const, curto: curtoOpenAI(guardada.chave), perguntar: perguntarOpenAI(guardada.chave) })
         : null
     },
   }

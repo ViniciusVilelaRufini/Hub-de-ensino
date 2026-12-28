@@ -6,7 +6,7 @@ import { appendFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } fro
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { AreaSchema, DiagramaSchema, TextosSchema, type Aula, type ErroIA, type Legenda, type Provedor, type Uso } from '../shared/tipos'
+import { AreaSchema, DiagramaSchema, RespostaEstudoSchema, TextosSchema, type Aula, type RespostaEstudo, type ErroIA, type Legenda, type Provedor, type Uso } from '../shared/tipos'
 import { AulaPedidaSchema, revalidar } from './conferir'
 import { encontrar, radicais } from './etiquetas'
 import { INSTRUCOES } from './instrucoes'
@@ -55,6 +55,13 @@ export type Acervo = {
   esquecerVideo(videoId: string): Promise<void>
 }
 
+/** As respostas às dúvidas, para a mesma pergunta não ser paga duas vezes. */
+export type AcervoDeRespostas = {
+  respostaGuardada(chave: string, videoId: string | null): Promise<RespostaEstudo | null>
+  guardarResposta(chave: string, videoId: string | null, resposta: RespostaEstudo): Promise<void>
+}
+
+const MAXIMO_DE_RESPOSTAS = 300
 const MAXIMO_DE_TEMAS = 1000
 const MAXIMO_DE_AULAS = 200
 /** Um tema enorme não é um tema. */
@@ -91,9 +98,12 @@ function temasDaAula(aula: Aula, videoId: string): Tema[] {
   })
 }
 
-export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'acervo'), versao = versaoDoPedido()): Acervo {
+export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'acervo'), versao = versaoDoPedido()): Acervo & AcervoDeRespostas {
   const caminhoDosTemas = join(pasta, 'temas.json')
   const pastaDasAulas = join(pasta, 'aulas')
+  const pastaDasRespostas = join(pasta, 'respostas')
+  // Como nas aulas, o nome começa pelo vídeo; "_" é a pergunta feita fora de um vídeo.
+  const caminhoDaResposta = (chave: string, videoId: string | null) => join(pastaDasRespostas, `${videoId ?? '_'}-${hash(chave)}.json`)
   // O nome começa pelo vídeo, para dar para esquecer todas as dele.
   const caminhoDaAula = (l: Legenda, p: Provedor) =>
     join(pastaDasAulas, `${l.videoId}-${hash(`${versao}\n${MODELOS[p]}\n${JSON.stringify(l)}`)}.json`)
@@ -132,24 +142,23 @@ export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'a
     await gravar(caminhoDosTemas, JSON.stringify(temas.slice(-MAXIMO_DE_TEMAS)))
   }
 
-  const aulasGuardadas = async () => {
+  const guardadosEm = async (onde: string) => {
     try {
-      return (await readdir(pastaDasAulas)).filter((n) => n.endsWith('.json'))
+      return (await readdir(onde)).filter((n) => n.endsWith('.json'))
     } catch (erro) {
       if ((erro as NodeJS.ErrnoException).code === 'ENOENT') return []
       throw erro
     }
   }
+  const aulasGuardadas = () => guardadosEm(pastaDasAulas)
 
-  /** Passou do limite, saem as mais antigas. */
-  async function podarAulas() {
-    const nomes = await aulasGuardadas()
-    if (nomes.length <= MAXIMO_DE_AULAS) return
-    const datadas = await Promise.all(
-      nomes.map(async (nome) => ({ nome, em: (await stat(join(pastaDasAulas, nome))).mtimeMs })),
-    )
+  /** Passou do limite, saem os mais antigos. */
+  async function podar(onde: string, maximo: number) {
+    const nomes = await guardadosEm(onde)
+    if (nomes.length <= maximo) return
+    const datadas = await Promise.all(nomes.map(async (nome) => ({ nome, em: (await stat(join(onde, nome))).mtimeMs })))
     datadas.sort((a, b) => a.em - b.em)
-    for (const { nome } of datadas.slice(0, nomes.length - MAXIMO_DE_AULAS)) await rm(join(pastaDasAulas, nome), { force: true })
+    for (const { nome } of datadas.slice(0, nomes.length - maximo)) await rm(join(onde, nome), { force: true })
   }
 
   /** Grava num arquivo à parte e troca de uma vez, para nunca ficar pela metade. */
@@ -201,6 +210,8 @@ export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'a
         if (ficam.length < temas.length) await gravarTemas(ficam, estragado)
         for (const nome of await aulasGuardadas())
           if (nome.startsWith(`${videoId}-`)) await rm(join(pastaDasAulas, nome), { force: true })
+        for (const nome of await guardadosEm(pastaDasRespostas))
+          if (nome.startsWith(`${videoId}-`)) await rm(join(pastaDasRespostas, nome), { force: true })
       })
     },
 
@@ -219,7 +230,26 @@ export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'a
       return naFila(async () => {
         await criarPasta(pastaDasAulas)
         await gravar(caminhoDaAula(legenda, provedor), JSON.stringify(aula))
-        await podarAulas()
+        await podar(pastaDasAulas, MAXIMO_DE_AULAS)
+      })
+    },
+
+    async respostaGuardada(chave, videoId) {
+      const texto = await lerTexto(caminhoDaResposta(chave, videoId))
+      if (texto === null) return null
+      try {
+        const lida = RespostaEstudoSchema.safeParse(JSON.parse(texto))
+        return lida.success ? lida.data : null
+      } catch {
+        return null
+      }
+    },
+
+    guardarResposta(chave, videoId, resposta) {
+      return naFila(async () => {
+        await criarPasta(pastaDasRespostas)
+        await gravar(caminhoDaResposta(chave, videoId), JSON.stringify(resposta))
+        await podar(pastaDasRespostas, MAXIMO_DE_RESPOSTAS)
       })
     },
 

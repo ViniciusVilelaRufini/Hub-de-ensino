@@ -337,7 +337,7 @@ describe('Assistir', () => {
     expect(controle.irPara).toHaveBeenLastCalledWith(140)
 
     clicar('Editar')
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'outra' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Anotação (opcional)' }), { target: { value: 'outra' } })
     clicar('Guardar anotação')
     expect(salvo().momentos[0]!.nota).toBe('outra')
 
@@ -465,5 +465,21 @@ describe('cartões no fim, escrevendo', () => {
     estado('fim')
     expect(screen.getByText(/os cartões/)).toBeTruthy()
     vi.mocked(Storage.prototype.setItem).mockRestore()
+  })
+})
+
+describe('Tirar dúvida durante o vídeo', () => {
+  it('pausa só se estava tocando, e a barra de espaço no campo não toca', () => {
+    abrir()
+    const campo = screen.getByRole('textbox', { name: 'Tirar dúvida' })
+    fireEvent.focus(campo)
+    expect(controle.pausar).not.toHaveBeenCalled()
+    noSegundo(50)
+    fireEvent.focus(campo)
+    expect(controle.pausar).toHaveBeenCalledOnce()
+    fireEvent.keyDown(campo, { code: 'Space' })
+    expect(controle.tocar).not.toHaveBeenCalled()
+    clicar('Continuar o vídeo')
+    expect(controle.tocar).toHaveBeenCalledOnce()
   })
 })

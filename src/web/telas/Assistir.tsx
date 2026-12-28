@@ -12,6 +12,7 @@ import { Escolha } from '../partes/Escolha'
 import { Paineis, PainelResumo } from '../partes/Paineis'
 import { Player, type ControlePlayer, type PropsDoPlayer } from '../partes/Player'
 import { rodape } from '../partes/rodape'
+import { TirarDuvida } from '../partes/TirarDuvida'
 import { usePaineis } from '../partes/usePaineis'
 import { Momentos } from './Momentos'
 import { AVISO_DE_REMOVIDO, useGravacao } from './useGravacao'
@@ -247,6 +248,22 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
               </span>
             </Controles>
           </section>
+          <TirarDuvida
+            videoId={legenda.videoId}
+            aula={aula}
+            temTempos={!semTempos && !semCenas}
+            cenaId={paineis.situacao.cena?.id ?? null}
+            nivel={nivel}
+            video={{
+              pausar: () => {
+                if (!tocando) return false
+                controle.current?.pausar()
+                return true
+              },
+              retomar: () => controle.current?.tocar(),
+              irPara,
+            }}
+          />
           {(removido || falhouAoGravar || semCartoes) && (
             <p className="alerta-de-gravacao" role="alert">
               {removido

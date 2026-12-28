@@ -1,0 +1,164 @@
+// Uma dúvida respondida: o pedido (um por vez, que dá para cancelar) e o que aparece.
+import { useEffect, useRef, useState } from 'react'
+import { AVISOS, emergenciaNa } from '../../shared/emergencia'
+import type { Contexto, ErroAula, Nivel, RespostaEstudo } from '../../shared/tipos'
+import { perguntar } from '../api'
+import { SEM_SERVIDOR } from '../telas/mensagens'
+import { DiagramaView } from './diagramas/DiagramaView'
+import { DadosDoArtigo } from './Fontes'
+import { rodape } from './rodape'
+
+export const AVISO_DA_PERGUNTA =
+  'Responder com a IA usa a sua conta de IA e é cobrado nela. O que já está guardado no hub sai de graça.'
+
+const FALHAS: Record<ErroAula, string> = {
+  'sem-conexao': 'Nenhuma IA conectada.',
+  'sem-acesso': 'A IA recusou o acesso. Confira a conexão em Conectar IA.',
+  'sem-credito': 'A sua conta de IA está sem crédito. Adicione crédito no site do provedor e tente de novo.',
+  limite: 'A IA está com pedidos demais agora. Tente de novo em alguns minutos.',
+  recusada: 'A IA não quis responder a essa pergunta.',
+  indisponivel: 'A IA não respondeu. Tente de novo.',
+  'resposta-invalida': 'A resposta da IA veio incompleta. Tente de novo.',
+}
+
+type Fase =
+  | { fase: 'nada' }
+  | { fase: 'enviando'; pergunta: string }
+  | { fase: 'pronta'; pergunta: string; resposta: RespostaEstudo; custo?: number }
+  | { fase: 'erro'; pergunta: string; erro: ErroAula | 'servidor'; custo?: number }
+
+export function usePergunta(contexto: Contexto) {
+  const [fase, setFase] = useState<Fase>({ fase: 'nada' })
+  const emCurso = useRef<AbortController | null>(null)
+  useEffect(() => () => emCurso.current?.abort(), [])
+
+  return {
+    fase,
+    enviar(pergunta: string, deNovo = false) {
+      // Dois cliques, um pedido: o segundo chegaria a ser cobrado.
+      if (emCurso.current) return
+      const pedido = new AbortController()
+      emCurso.current = pedido
+      setFase({ fase: 'enviando', pergunta })
+      const chegou = (nova: Fase) => {
+        if (pedido.signal.aborted) return
+        emCurso.current = null
+        setFase(nova)
+      }
+      perguntar(pergunta, contexto, deNovo, pedido.signal).then(
+        (r) =>
+          chegou(
+            r.ok
+              ? { fase: 'pronta', pergunta, resposta: r.valor, custo: r.custo }
+              : { fase: 'erro', pergunta, erro: r.erro, custo: r.custo },
+          ),
+        () => chegou({ fase: 'erro', pergunta, erro: 'servidor' }),
+      )
+    },
+    limpar() {
+      emCurso.current?.abort()
+      emCurso.current = null
+      setFase({ fase: 'nada' })
+    },
+  }
+}
+
+/** Antes de tudo, e sem esperar a IA. */
+export function AvisoDeEmergencia({ pergunta }: { pergunta: string }) {
+  const tipo = emergenciaNa(pergunta)
+  return tipo && (
+    <p className="aviso-de-emergencia" role="alert">
+      {AVISOS[tipo]}
+    </p>
+  )
+}
+
+const Custo = ({ valor }: { valor?: number }) =>
+  valor ? (
+    <p className="custo-da-resposta">{`Este pedido custou cerca de US$ ${Math.max(valor, 0.01).toFixed(2).replace('.', ',')} na sua conta.`}</p>
+  ) : null
+
+const ORIGENS = { hub: 'Do seu hub', internet: 'Da internet', ia: 'Da IA, sem fonte' }
+
+/** Tudo o que vem da IA e da internet aparece só como texto. */
+function Resposta({ resposta, nivel, custo, aoPedirDeNovo }: { resposta: RespostaEstudo; nivel: Nivel; custo?: number; aoPedirDeNovo(): void }) {
+  const { fontes, origem, materia } = resposta
+  const diagrama = resposta.diagrama[nivel]
+  return (
+    <article className="resposta">
+      <p className={`origem-da-resposta origem-${origem}`}>{ORIGENS[origem]}</p>
+      <h3>{resposta.titulo}</h3>
+      {fontes.length === 0 && origem !== 'hub' && (
+        <p className="sem-fonte">
+          {materia === 'saude'
+            ? 'Sem fonte que confirme: não trate como fato. Procure um profissional ou um órgão de saúde.'
+            : 'Sem fonte que confirme: confira antes de usar.'}
+        </p>
+      )}
+      <p>{resposta.explicacao[nivel]}</p>
+      <DiagramaView diagrama={diagrama} movimento={{ tocando: true, pular: false }} />
+      {resposta.glossario.map((g) => (
+        <p key={g.termo} className="termo-achado">
+          <strong>{g.termo}</strong>: {g.significado}
+        </p>
+      ))}
+      {fontes.length > 0 && (
+        <>
+          <h4>Fontes</h4>
+          <ul className="fontes-da-resposta">
+            {fontes.map((f) => (
+              <li key={f.url}>
+                <a href={f.url} target="_blank" rel="noopener noreferrer">
+                  {f.titulo}
+                </a>
+                {'revista' in f ? <DadosDoArtigo artigo={f} /> : <span>{new URL(f.url).hostname}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {resposta.videoId && <a href={`/assistir/${resposta.videoId}`}>Ver o vídeo</a>}
+      {origem === 'hub' && (
+        <>
+          <p className="custo-da-resposta">Guardada no seu hub: sem custo.</p>
+          <button type="button" className="botao-leve" onClick={aoPedirDeNovo}>
+            Pesquisar de novo com a IA (é cobrado)
+          </button>
+        </>
+      )}
+      <Custo valor={custo} />
+      <p className="rodape-da-resposta">{rodape({ materia })}</p>
+    </article>
+  )
+}
+
+/** O andamento, a falha ou a resposta. `conectar` é o endereço de Conectar IA, com a volta. */
+export function Andamento({ pergunta, nivel, conectar }: { pergunta: ReturnType<typeof usePergunta>; nivel: Nivel; conectar: string }) {
+  const { fase, enviar, limpar } = pergunta
+  if (fase.fase === 'nada') return null
+  if (fase.fase === 'enviando')
+    return (
+      <div className="respondendo">
+        <p role="status">Procurando a resposta… pode levar um minuto.</p>
+        <button type="button" className="botao-leve" onClick={limpar}>
+          Cancelar
+        </button>
+      </div>
+    )
+  if (fase.fase === 'erro')
+    return (
+      <div className="falha-da-resposta">
+        <p role="alert">
+          {fase.erro === 'servidor' ? SEM_SERVIDOR : FALHAS[fase.erro]}
+          {(fase.erro === 'sem-conexao' || fase.erro === 'sem-acesso') && (
+            <>
+              {' '}
+              <a href={conectar}>Conectar IA</a>
+            </>
+          )}
+        </p>
+        <Custo valor={fase.custo} />
+      </div>
+    )
+  return <Resposta resposta={fase.resposta} nivel={nivel} custo={fase.custo} aoPedirDeNovo={() => enviar(fase.pergunta, true)} />
+}

@@ -11,6 +11,9 @@ const PRECOS: Record<string, { entrada: number; saida: number }> = {
   'gpt-6-luna': { entrada: 0.1, saida: 0.5 },
 }
 
+/** Cada pesquisa na internet, nos dois provedores: US$ 10 por mil. */
+export const PRECO_DA_PESQUISA = 0.01
+
 /** Custo de um pedido em dólares; `null` quando não sabemos o preço do modelo. */
 export function custoEmDolares(modelo: string, uso: { entrada: number; saida: number }): number | null {
   const preco = PRECOS[modelo]

@@ -6,6 +6,7 @@ import type { Conexao, ErroIA, Provedor } from '../../shared/tipos'
 import { lerConexoes, mudarConexao, testarConexao, lerChaveYoutube, mudarChaveYoutube } from '../api'
 import { navegar } from '../rota'
 import { comecar } from './comecar'
+import { AVISO_DA_PERGUNTA } from '../partes/Resposta'
 import { AVISO_DA_CONTA, SEM_SERVIDOR } from './mensagens'
 
 const FALHAS_DO_TESTE: Record<ErroIA, string> = {
@@ -28,6 +29,7 @@ const lugarDe = (c: Conexao): Lugar => (c.modo === 'login' ? 'login' : c.provedo
 /** Só o próprio hub é destino de volta. */
 function destinoDeVolta(busca: string) {
   const voltar = new URLSearchParams(busca).get('voltar') ?? ''
+  if (voltar.startsWith('/pesquisar?')) return { pergunta: voltar }
   const partes = /^\/preparar\/([A-Za-z0-9_-]{11})\?(.*)$/.exec(voltar)
   if (!partes) return null
   const p = new URLSearchParams(partes[2])
@@ -187,12 +189,20 @@ export function ConectarIA({ busca }: { busca: string }) {
           </div>
         )}
         {volta && !prontaParaUsar && (
-          <p>Para preparar o vídeo escolhido é preciso uma IA conectada. Conecte abaixo e depois você volta a ele.</p>
+          <p>
+            {volta.pergunta
+              ? 'Para responder é preciso uma IA conectada. Conecte abaixo e depois você volta à sua pergunta.'
+              : 'Para preparar o vídeo escolhido é preciso uma IA conectada. Conecte abaixo e depois você volta a ele.'}
+          </p>
         )}
         {volta && prontaParaUsar && (
           <div className="volta-ao-video">
-            <p>{AVISO_DA_CONTA}</p>
-            {volta.refazer ? (
+            <p>{volta.pergunta ? AVISO_DA_PERGUNTA : AVISO_DA_CONTA}</p>
+            {volta.pergunta ? (
+              <button type="button" className="principal" onClick={() => navegar(volta.pergunta!)}>
+                Voltar à pergunta
+              </button>
+            ) : volta.refazer ? (
               <button type="button" className="principal" onClick={() => navegar(volta.refazer!)}>
                 Voltar para refazer a aula
               </button>

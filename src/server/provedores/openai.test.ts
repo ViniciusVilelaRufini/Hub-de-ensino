@@ -2,7 +2,7 @@ import OpenAI from 'openai'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FalhaIA } from '../gerar'
 import { z } from 'zod'
-import { chamarOpenAI, curtoOpenAI, formatoDaAula, testarOpenAI } from './openai'
+import { chamarOpenAI, curtoOpenAI, formatoDaAula, perguntarOpenAI, testarOpenAI } from './openai'
 
 const legenda = {
   videoId: 'abcdefghijk',
@@ -180,5 +180,45 @@ describe('curtoOpenAI', () => {
     expect(pedido).toMatchObject({ model: 'gpt-6-luna', instructions: 'regras', input: 'pedido', store: false })
     expect(pedido.text.format.type).toBe('json_schema')
     expect(extras.signal).toBe(sinal)
+  })
+})
+
+describe('perguntarOpenAI', () => {
+  const pedido = { pergunta: 'x', artigos: [], trechos: [] }
+  const resposta = {
+    status: 'completed',
+    output_text: '{}',
+    usage: uso,
+    output: [
+      { type: 'web_search_call', action: { type: 'search', sources: [{ type: 'url', url: 'https://a.example/x' }, { type: 'url', url: 'https://b.example/y' }] } },
+      { type: 'web_search_call', action: { type: 'open_page', url: 'https://a.example/x' } },
+      { type: 'message', content: [{ type: 'output_text', text: '{}', annotations: [{ type: 'url_citation', url: 'https://b.example/y', title: 'Título B' }] }] },
+    ],
+  }
+  function cliente(r: object) {
+    const pedidos: any[] = []
+    const criar = () => ({ responses: { create: async (p: object) => (pedidos.push(p), r) } }) as never
+    return { criar, pedidos }
+  }
+
+  it('usa a pesquisa oficial, até 3 chamadas, e devolve só as páginas da ferramenta', async () => {
+    const { criar, pedidos } = cliente(resposta)
+    const r = await perguntarOpenAI('sk-teste', criar)(pedido)
+    expect(r).toEqual({
+      stopReason: 'end_turn', texto: '{}', uso: { entrada: 10, saida: 20 }, buscas: 1,
+      paginas: [{ titulo: 'a.example', url: 'https://a.example/x' }, { titulo: 'Título B', url: 'https://b.example/y' }],
+    })
+    expect(pedidos[0]).toMatchObject({
+      model: 'gpt-6.3-astra', tools: [{ type: 'web_search' }], max_tool_calls: 3, store: false,
+      include: ['web_search_call.action.sources'], text: { format: { type: 'json_schema', strict: true } },
+    })
+  })
+
+  it.each([
+    [{ ...resposta, status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } }, 'max_tokens'],
+    [{ ...resposta, status: 'incomplete', incomplete_details: { reason: 'content_filter' } }, 'refusal'],
+    [{ ...resposta, output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'não' }] }] }, 'refusal'],
+  ])('fim %#', async (r, fim) => {
+    expect((await perguntarOpenAI('sk-teste', cliente(r).criar)(pedido)).stopReason).toBe(fim)
   })
 })

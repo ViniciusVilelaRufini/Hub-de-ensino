@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { z } from 'zod'
 import {
   LegendaSchema,
   ProvedorSchema,
@@ -11,31 +12,27 @@ import {
   type Legenda,
   type LinhaDaAula,
 } from '../shared/tipos'
-import { criarAcervo, type Acervo } from './acervo'
+import { criarAcervo, type Acervo, type AcervoDeRespostas } from './acervo'
+import { responder } from './responder'
+import { semPergunta } from './etiquetas'
 import { ChaveInvalida, criarConexoes, SemConexao, type Chamador, type Conexoes } from './conexoes'
 import { gerarAula as gerarComIA } from './gerar'
 import { conferirVideo as conferirNoYoutube, lerLegenda as lerNoYoutube } from './legenda'
-import { custoEmDolares } from './provedores/modelos'
+import { custoEmDolares, PRECO_DA_PESQUISA } from './provedores/modelos'
 import { lerTranscricao } from './transcricao'
 import { buscarVideos as buscarNoYoutube } from './videos'
 import { buscarArtigos as buscarNasBases } from './artigos'
 
-/** O começo de uma pergunta, que não ajuda a achar artigo: "o que é a …", "como funciona o …". */
-const PALAVRAS_DE_PERGUNTA = new Set(
-  'o a os as um uma que qual quais como por porque quando onde quem é são funciona funcionam serve significa acontece do da de sobre'.split(' '),
-)
-function semPergunta(q: string): string {
-  const palavras = q.replace(/[?!]+\s*$/, '').split(/\s+/)
-  const inicio = palavras.findIndex((p) => !PALAVRAS_DE_PERGUNTA.has(p.toLowerCase()))
-  return inicio < 0 ? q : palavras.slice(inicio).join(' ')
-}
+const ContextoSchema = z
+  .object({ videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/), cenaId: z.string().max(100).nullable() })
+  .nullable()
 
 export type Dependencias = {
   conexoes?: Conexoes
   lerLegenda?: typeof lerNoYoutube
   conferirVideo?: typeof conferirNoYoutube
   gerarAula?: typeof gerarComIA
-  acervo?: Acervo
+  acervo?: Acervo & AcervoDeRespostas
   buscarVideos?: typeof buscarNoYoutube
   buscarArtigos?: typeof buscarNasBases
   /** Pasta do site construído; nulo serve só a API. */
@@ -198,6 +195,28 @@ export function criarApp(dep: Dependencias = {}) {
       geracao.parar.abort()
       if (emAndamento.get(chave) === geracao) emAndamento.delete(chave)
     }
+  })
+
+  /** Uma dúvida: o que já está guardado sai de graça; senão a IA conectada responde. */
+  app.post('/api/pergunta', soDoSite, async (req, res) => {
+    const { pergunta: bruta, contexto, deNovo } = campos(req)
+    const q = typeof bruta === 'string' ? bruta.trim() : ''
+    const lido = ContextoSchema.safeParse(contexto ?? null)
+    if (!q || q.length > 500 || !lido.success) return recusar(res, 400, 'pedido-invalido')
+
+    // Cancelar no site interrompe o pedido à IA.
+    const parar = new AbortController()
+    res.on('close', () => parar.abort())
+    const chamar = await conexoes.chamarAtiva()
+    const r = await responder(
+      q,
+      lido.data,
+      { acervo, perguntar: chamar?.perguntar ?? null, provedor: chamar?.provedor, buscar: buscarArtigos },
+      { deNovo: deNovo === true, sinal: parar.signal },
+    )
+    const tokens = chamar && r.uso ? custoEmDolares(chamar.modelo, r.uso) : null
+    const custo = tokens === null ? undefined : tokens + (r.buscas ?? 0) * PRECO_DA_PESQUISA
+    res.json(r.ok ? { ok: true, valor: r.valor, custo } : { ok: false, erro: r.erro, custo })
   })
 
   /** A pergunta de uma pesquisa, ou nulo (e o pedido já recusado). */

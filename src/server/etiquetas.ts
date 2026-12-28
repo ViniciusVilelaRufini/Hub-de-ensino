@@ -2,28 +2,9 @@
 // Adaptado de `programa/recorte.py` do repositório Rag-With-Tag (licença MIT, do próprio usuário):
 // https://github.com/ViniciusVilelaRufini/Rag-With-Tag
 
-/** Minúsculas, sem acento, pontuação nem plural. */
-export function radicais(texto: string): string {
-  return texto
-    .normalize('NFD')
-    .replace(/[^\x00-\x7f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/(oes|aes)\b/g, 'ao')
-    .replace(/ns\b/g, 'm')
-    .replace(/([rz])es\b/g, '$1')
-    .replace(/(\w{3,})s\b/g, '$1')
-    .trim()
-}
+import { COMUNS, radicais } from '../shared/radicais'
 
-/** Palavras que estão em quase qualquer texto e não dizem o assunto. */
-const COMUNS = new Set(
-  radicais(
-    'como onde quando quanto quem qual quais porque depois antes agora ainda aqui isso isto esse essa este esta dele dela eles elas ' +
-      'entre sobre cada outro outra mesmo muito pouco mais menos tudo toda todo pode podem fazer feito coisa forma modo tipo parte ' +
-      'exemplo video aula hoje gente vamos entao tambem sempre nunca primeiro segundo novo nova tempo vida mundo pessoa',
-  ).split(' '),
-)
+export { radicais }
 
 export type ComEtiquetas = { titulo: string; etiquetas: string[]; palavras: string[] }
 
@@ -51,3 +32,14 @@ export function encontrar<T extends ComEtiquetas>(temas: T[], texto: string, lim
     .slice(0, limite)
     .map((a) => a.tema)
 }
+
+/** O começo de uma pergunta, que não ajuda a achar artigo: "o que é a …", "como funciona o …". */
+const PALAVRAS_DE_PERGUNTA = new Set(
+  'o a os as um uma que qual quais como por porque quando onde quem é são funciona funcionam serve significa acontece do da de sobre'.split(' '),
+)
+export function semPergunta(q: string): string {
+  const palavras = q.replace(/[?!]+\s*$/, '').split(/\s+/)
+  const inicio = palavras.findIndex((p) => !PALAVRAS_DE_PERGUNTA.has(p.toLowerCase()))
+  return inicio < 0 ? q : palavras.slice(inicio).join(' ')
+}
+

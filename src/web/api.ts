@@ -1,4 +1,5 @@
 // As chamadas ao servidor do hub. Quando ele não responde como esperado, lançam `SemServidor`.
+import { RespostaEstudoSchema, type Contexto, type RespostaEstudo } from '../shared/tipos'
 import type { Aula, Conexao, ErroAula, ErroIA, ErroLegenda, Etapa, Legenda, LinhaDaAula, Provedor, Resultado, Uso } from '../shared/tipos'
 
 export class SemServidor extends Error {}
@@ -128,6 +129,17 @@ export async function pesquisar<T, E = never>(parte: 'hub' | 'videos' | 'artigos
   const dados = await json(await pedir(`/api/pesquisa/${parte}?${new URLSearchParams({ q })}`, undefined, sinal))
   if (typeof dados?.ok !== 'boolean') throw new SemServidor()
   return dados as Resultado<T[], E | 'indisponivel'>
+}
+
+export type FimDaPergunta = ({ ok: true; valor: RespostaEstudo } | { ok: false; erro: ErroAula }) & { custo?: number }
+
+export async function perguntar(pergunta: string, contexto: Contexto, deNovo: boolean, sinal: AbortSignal): Promise<FimDaPergunta> {
+  const dados = await json(await pedir('/api/pergunta', { pergunta, contexto, deNovo }, sinal))
+  if (dados?.ok === true) {
+    const lida = RespostaEstudoSchema.safeParse(dados.valor)
+    if (lida.success) return { ok: true, valor: lida.data, custo: dados.custo }
+  } else if (dados?.ok === false && typeof dados.erro === 'string' && dados.erro !== 'falha') return dados
+  throw new SemServidor()
 }
 
 /** Pede ao servidor para esquecer a aula pronta e os temas de um vídeo removido. */

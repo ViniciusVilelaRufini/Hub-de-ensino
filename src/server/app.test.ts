@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aulaParada } from '../shared/exemplos'
 import type { Legenda } from '../shared/tipos'
+import { criarAcervo } from './acervo'
 import { criarApp, type Dependencias } from './app'
 import { criarConexoes, type Chamador, type Conexoes } from './conexoes'
 import { FalhaIA, type ResultadoDaAula } from './gerar'
@@ -419,7 +420,7 @@ describe('pesquisa', () => {
     termos: [],
     videoId: 'aaaaaaaaaaa',
   }
-  const acervo = () => ({ buscar: vi.fn(async () => [tema]), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn(), esquecerVideo: vi.fn() })
+  const acervo = () => ({ buscar: vi.fn(async () => [tema]), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn(), esquecerVideo: vi.fn(), respostaGuardada: vi.fn(), guardarResposta: vi.fn() })
 
   it('a chave do YouTube é guardada e nunca volta', async () => {
     await abrir()
@@ -504,7 +505,7 @@ describe('pesquisa de artigos', () => {
 })
 
 describe('esquecer um vídeo no acervo', () => {
-  const acervo = () => ({ buscar: vi.fn(), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn(), esquecerVideo: vi.fn(async () => {}) })
+  const acervo = () => ({ buscar: vi.fn(), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn(), esquecerVideo: vi.fn(async () => {}), respostaGuardada: vi.fn(), guardarResposta: vi.fn() })
 
   it('só o próprio site pede, e só com um id de vídeo', async () => {
     const a = acervo()
@@ -514,5 +515,55 @@ describe('esquecer um vídeo no acervo', () => {
     expect((await pedir('/api/acervo/abcdefghijk', { metodo: 'DELETE', corpo: {}, semOrigem: true })).status).toBe(403)
     expect((await pedir('/api/acervo/..%2F..', { metodo: 'DELETE', corpo: {} })).status).toBe(400)
     expect(a.esquecerVideo).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('POST /api/pergunta', () => {
+  const corpo = { pergunta: 'o que é juro?', contexto: null }
+  const respostaDaIa = JSON.stringify({
+    titulo: 'Juro', materia: 'matematica', explicacao: { curioso: 'a', estudante: 'b' },
+    diagrama: { curioso: null, estudante: null }, glossario: [], cartoes: [], artigoIds: [], fontesUsadas: [],
+  })
+  let pastaDoAcervo: string
+  const perguntarFalso = vi.fn(async () => ({ stopReason: 'end_turn', texto: respostaDaIa, uso: { entrada: 1000, saida: 2000 }, paginas: [], buscas: 2 }))
+
+  beforeEach(async () => {
+    perguntarFalso.mockClear()
+    pastaDoAcervo = await mkdtemp(join(tmpdir(), 'hub-pergunta-'))
+  })
+  afterEach(() => rm(pastaDoAcervo, { recursive: true, force: true }))
+
+  const subir = () =>
+    abrir({
+      acervo: criarAcervo(pastaDoAcervo, 'v1'),
+      buscarArtigos: async () => ({ ok: true, valor: [] }),
+      conexoes: { ...conexoes, chamarAtiva: async () => Object.assign(vi.fn(), { modelo: 'claude-opus-5-6', provedor: 'claude' as const, perguntar: perguntarFalso }) as never },
+    })
+
+  it('responde e informa o custo, com as buscas; a repetida sai de graça', async () => {
+    await subir()
+    const primeira = JSON.parse((await pedir('/api/pergunta', { corpo })).texto)
+    expect(primeira).toMatchObject({ ok: true, valor: { origem: 'ia' } })
+    expect(primeira.custo).toBeCloseTo((1000 * 4 + 2000 * 20) / 1e6 + 0.02)
+    const segunda = JSON.parse((await pedir('/api/pergunta', { corpo })).texto)
+    expect(segunda.valor.origem).toBe('hub')
+    expect(segunda.custo).toBeUndefined()
+    expect(perguntarFalso).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    [{ pergunta: '  ', contexto: null }],
+    [{ pergunta: 'x'.repeat(501), contexto: null }],
+    [{ pergunta: 'x', contexto: { videoId: '../../x', cenaId: null } }],
+    [{ contexto: null }],
+  ])('recusa %#', async (invalido) => {
+    await subir()
+    expect((await pedir('/api/pergunta', { corpo: invalido })).status).toBe(400)
+    expect(perguntarFalso).not.toHaveBeenCalled()
+  })
+
+  it('exige a origem do site', async () => {
+    await subir()
+    expect((await pedir('/api/pergunta', { corpo, semOrigem: true })).status).toBe(403)
   })
 })

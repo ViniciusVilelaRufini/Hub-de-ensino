@@ -7,6 +7,7 @@ import type { z } from 'zod'
 import type { ChamarCurto } from '../assuntos'
 import { FalhaIA, type ChamarIA, type ErroIA } from '../gerar'
 import { INSTRUCOES, pedidoDaAula } from '../instrucoes'
+import { INSTRUCOES_DA_RESPOSTA, MAXIMO_DE_PESQUISAS, pedidoDaResposta, RespostaPedidaSchema, type Pagina, type PerguntarIA } from '../responder'
 import { MODELO_CLAUDE, MODELO_CURTO_CLAUDE } from './modelos'
 import { registrarFalha } from './registro'
 
@@ -70,6 +71,60 @@ export const chamarClaude =
     } catch (erro) {
       registrar(erro)
       throw new FalhaIA(tipoDoErro(erro), parcial && usoDe(parcial))
+    }
+  }
+
+/** Quantas vezes um turno pausado pelo servidor é retomado. */
+const MAXIMO_DE_RETOMADAS = 4
+
+/**
+ * Responde uma dúvida com a pesquisa na internet do próprio Claude. Citações não combinam com
+ * o formato pedido: as fontes vêm dos resultados da ferramenta.
+ */
+export const perguntarClaude =
+  (chave: string | null, criar: CriarCliente = criarCliente): PerguntarIA =>
+  async (pedido, sinal) => {
+    const uso = { entrada: 0, saida: 0 }
+    const paginas: Pagina[] = []
+    let buscas = 0
+    try {
+      const cliente = criar(opcoesDoCliente(chave))
+      const { type, schema } = zodOutputFormat(RespostaPedidaSchema)
+      const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: pedidoDaResposta(pedido) }]
+      for (let volta = 0; ; volta++) {
+        const mensagem = await cliente.beta.messages.create(
+          {
+            model: MODELO_CLAUDE,
+            max_tokens: 16000,
+            thinking: { type: 'adaptive' },
+            output_config: { effort: 'medium', format: { type, schema } },
+            // A versão sem filtragem dinâmica: os resultados voltam à vista, sem execução de código.
+            tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: MAXIMO_DE_PESQUISAS }],
+            betas: ['server-side-fallback-2026-07-01'],
+            fallbacks: 'default',
+            system: INSTRUCOES_DA_RESPOSTA,
+            messages,
+          },
+          { signal: sinal },
+        )
+        const desta = usoDe(mensagem.usage)
+        uso.entrada += desta.entrada
+        uso.saida += desta.saida
+        buscas += mensagem.usage.server_tool_use?.web_search_requests ?? 0
+        for (const bloco of mensagem.content)
+          if (bloco.type === 'web_search_tool_result' && Array.isArray(bloco.content))
+            paginas.push(...bloco.content.map((r) => ({ titulo: r.title, url: r.url })))
+        if (mensagem.stop_reason === 'pause_turn' && volta < MAXIMO_DE_RETOMADAS) {
+          messages.push({ role: 'assistant', content: mensagem.content as Anthropic.Beta.BetaContentBlockParam[] })
+          continue
+        }
+        // Antes de uma pesquisa a IA pode escrever; o JSON é o último bloco de texto.
+        const texto = mensagem.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).at(-1) ?? ''
+        return { stopReason: mensagem.stop_reason, texto, uso, paginas, buscas }
+      }
+    } catch (erro) {
+      registrar(erro)
+      throw new FalhaIA(tipoDoErro(erro), uso.entrada ? uso : undefined)
     }
   }
 

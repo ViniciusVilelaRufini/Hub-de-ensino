@@ -136,7 +136,7 @@ function conferirFontes(fontes: FonteArtigo[]): FonteArtigo[] {
  * Um diagrama que não dá para desenhar é melhor não mostrar. Na classificação e no
  * trecho, sai só o que não serve. Altera o diagrama recebido, que é uma cópia.
  */
-function conferirDiagrama(diagrama: Diagrama | null): Diagrama | null {
+export function conferirDiagrama(diagrama: Diagrama | null): Diagrama | null {
   if (diagrama?.tipo === 'classificacao') {
     diagrama.grupos = diagrama.grupos.filter((g) => !vazio(g.nome) && cheia(g.exemplos))
   } else if (diagrama?.tipo === 'trecho') {

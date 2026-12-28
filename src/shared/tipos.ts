@@ -186,6 +186,31 @@ export const AulaSchema = z.object({
   ),
 })
 
+/** De onde veio a informação de uma resposta. Só endereços https. */
+const Https = z.string().max(2000).regex(/^https:\/\/[^\s]+$/)
+export const FonteDaRespostaSchema = z.union([
+  FonteArtigoSchema.extend({ url: Https }),
+  z.object({ titulo: z.string().max(400), url: Https }),
+])
+
+export const RespostaEstudoSchema = z.object({
+  titulo: z.string(),
+  materia: AreaSchema,
+  explicacao: TextosSchema,
+  diagrama: z.object({ curioso: DiagramaSchema.nullable(), estudante: DiagramaSchema.nullable() }),
+  glossario: z.array(z.object({ termo: z.string(), significado: z.string() })),
+  cartoes: z.array(z.object({ frente: z.string(), verso: z.string(), soEstudante: z.boolean() })),
+  fontes: z.array(FonteDaRespostaSchema),
+  origem: z.enum(['hub', 'internet', 'ia']),
+  emergencia: z.boolean(),
+  /** O vídeo de onde veio a resposta do hub. */
+  videoId: z.string().optional(),
+})
+
+export type FonteDaResposta = z.infer<typeof FonteDaRespostaSchema>
+export type RespostaEstudo = z.infer<typeof RespostaEstudoSchema>
+export type Contexto = { videoId: string; cenaId: string | null } | null
+
 export type Nivel = z.infer<typeof NivelSchema>
 export type Area = z.infer<typeof AreaSchema>
 export type Textos = z.infer<typeof TextosSchema>

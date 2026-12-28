@@ -5,6 +5,7 @@ import { AulaPedidaSchema } from '../conferir'
 import type { ChamarCurto } from '../assuntos'
 import { FalhaIA, type ChamarIA, type ErroIA, type Uso } from '../gerar'
 import { INSTRUCOES, pedidoDaAula } from '../instrucoes'
+import { INSTRUCOES_DA_RESPOSTA, MAXIMO_DE_PESQUISAS, pedidoDaResposta, RespostaPedidaSchema, type Pagina, type PerguntarIA } from '../responder'
 import { MODELO_CURTO_OPENAI, MODELO_OPENAI } from './modelos'
 import { registrarFalha } from './registro'
 
@@ -89,6 +90,71 @@ export const chamarOpenAI =
       // O fluxo acabou sem dizer como: conexão cortada.
       registrarFalha('OpenAI', 'fluxo sem fim')
       throw new FalhaIA('indisponivel')
+    } catch (erro) {
+      if (erro instanceof FalhaIA) throw erro
+      registrar(erro)
+      throw new FalhaIA(tipoDoErro(erro))
+    }
+  }
+
+/** Responde uma dúvida com a pesquisa na internet da Responses API. As fontes vêm da ferramenta. */
+export const perguntarOpenAI =
+  (chave: string, criar: CriarCliente = criarCliente): PerguntarIA =>
+  async (pedido, sinal) => {
+    try {
+      const { type, name, strict, schema } = zodTextFormat(RespostaPedidaSchema, 'resposta')
+      const r = await criar(opcoesDoCliente(chave)).responses.create(
+        {
+          model: MODELO_OPENAI,
+          instructions: INSTRUCOES_DA_RESPOSTA,
+          input: pedidoDaResposta(pedido),
+          tools: [{ type: 'web_search' }],
+          max_tool_calls: MAXIMO_DE_PESQUISAS,
+          include: ['web_search_call.action.sources'],
+          text: { format: { type, name, strict, schema } },
+          reasoning: { effort: 'medium' },
+          max_output_tokens: 16000,
+          store: false,
+        },
+        { signal: sinal },
+      )
+      if (r.status === 'failed') {
+        registrarFalha('OpenAI', 'response.failed', { codigo: r.error?.code, resposta: r.id })
+        throw new FalhaIA(tipoDoCodigo(r.error?.code), usoDe(r.usage))
+      }
+
+      // Os endereços vêm das pesquisas; o título, quando há, das citações.
+      const titulos = new Map<string, string>()
+      const enderecos = new Set<string>()
+      let buscas = 0
+      let recusou = false
+      for (const item of r.output) {
+        if (item.type === 'web_search_call' && item.action?.type === 'search') {
+          buscas += 1
+          for (const fonte of item.action.sources ?? []) enderecos.add(fonte.url)
+        }
+        if (item.type !== 'message') continue
+        for (const parte of item.content) {
+          if (parte.type === 'refusal') recusou = true
+          else
+            for (const nota of parte.annotations ?? [])
+              if (nota.type === 'url_citation') {
+                enderecos.add(nota.url)
+                titulos.set(nota.url, nota.title)
+              }
+        }
+      }
+      const paginas: Pagina[] = [...enderecos].flatMap((url) => {
+        try {
+          return [{ titulo: titulos.get(url) ?? new URL(url).hostname, url }]
+        } catch {
+          return []
+        }
+      })
+      const motivo = r.incomplete_details?.reason
+      const fim =
+        recusou || motivo === 'content_filter' ? 'refusal' : r.status === 'incomplete' ? 'max_tokens' : 'end_turn'
+      return { stopReason: fim, texto: r.output_text, uso: usoDe(r.usage), paginas, buscas }
     } catch (erro) {
       if (erro instanceof FalhaIA) throw erro
       registrar(erro)

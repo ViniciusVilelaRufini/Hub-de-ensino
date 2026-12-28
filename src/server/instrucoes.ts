@@ -77,10 +77,10 @@ Em "funcao", "a", "b" e "c" significam, conforme "forma":
 Use "xMin" menor que "xMax", em um intervalo que mostre o que importa: as raízes e o vértice, de um a três períodos do seno, ou um trecho curto da exponencial.`
 
 /** Impede que texto do vídeo abra ou feche os delimitadores do pedido. */
-const limpar = (texto: string) =>
-  texto.replace(/\s+/g, ' ').replace(/<(?=\s*\/?\s*(legenda|titulo|correcao|artigo|tema))/gi, '‹')
+export const limpar = (texto: string) =>
+  texto.replace(/\s+/g, ' ').replace(/<(?=\s*\/?\s*(legenda|titulo|correcao|artigo|tema|pergunta|trecho))/gi, '‹')
 
-function blocoDeArtigos(artigos: Artigo[]) {
+export function blocoDeArtigos(artigos: Artigo[]) {
   const um = (a: Artigo) =>
     `<artigo id="${a.id}" ano="${a.ano ?? 's/d'}" tipo="${a.tipo}">\n${limpar(a.titulo)}\n${limpar(a.resumo)}\n</artigo>`
   return `<artigos>\n${artigos.map(um).join('\n')}\n</artigos>`

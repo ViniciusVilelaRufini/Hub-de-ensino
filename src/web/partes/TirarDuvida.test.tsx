@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { aulaRevolucao } from '../../shared/exemplos'
+import type { RespostaEstudo } from '../../shared/tipos'
+import { TirarDuvida } from './TirarDuvida'
+
+const cena = aulaRevolucao.cenas[1]!
+const resposta: RespostaEstudo = {
+  titulo: 'Juros <b>compostos</b>', materia: 'matematica',
+  explicacao: { curioso: 'Juro que rende juro.', estudante: 'Capitalização composta.' },
+  diagrama: { curioso: { tipo: 'passos', itens: ['Depositar', 'Render'] }, estudante: null },
+  glossario: [{ termo: 'juro', significado: 'preço do dinheiro' }], cartoes: [],
+  fontes: [{ titulo: 'Banco Central', url: 'https://www.bcb.gov.br/juros' }],
+  origem: 'internet', emergencia: false,
+}
+
+let pedidos: { corpo: any; sinal: AbortSignal; responder: (dados: unknown) => void }[]
+beforeEach(() => {
+  pedidos = []
+  vi.stubGlobal('fetch', (_: string, o: RequestInit) =>
+    new Promise<Response>((pronto, falhou) => {
+      o.signal?.addEventListener('abort', () => falhou(new DOMException('cancelado', 'AbortError')))
+      pedidos.push({ corpo: JSON.parse(String(o.body)), sinal: o.signal!, responder: (d) => pronto(new Response(JSON.stringify(d))) })
+    }),
+  )
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const video = { pausar: vi.fn(() => true), retomar: vi.fn(), irPara: vi.fn() }
+const abrir = () => {
+  vi.clearAllMocks()
+  return render(
+    <TirarDuvida videoId="abcdefghijk" aula={aulaRevolucao} temTempos cenaId={cena.id} nivel="curioso" video={video} />,
+  )
+}
+const campo = () => screen.getByRole('textbox', { name: 'Tirar dúvida' })
+const escrever = (texto: string) => fireEvent.change(campo(), { target: { value: texto } })
+const enviar = () => fireEvent.click(screen.getByRole('button', { name: 'Tirar dúvida' }))
+const chegar = async (dados: unknown) => act(async () => pedidos.at(-1)!.responder(dados))
+
+describe('Tirar dúvida', () => {
+  it('o campo pausa o vídeo e oferece continuar', () => {
+    abrir()
+    fireEvent.focus(campo())
+    expect(video.pausar).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar o vídeo' }))
+    expect(video.retomar).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: 'Continuar o vídeo' })).toBeNull()
+  })
+
+  it('avisa antes do clique que a IA é cobrada; campo vazio não pede', () => {
+    abrir()
+    expect(screen.getByText(/conta de IA.*cobrad/)).toBeTruthy()
+    enviar()
+    expect(pedidos).toEqual([])
+    expect(screen.getByText('Escreva a sua dúvida.')).toBeTruthy()
+  })
+
+  it('dúvida que a aula responde não chama ninguém e leva à cena', () => {
+    abrir()
+    escrever(cena.titulo.estudante)
+    enviar()
+    expect(pedidos).toEqual([])
+    expect(screen.getByText(/Nesta aula/)).toBeTruthy()
+    fireEvent.click(screen.getAllByRole('button', { name: /Ver no vídeo/ })[0]!)
+    expect(video.irPara).toHaveBeenCalledWith(cena.inicio)
+    fireEvent.click(screen.getByRole('button', { name: 'Perguntar à IA mesmo assim' }))
+    expect(pedidos).toHaveLength(1)
+  })
+
+  it('dois cliques, uma chamada; a resposta mostra origem, diagrama, fonte e custo', async () => {
+    abrir()
+    escrever('como rende a poupança hoje')
+    enviar()
+    enviar()
+    expect(pedidos).toHaveLength(1)
+    expect(pedidos[0]!.corpo).toEqual({ pergunta: 'como rende a poupança hoje', contexto: { videoId: 'abcdefghijk', cenaId: cena.id }, deNovo: false })
+    await chegar({ ok: true, valor: resposta, custo: 0.0312 })
+    expect(screen.getByRole('heading', { name: 'Juros <b>compostos</b>' })).toBeTruthy()
+    expect(screen.getByText('Da internet')).toBeTruthy()
+    expect(screen.getByText('Depositar')).toBeTruthy()
+    const fonte = screen.getByRole('link', { name: 'Banco Central' })
+    expect([fonte.getAttribute('href'), fonte.getAttribute('target'), fonte.getAttribute('rel')]).toEqual([
+      'https://www.bcb.gov.br/juros', '_blank', 'noopener noreferrer',
+    ])
+    expect(screen.getByText(/cerca de US\$ 0,03/)).toBeTruthy()
+  })
+
+  it('cancelar interrompe e não mostra nada depois', async () => {
+    abrir()
+    escrever('como rende a poupança hoje')
+    enviar()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(pedidos[0]!.sinal.aborted).toBe(true)
+    await act(async () => {})
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('sair da tela interrompe', () => {
+    const tela = abrir()
+    escrever('como rende a poupança hoje')
+    enviar()
+    tela.unmount()
+    expect(pedidos[0]!.sinal.aborted).toBe(true)
+  })
+
+  it('do hub: diz de onde veio, é de graça e "Pesquisar de novo" cobra', async () => {
+    abrir()
+    escrever('como rende a poupança hoje')
+    enviar()
+    await chegar({ ok: true, valor: { ...resposta, origem: 'hub', fontes: [] } })
+    expect(screen.getByText('Do seu hub')).toBeTruthy()
+    expect(screen.getByText(/sem custo/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Pesquisar de novo/ }))
+    expect(pedidos[1]!.corpo.deNovo).toBe(true)
+  })
+
+  it('sem fonte avisa; saúde sem fonte não é fato', async () => {
+    abrir()
+    escrever('como rende a poupança hoje')
+    enviar()
+    await chegar({ ok: true, valor: { ...resposta, origem: 'ia', fontes: [], materia: 'saude' } })
+    expect(screen.getByText('Da IA, sem fonte')).toBeTruthy()
+    expect(screen.getByText(/não trate como fato/)).toBeTruthy()
+    expect(screen.getByText(/Não substitui orientação médica/)).toBeTruthy()
+  })
+
+  it('a emergência aparece na hora, antes de qualquer resposta', () => {
+    abrir()
+    escrever('meu pai não está respirando')
+    enviar()
+    expect(screen.getByRole('alert').textContent).toContain('192')
+    expect(pedidos).toHaveLength(1)
+    cleanup()
+    abrir()
+    escrever('quero me matar')
+    enviar()
+    expect(screen.getByRole('alert').textContent).toContain('188')
+  })
+
+  it.each([
+    [{ ok: false, erro: 'sem-conexao' }, /Nenhuma IA conectada/],
+    [{ ok: false, erro: 'sem-credito', custo: 0.01 }, /sem crédito/i],
+    [{}, /Não conseguimos falar/],
+  ])('falha %j', async (dados, texto) => {
+    abrir()
+    escrever('como rende a poupança hoje')
+    enviar()
+    await chegar(dados)
+    expect(screen.getByRole('alert').textContent).toMatch(texto)
+  })
+})

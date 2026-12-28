@@ -1,0 +1,117 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { aulaRevolucao } from '../shared/exemplos'
+import { criarAcervo } from './acervo'
+import type { Artigo } from './artigos'
+import { FalhaIA } from './gerar'
+import { responder, type PerguntarIA } from './responder'
+
+const artigo: Artigo = {
+  id: 'oa-1', titulo: 'Juros e inflação', revista: 'Revista', ano: 2024, url: 'https://doi.org/10.1/x',
+  tipo: 'revisao', resumo: 'RESUMO DO ARTIGO', doi: null, gratuito: true, citacoes: 1,
+}
+const corpo = {
+  titulo: 'Juros compostos',
+  materia: 'matematica',
+  explicacao: { curioso: 'Juro que rende juro.', estudante: 'Capitalização composta.' },
+  diagrama: { curioso: { tipo: 'passos', itens: ['Depositar', 'Render', 'Render de novo'] }, estudante: null },
+  glossario: [{ termo: 'juro', significado: 'preço do dinheiro' }],
+  cartoes: [{ frente: 'O que é?', verso: 'Juro sobre juro.', soEstudante: false }],
+  artigoIds: ['oa-1', 'inventado'],
+  fontesUsadas: ['https://www.bcb.gov.br/juros', 'https://inventada.example/pagina', 'http://sem-https.example/a'],
+}
+const paginas = [
+  { titulo: 'Banco Central', url: 'https://www.bcb.gov.br/juros' },
+  { titulo: 'Não usada', url: 'https://www.gov.br/outra' },
+  { titulo: 'Sem https', url: 'http://sem-https.example/a' },
+]
+const uso = { entrada: 100, saida: 50 }
+
+let pasta: string
+let acervo: ReturnType<typeof criarAcervo>
+beforeEach(async () => {
+  pasta = await mkdtemp(join(tmpdir(), 'hub-resposta-'))
+  acervo = criarAcervo(pasta, 'v1')
+})
+afterEach(() => rm(pasta, { recursive: true, force: true }))
+
+const ia = (texto: unknown = corpo, achadas = paginas, stopReason = 'end_turn') =>
+  vi.fn<PerguntarIA>(async () => ({ stopReason, texto: JSON.stringify(texto), uso: { ...uso }, paginas: achadas, buscas: 2 }))
+const buscar = vi.fn(async () => ({ ok: true as const, valor: [artigo] }))
+const perguntar = (q: string, chamar: PerguntarIA | null, extra: { deNovo?: boolean; contexto?: { videoId: string; cenaId: string | null } | null } = {}) =>
+  responder(q, extra.contexto ?? null, { acervo, perguntar: chamar, provedor: 'claude', buscar }, { deNovo: extra.deNovo })
+
+describe('responder', () => {
+  it('só aceita endereços https que a pesquisa devolveu; artigos vêm primeiro', async () => {
+    const chamar = ia()
+    const r = await perguntar('como funcionam os juros compostos?', chamar)
+    expect(r).toMatchObject({ ok: true, valor: { origem: 'internet', emergencia: false, materia: 'matematica' }, uso, buscas: 2 })
+    expect(r.ok && r.valor.fontes.map((f) => f.url)).toEqual(['https://doi.org/10.1/x', 'https://www.bcb.gov.br/juros'])
+    expect(r.ok && r.valor.fontes[0]).toMatchObject({ revista: 'Revista', tipo: 'revisao' })
+    expect(JSON.stringify(r)).not.toContain('RESUMO DO ARTIGO')
+    expect(chamar.mock.calls[0]![0].artigos).toEqual([artigo])
+  })
+
+  it('sem fonte, a origem é a IA', async () => {
+    const r = await perguntar('o que é juro', ia({ ...corpo, artigoIds: [], fontesUsadas: ['https://inventada.example'] }))
+    expect(r).toMatchObject({ ok: true, valor: { origem: 'ia', fontes: [] } })
+  })
+
+  it('pergunta repetida não chama a IA; "Pesquisar de novo" chama', async () => {
+    const chamar = ia()
+    await perguntar('Como funcionam os juros compostos?', chamar)
+    const de_novo = await perguntar('como funciona o juro composto', ia())
+    const repetida = await perguntar('como funcionam os juros compostos', chamar)
+    expect(chamar).toHaveBeenCalledTimes(1)
+    expect(repetida).toMatchObject({ ok: true, valor: { origem: 'hub', titulo: 'Juros compostos' } })
+    expect(repetida.ok && repetida.valor.fontes).toHaveLength(2)
+    expect(repetida).not.toHaveProperty('uso')
+    expect(de_novo.ok).toBe(true)
+    await perguntar('como funcionam os juros compostos', chamar, { deNovo: true })
+    expect(chamar).toHaveBeenCalledTimes(2)
+  })
+
+  it('o que está no acervo responde sem IA; de novo, a IA recebe no máximo 5 trechos', async () => {
+    const legenda = { videoId: 'bbbbbbbbbbb', titulo: 't', duracao: 420, idioma: 'pt', temTempos: true, falas: [] }
+    await acervo.guardar(aulaRevolucao, legenda)
+    const temas = aulaRevolucao.cenas.map((c) => c.titulo.estudante)
+    const q = `explique ${temas[0]}`
+    const gratis = await perguntar(q, null)
+    expect(gratis).toMatchObject({ ok: true, valor: { origem: 'hub', videoId: 'bbbbbbbbbbb', titulo: temas[0] } })
+    const chamar = ia()
+    await perguntar(temas.join(' e '), chamar, { deNovo: true, contexto: { videoId: 'bbbbbbbbbbb', cenaId: null } })
+    const { trechos } = chamar.mock.calls[0]![0]
+    expect(trechos.length).toBeGreaterThan(0)
+    expect(trechos.length).toBeLessThanOrEqual(5)
+  })
+
+  it('emergência é marcada sem depender da IA', async () => {
+    const r = await perguntar('meu pai não está respirando', ia())
+    expect(r).toMatchObject({ ok: true, valor: { emergencia: true } })
+  })
+
+  it('sem conexão, recusa, corte, resposta torta e falha', async () => {
+    expect(await perguntar('a', null)).toEqual({ ok: false, erro: 'sem-conexao' })
+    expect(await perguntar('b', ia(corpo, paginas, 'refusal'))).toMatchObject({ ok: false, erro: 'recusada', uso })
+    expect(await perguntar('c', ia(corpo, paginas, 'max_tokens'))).toMatchObject({ ok: false, erro: 'resposta-invalida' })
+    expect(await perguntar('d', ia({ titulo: 'só isto' }))).toMatchObject({ ok: false, erro: 'resposta-invalida', uso })
+    const falha = vi.fn<PerguntarIA>(async () => Promise.reject(new FalhaIA('limite')))
+    expect(await perguntar('e', falha)).toMatchObject({ ok: false, erro: 'limite' })
+  })
+
+  it('a falha das bases de artigos não impede a resposta', async () => {
+    buscar.mockRejectedValueOnce(new Error('x'))
+    expect((await perguntar('f', ia())).ok).toBe(true)
+  })
+
+  it('remover o vídeo esquece as dúvidas dele', async () => {
+    const contexto = { videoId: 'ccccccccccc', cenaId: null }
+    const chamar = ia()
+    await perguntar('dúvida do vídeo', chamar, { contexto })
+    await acervo.esquecerVideo('ccccccccccc')
+    await perguntar('dúvida do vídeo', chamar, { contexto })
+    expect(chamar).toHaveBeenCalledTimes(2)
+  })
+})
