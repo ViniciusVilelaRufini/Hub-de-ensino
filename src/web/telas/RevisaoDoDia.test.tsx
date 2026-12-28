@@ -160,3 +160,25 @@ describe('Os cartões no resto do site', () => {
     expect(memoria.listar()).toHaveLength(5)
   })
 })
+
+describe('revisão com outra aba', () => {
+  it('a região falada é sempre a mesma, e só contam os cartões respondidos aqui', () => {
+    estudado()
+    incluir()
+    abrir()
+    const regiao = document.querySelector('[aria-live="polite"]')!
+    const total = memoria.listar().length
+    espaco()
+    expect(document.querySelector('[aria-live="polite"]')).toBe(regiao)
+    expect(regiao.isConnected && regiao.textContent).toBeTruthy()
+    tecla('1')
+    // Os outros são respondidos em outra aba.
+    for (const c of memoria.listar()) if (c.venceEm <= '2027-01-10') memoria.salvar({ ...c, venceEm: '2027-02-01' })
+    for (let i = 1; i < total; i++) {
+      espaco()
+      tecla('1')
+    }
+    expect(screen.getByText('Você revisou 1 cartão.')).toBeTruthy()
+    expect(regiao.isConnected).toBe(true)
+  })
+})

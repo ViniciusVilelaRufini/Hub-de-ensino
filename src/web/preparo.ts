@@ -2,9 +2,8 @@
 // voltar a ela) não pode começar uma segunda geração, que é paga.
 import type { Aula, Etapa, Legenda, Nivel } from '../shared/tipos'
 import { enviarTranscricao as mandarTranscricao, gerarNoServidor, lerConexoes, lerLegenda, type ErroDaLegenda, type FimDaAula } from './api'
-import { aulaEmMemoria, guardarOuManter } from './aulasDaAba'
+import { aulaEmMemoria, esquecerDaAba, guardarOuManter } from './aulasDaAba'
 import { guardados, type Guardado } from './guardados'
-import { memoria } from './memoria'
 import { trocarAula } from './refazer'
 
 export type Escolhas = { nivel: Nivel; momento: Guardado['momento']; t: number | null }
@@ -18,7 +17,7 @@ export type Fase =
   | { fase: 'gerando'; etapa: Etapa }
   | { fase: 'falhou'; erro: Extract<FimDaAula, { erro: unknown }>['erro'] }
   | { fase: 'recusado'; erro: ErroDaLegenda | 'servidor' }
-  | { fase: 'pronta'; aula: Aula; custo: number | null; guardou: boolean; semArtigos?: boolean }
+  | { fase: 'pronta'; aula: Aula; custo: number | null; guardou: boolean; semArtigos?: boolean; removido?: boolean }
 
 export type Preparo = Fase & { id: string; escolhas: Escolhas; legenda?: Legenda; desde: number; refazendo?: boolean }
 
@@ -142,11 +141,15 @@ export async function gerar() {
   try {
     const provedor = (await lerConexoes()).find((c) => c.ativa)?.provedor ?? 'claude'
     if (sinal.aborted) return
+    const estavaGuardado = !guardados.sumiu(legenda.videoId)
     const fim = await gerarNoServidor(legenda, (etapa) => !sinal.aborted && ir({ fase: 'gerando', etapa }), sinal, atual!.refazendo)
     if (sinal.aborted) return
     if ('erro' in fim) return ir({ fase: 'falhou', erro: fim.erro })
     const { nivel, momento } = atual!.escolhas
     // Ao refazer, parte do que está guardado agora: outra aba pode ter salvado um momento.
+    // Apagado em outra aba enquanto gerava: a aula paga é guardada como nova.
+    const removido = !!atual!.refazendo && estavaGuardado && guardados.sumiu(legenda.videoId)
+    if (removido) esquecerDaAba(legenda.videoId)
     const antigo = atual!.refazendo ? (aulaEmMemoria(legenda.videoId) ?? guardados.ler(legenda.videoId)) : null
     const registro: Guardado = antigo ? trocarAula(antigo, fim.aula, provedor) : {
       legenda,
@@ -160,11 +163,9 @@ export async function gerar() {
       provedor,
       atualizadoEm: new Date().toISOString(),
     }
-    const guardou = guardarOuManter(registro)
-    // O conteúdo mudou: os cartões daquele vídeo recomeçam.
-    if (guardou && antigo) memoria.removerVideo(legenda.videoId)
+    const guardou = guardarOuManter(registro, { aulaRefeita: !!antigo })
     transcricoes.delete(legenda.videoId)
-    ir({ fase: 'pronta', aula: fim.aula, custo: fim.custo, guardou, semArtigos: fim.semArtigos })
+    ir({ fase: 'pronta', aula: fim.aula, custo: fim.custo, guardou, semArtigos: fim.semArtigos, removido })
   } catch {
     if (!sinal.aborted) ir({ fase: 'falhou', erro: 'servidor' })
   }

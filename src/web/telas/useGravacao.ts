@@ -1,63 +1,57 @@
 // O registro do vídeo no navegador: grava quando muda, a cada 5 segundos e ao sair.
 import { useEffect, useRef, useState } from 'react'
-import { aulaEmMemoria, guardarOuManter } from '../aulasDaAba'
-import { guardados, type Guardado, type Momento } from '../guardados'
-
-type Mudancas = Partial<Pick<Guardado, 'nivel' | 'momento' | 'parouEm' | 'terminou' | 'momentos' | 'respostas'>>
-
-/** Aplica sobre os momentos guardados só o que esta aba criou, mudou ou apagou. */
-function juntar(guardadosAgora: Momento[], antes: Momento[], atuais: Momento[]): Momento[] {
-  const anteriores = new Map(antes.map((m) => [m.id, m]))
-  const ids = new Set(atuais.map((m) => m.id))
-  const juntos = guardadosAgora.filter((m) => ids.has(m.id) || !anteriores.has(m.id))
-  for (const momento of atuais) {
-    if (anteriores.get(momento.id) === momento) continue
-    const i = juntos.findIndex((m) => m.id === momento.id)
-    if (i < 0) juntos.push(momento)
-    else juntos[i] = momento
-  }
-  return juntos
-}
+import { aulaEmMemoria, esquecerDaAba, guardarOuManter } from '../aulasDaAba'
+import { guardados, type Guardado } from '../guardados'
+import { aplicar, igual, type Mudancas } from '../juntar'
 
 /**
- * Outra aba pode estar com o mesmo vídeo: cada uma grava só o que mudou nela.
- * Devolve verdadeiro quando a última gravação falhou.
+ * Outra aba pode estar com o mesmo vídeo: cada uma grava só o que mudou nela, e um vídeo apagado
+ * em outra aba não volta.
  */
-export function useGravacao(base: Guardado, atual: Mudancas): boolean {
+export function useGravacao(base: Guardado, atual: Mudancas) {
+  const id = base.legenda.videoId
   const [falhou, setFalhou] = useState(false)
+  const [removido, setRemovido] = useState(false)
   const dados = useRef(atual)
   dados.current = atual
-  /** O que esta aba já viu guardado. */
+  /** O que desta aba já está no navegador, e o que ela já tentou guardar. */
   const gravado = useRef<Mudancas>(base)
+  const tentado = useRef<Mudancas>(base)
+  /** A aula pronta pode nunca ter sido guardada: essa não foi apagada por ninguém. */
+  const [jaGuardado] = useState(() => ({ sim: !guardados.sumiu(id) }))
+  const foiApagado = useRef(() => jaGuardado.sim && guardados.sumiu(id)).current
 
   const gravar = useRef(() => {
-    const naAba = aulaEmMemoria(base.legenda.videoId)
-    const guardado = naAba ?? guardados.ler(base.legenda.videoId)
-    const antes = gravado.current
+    if (foiApagado()) {
+      esquecerDaAba(id)
+      return setRemovido(true)
+    }
+    const naAba = aulaEmMemoria(id)
+    const guardado = naAba ?? guardados.ler(id)
     const agora = dados.current
-    const mudancas: Mudancas = Object.fromEntries(
-      Object.entries(agora).filter(([campo, valor]) => antes[campo as keyof Mudancas] !== valor),
-    )
-    // O que só está na aba continua tentando ir para o navegador.
-    if (guardado && !naAba && Object.keys(mudancas).length === 0) return
-    if (mudancas.momentos && guardado)
-      mudancas.momentos = juntar(guardado.momentos, antes.momentos ?? [], mudancas.momentos)
-
-    const salvou = guardarOuManter({
-      ...(guardado ?? { ...base, ...agora }),
-      ...mudancas,
-      atualizadoEm: new Date().toISOString(),
-    })
-    // Guardado ou mantido na aba, o que mudou já está lá.
-    gravado.current = { ...antes, ...agora }
+    const semNovidade = Object.entries(agora).every(([campo, valor]) => igual(tentado.current[campo as keyof Mudancas], valor))
+    tentado.current = { ...tentado.current, ...agora }
+    let salvou: boolean
+    if (guardado && semNovidade) {
+      if (!naAba) return
+      // Só tenta levar para o navegador o que ficou na aba, sem parecer mais novo do que é.
+      salvou = guardarOuManter(naAba)
+    } else {
+      const registro = guardado ? aplicar(guardado, gravado.current, agora, base.aula) : { ...base, ...agora }
+      salvou = guardarOuManter({ ...registro, atualizadoEm: new Date().toISOString() })
+    }
+    if (salvou) {
+      gravado.current = tentado.current
+      jaGuardado.sim = true
+    }
     setFalhou(!salvou)
   }).current
 
   useEffect(() => {
-    const id = setInterval(gravar, 5000)
+    const relogio = setInterval(gravar, 5000)
     window.addEventListener('pagehide', gravar)
     return () => {
-      clearInterval(id)
+      clearInterval(relogio)
       window.removeEventListener('pagehide', gravar)
       gravar()
     }
@@ -72,5 +66,7 @@ export function useGravacao(base: Guardado, atual: Mudancas): boolean {
     gravar()
   }, [nivel, momento, terminou, momentos, respostas, gravar])
 
-  return falhou
+  return { falhou, removido, foiApagado }
 }
+
+export const AVISO_DE_REMOVIDO = 'Este vídeo foi removido em outra aba. O que você fizer aqui não será guardado.'

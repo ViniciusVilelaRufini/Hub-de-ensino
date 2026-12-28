@@ -265,6 +265,13 @@ describe('buscarArtigos: aula, tipos e dados estranhos', () => {
     })
   })
 
+  it('barreiras a seguir diretrizes não são diretriz; diretriz para o depois é', async () => {
+    expect(await tipos('Barriers to following cardiac arrest guidelines', 'Guidelines for care after cardiac arrest')).toEqual({
+      'Barriers to following cardiac arrest guidelines': 'estudo',
+      'Guidelines for care after cardiac arrest': 'diretriz',
+    })
+  })
+
   it('falar sobre diretrizes não faz do título uma diretriz', async () => {
     const titulos = [
       'Survival after the 2015 resuscitation guidelines',

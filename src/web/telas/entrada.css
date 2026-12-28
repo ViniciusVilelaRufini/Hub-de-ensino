@@ -128,3 +128,7 @@
 .cartao-de-conexao .erro-do-campo { align-self: stretch; }
 .volta-ao-video { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px 20px; border: 1.5px dashed var(--azul); border-radius: 10px; background: var(--azul-claro); }
 .volta-ao-video p { flex: 1 1 260px; }
+
+.confirmar-saida { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 16px 24px 0; padding: 14px 18px; background: var(--cartao); border: 1.5px solid var(--tinta); border-radius: 10px; }
+.confirmar-saida .botoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.dia-falado { display: contents; }

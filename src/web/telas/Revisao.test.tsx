@@ -161,7 +161,7 @@ describe('Revisão', () => {
       class {
         item: (typeof vigiados)[number]
         constructor(avisar: (e: { isIntersecting: boolean }[]) => void) {
-          this.item = { avisar: (v) => avisar([{ isIntersecting: v }]) }
+          this.item = { avisar: (v) => avisar([{ isIntersecting: v, ...(v ? { intersectionRatio: 1 } : {}) }]) }
         }
         observe(alvo: Element) {
           this.item.alvo = alvo

@@ -47,13 +47,14 @@ const doiLimpo = (bruto: unknown) =>
 const REVISAO_SISTEMATICA = /systematic review|meta-analysis|revis[ãa]o sistem[áa]tica|meta-?an[áa]lise/i
 /** Palavras de quem estuda o que veio depois de uma diretriz, ou o que se faz com ela. */
 const SOBRE_DIRETRIZES =
-  /\b(after|impact|since|outcomes?|awareness|knowledge|survey|evaluation|audit)\b|adheren|complian|implement|ader[êe]ncia|ades[ãa]o/i
-/** Começa com "[ano] guideline(s)" ou "Guidelines for", ou termina em "guideline(s)". */
-const TITULO_DE_DIRETRIZ =
-  /^((19|20)\d\d\s+)?(guidelines for|diretri(z|zes) para)\b|^(19|20)\d\d\s+(guidelines?|diretri(z|zes))\b|(guidelines?|diretri(z|zes))\W*$/i
+  /\b(after|impact|since|outcomes?|awareness|knowledge|survey|evaluation|audit|barriers?|following)\b|adheren|complian|implement|ader[êe]ncia|ades[ãa]o|barreiras?/i
+/** Quem começa assim se apresenta como a diretriz, seja qual for o assunto dela. */
+const COMECA_COMO_DIRETRIZ = /^((19|20)\d\d\s+)?(guidelines for|diretri(z|zes) para)\b/i
+/** "[ano] guideline(s) …" ou "… guideline(s)": vale se não for um estudo sobre a diretriz. */
+const TALVEZ_DIRETRIZ = /^(19|20)\d\d\s+(guidelines?|diretri(z|zes))\b|(guidelines?|diretri(z|zes))\W*$/i
 
 function pareceDiretriz(titulo: string) {
-  return TITULO_DE_DIRETRIZ.test(titulo) && !SOBRE_DIRETRIZES.test(titulo)
+  return COMECA_COMO_DIRETRIZ.test(titulo) || (TALVEZ_DIRETRIZ.test(titulo) && !SOBRE_DIRETRIZES.test(titulo))
 }
 
 /** O tipo pelo que a base informa. */

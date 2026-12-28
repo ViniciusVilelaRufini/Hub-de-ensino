@@ -126,7 +126,8 @@ describe('Refazer a aula', () => {
 
   it('cancelar interrompe o pedido, deixa a aula antiga e volta à revisão', async () => {
     rotas['/api/aula'] = () => new Promise(() => {})
-    abrir()
+    abrir(`/revisao/${ID}`)
+    fireEvent.click(screen.getByRole('link', { name: 'Refazer a aula' }))
     confirmar()
     await waitFor(() => expect(geracoes()).toHaveLength(1))
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))

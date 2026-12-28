@@ -2,13 +2,8 @@
 import type { Aula, Nivel, Provedor } from '../shared/tipos'
 import { esquecerDaAba } from './aulasDaAba'
 import { guardados, type Guardado } from './guardados'
+import { cenaNoTempo } from './juntar'
 import { memoria } from './memoria'
-import { cenasDoNivel } from './sincronia'
-
-function cenaNoTempo(aula: Aula, nivel: Nivel, t: number): string | null {
-  const cena = cenasDoNivel(aula, nivel).findLast((c) => c.inicio !== null && c.inicio <= t)
-  return cena && (cena.fim === null || t < cena.fim) ? cena.id : null
-}
 
 /** O ponto do vídeo e os momentos ficam; as respostas recomeçam, porque as perguntas mudaram. */
 export function trocarAula(atual: Guardado, nova: Aula, provedor: Provedor): Guardado {

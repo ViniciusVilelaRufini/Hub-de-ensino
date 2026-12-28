@@ -4,6 +4,7 @@ import { Cabecalho } from '../partes/Cabecalho'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Conexao, ErroIA, Provedor } from '../../shared/tipos'
 import { lerConexoes, mudarConexao, testarConexao, lerChaveYoutube, mudarChaveYoutube } from '../api'
+import { navegar } from '../rota'
 import { comecar } from './comecar'
 import { AVISO_DA_CONTA, SEM_SERVIDOR } from './mensagens'
 
@@ -30,6 +31,8 @@ function destinoDeVolta(busca: string) {
   const partes = /^\/preparar\/([A-Za-z0-9_-]{11})\?(.*)$/.exec(voltar)
   if (!partes) return null
   const p = new URLSearchParams(partes[2])
+  // Quem ia refazer volta à confirmação, onde decide: nada muda no que está guardado.
+  if (p.has('refazer')) return { refazer: voltar }
   const t = p.get('t')?.trim() ? Number(p.get('t')) : NaN
   return {
     id: partes[1]!,
@@ -189,18 +192,24 @@ export function ConectarIA({ busca }: { busca: string }) {
         {volta && prontaParaUsar && (
           <div className="volta-ao-video">
             <p>{AVISO_DA_CONTA}</p>
-            <button
-              type="button"
-              className="principal"
-              disabled={voltando}
-              onClick={async () => {
-                setVoltando(true)
-                setSemServidor((await comecar(volta.id, volta.escolhas)) !== null)
-                setVoltando(false)
-              }}
-            >
-              Preparar o vídeo escolhido
-            </button>
+            {volta.refazer ? (
+              <button type="button" className="principal" onClick={() => navegar(volta.refazer!)}>
+                Voltar para refazer a aula
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="principal"
+                disabled={voltando}
+                onClick={async () => {
+                  setVoltando(true)
+                  setSemServidor((await comecar(volta.id!, volta.escolhas!)) !== null)
+                  setVoltando(false)
+                }}
+              >
+                Preparar o vídeo escolhido
+              </button>
+            )}
           </div>
         )}
 

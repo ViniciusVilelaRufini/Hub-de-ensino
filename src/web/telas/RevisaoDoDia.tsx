@@ -19,6 +19,7 @@ export function RevisaoDoDia() {
   /** Só depois do primeiro virar o cartão se move e recebe o foco. */
   const [mexido, setMexido] = useState(false)
   const [falhou, setFalhou] = useState(false)
+  const [respondidos, setRespondidos] = useState(0)
   const cartaoNaTela = useRef<HTMLDivElement>(null)
   const atual = fila[posicao]
 
@@ -30,7 +31,10 @@ export function RevisaoDoDia() {
     if (!atual || !virado) return
     // Outra aba pode ter respondido ou apagado este cartão.
     const agora = memoria.ler(atual.estado.videoId, atual.estado.cartaoId)
-    if (agora && agora.venceEm <= hoje) setFalhou(!memoria.salvar(responder(agora, lembrou, hoje)))
+    if (agora && agora.venceEm <= hoje) {
+      setFalhou(!memoria.salvar(responder(agora, lembrou, hoje)))
+      setRespondidos((n) => n + 1)
+    }
     setVirado(false)
     setMexido(true)
     setPosicao(posicao + 1)
@@ -77,6 +81,8 @@ export function RevisaoDoDia() {
             Não deu para guardar a resposta neste navegador.
           </p>
         )}
+        {/* A região falada fica sempre no lugar; o que muda é o que está dentro. */}
+        <div className="dia-falado" aria-live="polite">
         {atual ? (
           <>
             <p className="dia-conta">
@@ -87,7 +93,6 @@ export function RevisaoDoDia() {
               ref={cartaoNaTela}
               tabIndex={-1}
               className={`cartao-de-memoria${mexido ? ' vira' : ''}`}
-              aria-live="polite"
             >
               <p className="dia-origem">{atual.titulo}</p>
               <p className="dia-frente">{atual.cartao.frente}</p>
@@ -116,7 +121,11 @@ export function RevisaoDoDia() {
         ) : (
           <div className="dia-fim">
             <p className="dia-frente">
-              {fila.length > 0 ? `Você revisou ${fila.length} ${fila.length === 1 ? 'cartão' : 'cartões'}.` : proxima ? 'Nada para revisar hoje.' : 'Ainda não há cartões para revisar.'}
+              {respondidos > 0
+                ? `Você revisou ${respondidos} ${respondidos === 1 ? 'cartão' : 'cartões'}.`
+                : proxima || fila.length > 0
+                  ? 'Nada para revisar hoje.'
+                  : 'Ainda não há cartões para revisar.'}
             </p>
             {proxima ? (
               <p>A próxima revisão é em {porExtenso(proxima)}.</p>
@@ -128,6 +137,7 @@ export function RevisaoDoDia() {
             </a>
           </div>
         )}
+        </div>
         <footer>
           <p>{RODAPE_GERAL}</p>
         </footer>

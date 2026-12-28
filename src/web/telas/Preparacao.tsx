@@ -6,7 +6,7 @@ import { guardados } from '../guardados'
 import { aulaEmMemoria, assinar, cancelar, enviarTranscricao, gerar, lerPreparo, tentarDeNovo, urlDoVideo, type Escolhas, type Preparo } from '../preparo'
 import { Assunto } from '../partes/Assunto'
 import { emMinutos } from '../partes/tempo'
-import { navegar } from '../rota'
+import { navegar, telaDeOrigem } from '../rota'
 import { registroDoVideo } from '../registroPronto'
 import { comecar, comecarDeNovo } from './comecar'
 import { AVISO_DA_CONTA, SEM_SERVIDOR } from './mensagens'
@@ -46,20 +46,40 @@ function escolhasDoEndereco(busca: string): Escolhas {
 const assistir = (id: string, t: number | null, substituir = false) =>
   navegar(`/assistir/${id}${t === null ? '' : `?t=${t}`}`, { substituir })
 
-function Moldura({ children }: { children: ReactNode }) {
+/** Gerando, sair pelos links do topo cancelaria com um clique uma aula já sendo paga: antes pergunta. */
+function Moldura({ children, gerando = false }: { children: ReactNode; gerando?: boolean }) {
+  const [saindo, setSaindo] = useState(false)
+  const conferir = (e: { preventDefault(): void }) => {
+    if (!gerando) return
+    e.preventDefault()
+    setSaindo(true)
+  }
   return (
     <div className="tela entrada">
       <header className="topo-de-entrada">
         <div>
-          <a className="marca" href="/">
+          <a className="marca" href="/" onClick={conferir}>
             <span aria-hidden="true" />
             Hub de ensino
           </a>
-          <a className="link-do-topo" href="/">
+          <a className="link-do-topo" href="/" onClick={conferir}>
             Trocar de vídeo
           </a>
         </div>
       </header>
+      {gerando && saindo && (
+        <div className="confirmar-saida" role="alert">
+          <p>A aula está sendo preparada. Sair agora cancela, e o que já foi usado pode ser cobrado.</p>
+          <div className="botoes">
+            <button type="button" className="principal" onClick={() => setSaindo(false)}>
+              Continuar preparando
+            </button>
+            <button type="button" className="botao-leve" onClick={() => navegar('/')}>
+              Sair e cancelar
+            </button>
+          </div>
+        </div>
+      )}
       <main className="preparacao">{children}</main>
     </div>
   )
@@ -111,6 +131,8 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
   const semOQueRefazer = !preparo && paraRefazer && !antiga
   const [semServidor, setSemServidor] = useState(false)
   const [ocupado, setOcupado] = useState(false)
+  /** De onde a pessoa veio; aberta direto pelo endereço, o início. */
+  const [origem] = useState(() => telaDeOrigem() ?? '/')
 
   useEffect(() => {
     if (jaTemAula || (semOQueRefazer && temAula)) navegar(`/assistir/${id}`, { substituir: true })
@@ -121,7 +143,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
     if (preparo?.fase === 'recusado')
       navegar(`/?erro=${preparo.erro}&link=${encodeURIComponent(urlDoVideo(id))}`, { substituir: true })
     // Com um aviso na tela, a pessoa abre quando tiver lido.
-    if (preparo?.fase === 'pronta' && preparo.guardou && !preparo.semArtigos && preparo.aula.cenas.length > 0) {
+    if (preparo?.fase === 'pronta' && preparo.guardou && !preparo.semArtigos && !preparo.removido && preparo.aula.cenas.length > 0) {
       const espera = setTimeout(() => assistir(id, preparo.escolhas.t, true), ABRIR_EM_MS)
       return () => clearTimeout(espera)
     }
@@ -158,7 +180,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
             >
               Refazer a aula
             </button>
-            <a className="secundario" href={`/revisao/${id}`}>
+            <a className="secundario" href={origem}>
               Manter a atual
             </a>
           </div>
@@ -208,7 +230,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
   const passo = preparo.fase === 'gerando' ? PASSO_DA_ETAPA[preparo.etapa] : 0
   const sair = () => {
     cancelar()
-    navegar(preparo.refazendo ? `/revisao/${id}` : '/')
+    navegar(origem)
   }
   const cancelarPreparo = (
     <button type="button" className="botao-leve" onClick={sair}>
@@ -217,7 +239,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
   )
 
   return (
-    <Moldura>
+    <Moldura gerando={preparo.fase === 'gerando'}>
       <Capa id={id} lendo={preparo.fase === 'lendo' || preparo.fase === 'gerando'}>
         {legenda && <h2>{legenda.titulo}</h2>}
         <p>
@@ -349,6 +371,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
             {preparo.semArtigos && preparo.aula.cenas.length > 0 && (
               <p>Não conseguimos artigos de apoio desta vez: a aula foi preparada sem eles.</p>
             )}
+            {preparo.removido && <p>O vídeo foi removido em outra aba durante a preparação: a aula foi guardada como nova.</p>}
             {!preparo.guardou && (
               <p className="erro-do-campo" role="alert">
                 Não deu para guardar neste navegador. A aula vale só enquanto esta aba estiver aberta.

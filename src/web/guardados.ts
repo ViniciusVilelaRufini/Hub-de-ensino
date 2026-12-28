@@ -51,9 +51,19 @@ function ilegivel(id: string): boolean {
   }
 }
 
+/** Não há registro nenhum deste vídeo. Sem acesso ao armazenamento não dá para afirmar. */
+function sumiu(id: string): boolean {
+  try {
+    return localStorage.getItem(PREFIXO + id) === null
+  } catch {
+    return false
+  }
+}
+
 export const guardados = {
   ler,
   ilegivel,
+  sumiu,
 
   contarIlegiveis(): number {
     try {

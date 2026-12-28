@@ -19,7 +19,7 @@ import { urlDoVideo } from '../preparo'
 import { navegar } from '../rota'
 import { cenasDoNivel } from '../sincronia'
 import { Momentos } from './Momentos'
-import { useGravacao } from './useGravacao'
+import { AVISO_DE_REMOVIDO, useGravacao } from './useGravacao'
 
 
 export function Revisao({ videoId }: { videoId: string }) {
@@ -129,11 +129,13 @@ function Conteudo({ registro }: { registro: Guardado }) {
   const [nivel, setNivel] = useState<Nivel>(registro.nivel)
   const [respostas, setRespostas] = useState(registro.respostas)
   const [momentos, setMomentos] = useState<Momento[]>(registro.momentos)
-  const falhouAoGravar = useGravacao(registro, { nivel, respostas, momentos })
+  const { falhou: falhouAoGravar, removido, foiApagado } = useGravacao(registro, { nivel, respostas, momentos })
   const mapa = useNaTela()
   const [semCartoes, setSemCartoes] = useState(false)
   // Abrir a revisão põe os cartões do vídeo na memória.
-  useEffect(() => setSemCartoes(!memoria.incluir(id, aula, nivel, hojeLocal())), [id, aula, nivel])
+  useEffect(() => {
+    if (!foiApagado()) setSemCartoes(!memoria.incluir(id, aula, nivel, hojeLocal()))
+  }, [id, aula, nivel, foiApagado])
   const cenas = cenasDoNivel(aula, nivel)
   // As duas últimas palavras em destaque, como no design.
   const palavras = legenda.titulo.split(' ')
@@ -153,7 +155,12 @@ function Conteudo({ registro }: { registro: Guardado }) {
         />
       </Cabecalho>
       <main>
-        {(falhouAoGravar || semCartoes) && (
+        {removido && (
+          <p className="erro-do-campo" role="alert">
+            {AVISO_DE_REMOVIDO}
+          </p>
+        )}
+        {!removido && (falhouAoGravar || semCartoes) && (
           <p className="erro-do-campo" role="alert">
             Não deu para guardar neste navegador. As respostas, os momentos e os cartões podem se perder ao sair.
           </p>

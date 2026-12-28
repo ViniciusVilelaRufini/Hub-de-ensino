@@ -14,7 +14,7 @@ import { Player, type ControlePlayer, type PropsDoPlayer } from '../partes/Playe
 import { rodape } from '../partes/rodape'
 import { usePaineis } from '../partes/usePaineis'
 import { Momentos } from './Momentos'
-import { useGravacao } from './useGravacao'
+import { AVISO_DE_REMOVIDO, useGravacao } from './useGravacao'
 
 const ERROS: Record<number, string> = {
   0: 'O player do YouTube não carregou. Confira a internet ou algum bloqueador e tente de novo.',
@@ -68,7 +68,8 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
   const duracao = duracaoDoPlayer || legenda.duracao || Math.max(1, ...aula.cenas.map((c) => c.fim ?? 0))
   const tocando = estado === 'tocando'
   const paineis = usePaineis(aula, t, nivel, tocando)
-  const falhouAoGravar = useGravacao(registro, { nivel, momento, terminou, momentos, ...(iniciado ? { parouEm: t } : {}) })
+  const [semCartoes, setSemCartoes] = useState(false)
+  const { falhou: falhouAoGravar, removido, foiApagado } = useGravacao(registro, { nivel, momento, terminou, momentos, ...(iniciado ? { parouEm: t } : {}) })
 
   // Depois de gravar: a revisão lê o que ficou guardado.
   useEffect(() => {
@@ -193,7 +194,7 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
                   setIniciado(true)
                   if (e === 'fim') {
                     setTerminou(true)
-                    memoria.incluir(legenda.videoId, aula, nivel, hojeLocal())
+                    if (!foiApagado()) setSemCartoes(!memoria.incluir(legenda.videoId, aula, nivel, hojeLocal()))
                     setT(duracao)
                     ultimo.current = duracao
                   }
@@ -246,9 +247,11 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
               </span>
             </Controles>
           </section>
-          {falhouAoGravar && (
+          {(removido || falhouAoGravar || semCartoes) && (
             <p className="alerta-de-gravacao" role="alert">
-              Não deu para guardar neste navegador. O ponto do vídeo e os momentos podem se perder ao sair.
+              {removido
+                ? AVISO_DE_REMOVIDO
+                : `Não deu para guardar neste navegador. O ponto do vídeo, os momentos${semCartoes ? ' e os cartões' : ''} podem se perder ao sair.`}
             </p>
           )}
           <Momentos

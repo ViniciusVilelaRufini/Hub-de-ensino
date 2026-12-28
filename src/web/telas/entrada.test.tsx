@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aulaParada } from '../../shared/exemplos'
 import type { Conexao, Legenda } from '../../shared/tipos'
 import { App } from '../App'
+import { aulaEmMemoria, esquecerDaAba, guardarOuManter } from '../aulasDaAba'
 import { guardados, type Guardado } from '../guardados'
+import { memoria } from '../memoria'
+import { esquecerOrigem, navegar } from '../rota'
 import { cancelar, esquecerTranscricoes } from '../preparo'
 
 const ID = 'aircAruvnKk'
@@ -223,13 +226,19 @@ describe('Preparação', () => {
 
   it.each([
     ['Cancelar', () => clicar('Cancelar')],
-    ['sair da página', () => fireEvent.click(screen.getByRole('link', { name: 'Trocar de vídeo' }))],
+    [
+      'sair da página, confirmando',
+      async () => {
+        fireEvent.click(screen.getByRole('link', { name: 'Trocar de vídeo' }))
+        fireEvent.click(await screen.findByRole('button', { name: 'Sair e cancelar' }))
+      },
+    ],
   ])('%s interrompe o pedido', async (_, sair) => {
     rotas['/api/aula'] = (p) => fluxo(p.sinal).resposta
     abrir()
     colar(URL_VIDEO)
     await waitFor(() => expect(chamadas('/api/aula')).toHaveLength(1))
-    act(() => void sair())
+    await act(async () => void (await sair()))
     await waitFor(() => expect(window.location.pathname).toBe('/'))
     expect(chamadas('/api/aula')[0]!.sinal!.aborted).toBe(true)
   })
@@ -430,5 +439,115 @@ describe('transcrição colada e desistência', () => {
     colar(`https://youtu.be/${OUTRO}`)
     expect(await screen.findByRole('textbox', { name: 'Transcrição do vídeo' })).toBeTruthy()
     expect(chamadas('/api/aula')).toHaveLength(1)
+  })
+})
+
+describe('refazer a aula: ida, volta e sair', () => {
+  const ID5 = 'ddddddddddd'
+  const legenda5: Legenda = { ...legenda, videoId: ID5 }
+  const guardar = (mudancas: Partial<Guardado> = {}) => guardados.salvar(registro({ legenda: legenda5, ...mudancas }))
+  const preparado = () => `/preparar/${ID5}?refazer=1`
+  const cartao = (cartaoId: string) => ({ videoId: ID5, cartaoId, passo: 2, venceEm: '2027-01-01' })
+  const irPara = (endereco: string) =>
+    act(() => {
+      navegar(endereco)
+    })
+
+  beforeEach(() => esquecerDaAba(ID5))
+
+  it('passar por Conectar IA volta à confirmação, sem perder o nível e o momento', async () => {
+    guardar({ nivel: 'estudante', momento: 'no-final' })
+    let contas: Conexao[] = []
+    rotas['/api/conexoes'] = () => json(contas)
+    rotas['/api/conexoes/youtube'] = () => json({ final: null })
+    rotas['/api/conexoes/chave'] = () => json({ ok: true, valor: (contas = ativa) })
+    abrir(preparado())
+    clicar('Refazer a aula')
+    await waitFor(() => expect(window.location.pathname).toBe('/conectar'))
+    const campoDaChave = screen.getAllByLabelText<HTMLInputElement>('Chave')[0]!
+    fireEvent.change(campoDaChave, { target: { value: 'sk-ant-api03-xxxxxxxxxxxxxxxxxxxx' } })
+    fireEvent.submit(campoDaChave.closest('form')!)
+    fireEvent.click(await screen.findByRole('button', { name: 'Voltar para refazer a aula' }))
+    expect(onde()).toBe(preparado())
+    expect(guardados.ler(ID5)).toEqual(registro({ legenda: legenda5, nivel: 'estudante', momento: 'no-final' }))
+    expect(chamadas('/api/aula')).toHaveLength(0)
+    clicar('Refazer a aula')
+    await waitFor(() => expect(chamadas('/api/aula')).toHaveLength(1))
+    expect(chamadas('/api/aula')[0]!.corpo.refazer).toBe(true)
+  })
+
+  it.each(['Manter a atual', 'Cancelar'])('%s volta para onde a pessoa estava, sem criar cartões', async (nome) => {
+    guardar()
+    rotas['/api/aula'] = (p) => fluxo(p.sinal).resposta
+    abrir('/biblioteca')
+    irPara(preparado())
+    if (nome === 'Manter a atual') fireEvent.click(screen.getByRole('link', { name: nome }))
+    else {
+      clicar('Refazer a aula')
+      await waitFor(() => expect(chamadas('/api/aula')).toHaveLength(1))
+      clicar(nome)
+    }
+    await waitFor(() => expect(onde()).toBe('/biblioteca'))
+    expect(memoria.listar()).toEqual([])
+  })
+
+  it('aberta direto pelo endereço, Manter a atual vai ao início', () => {
+    window.history.replaceState(null, '', preparado())
+    esquecerOrigem()
+    guardar()
+    abrir(preparado())
+    fireEvent.click(screen.getByRole('link', { name: 'Manter a atual' }))
+    expect(onde()).toBe('/')
+    expect(memoria.listar()).toEqual([])
+  })
+
+  it.each(['Hub de ensino', 'Trocar de vídeo'])('durante a geração, "%s" pede confirmação antes de cancelar', async (nome) => {
+    guardar()
+    rotas['/api/aula'] = (p) => fluxo(p.sinal).resposta
+    abrir(preparado())
+    clicar('Refazer a aula')
+    await waitFor(() => expect(chamadas('/api/aula')).toHaveLength(1))
+    const sinal = chamadas('/api/aula')[0]!.sinal!
+    fireEvent.click(screen.getByRole('link', { name: nome }))
+    expect(onde()).toBe(preparado())
+    expect(sinal.aborted).toBe(false)
+    clicar('Continuar preparando')
+    expect(screen.queryByRole('button', { name: 'Sair e cancelar' })).toBeNull()
+    fireEvent.click(screen.getByRole('link', { name: nome }))
+    clicar('Sair e cancelar')
+    await waitFor(() => expect(onde()).toBe('/'))
+    expect(sinal.aborted).toBe(true)
+  })
+
+  it('apagado em outra aba durante a geração: avisa no fim e guarda a aula paga como nova', async () => {
+    guardar({ momentos: [{ id: 'm', t: 1, cenaId: null, nota: '', criadoEm: '2026' }] })
+    const f = fluxo()
+    rotas['/api/aula'] = () => f.resposta
+    abrir(preparado())
+    clicar('Refazer a aula')
+    await waitFor(() => expect(chamadas('/api/aula')).toHaveLength(1))
+    guardados.remover(ID5)
+    await f.enviar(pronta)
+    expect(await screen.findByText(/foi removido em outra aba/)).toBeTruthy()
+    expect(guardados.ler(ID5)).toMatchObject({ momentos: [], parouEm: 0 })
+  })
+
+  it('sem espaço, os cartões recomeçam quando a aula nova for guardada', async () => {
+    guardar()
+    localStorage.setItem(`hub:cartoes:v1:${ID5}`, JSON.stringify([cartao('velho')]))
+    const f = fluxo()
+    rotas['/api/aula'] = () => f.resposta
+    abrir(preparado())
+    clicar('Refazer a aula')
+    await waitFor(() => expect(chamadas('/api/aula')).toHaveLength(1))
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('cheio', 'QuotaExceededError')
+    })
+    await f.enviar(pronta)
+    expect(await screen.findByText(/Não deu para guardar/)).toBeTruthy()
+    expect(memoria.listar().map((c) => c.cartaoId)).toEqual(['velho'])
+    vi.mocked(Storage.prototype.setItem).mockRestore()
+    guardarOuManter(aulaEmMemoria(ID5)!)
+    expect(memoria.listar()).toEqual([])
   })
 })

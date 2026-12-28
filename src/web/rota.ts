@@ -14,7 +14,14 @@ function assinar(ouvinte: () => void) {
 
 export const useEndereco = () => useSyncExternalStore(assinar, () => window.location.pathname + window.location.search)
 
+/** A última tela que não é a preparação nem Conectar IA: para onde se volta ao desistir dali. */
+let origem: string | null = null
+export const telaDeOrigem = () => origem
+export const esquecerOrigem = () => void (origem = null)
+
 export function navegar(endereco: string, { substituir = false } = {}) {
+  const de = window.location.pathname + window.location.search
+  if (!/^\/(preparar\/|conectar)/.test(de)) origem = de
   window.history[substituir ? 'replaceState' : 'pushState'](null, '', endereco)
   window.dispatchEvent(new Event(NAVEGOU))
   document.documentElement.scrollTop = 0

@@ -452,3 +452,18 @@ describe('Assistir', () => {
     expect(salvo().momentos[0]!.nota).toBe('')
   })
 })
+
+describe('cartões no fim, escrevendo', () => {
+  it('se não deu para guardar, avisa sem levar a pessoa embora', () => {
+    abrir()
+    noSegundo(140)
+    clicar('Salvar momento')
+    act(() => screen.getByRole('textbox', { name: 'Anotação (opcional)' }).focus())
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('cheio', 'QuotaExceededError')
+    })
+    estado('fim')
+    expect(screen.getByText(/os cartões/)).toBeTruthy()
+    vi.mocked(Storage.prototype.setItem).mockRestore()
+  })
+})
