@@ -112,7 +112,7 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
-      if ((e.target as Element).closest('button, input, textarea, select, a, summary, [contenteditable]')) return
+      if (e.target instanceof Element && e.target.closest('button, input, textarea, select, a, summary, [contenteditable]')) return
       e.preventDefault()
       alternarAtual.current()
     }

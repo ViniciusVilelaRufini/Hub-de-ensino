@@ -99,10 +99,13 @@ describe('Assistir', () => {
     clicar('Tocar')
     expect(controle.tocar).toHaveBeenCalledTimes(1)
     fireEvent.keyDown(document.body, { code: 'Space', key: ' ' })
-    expect(controle.pausar).toHaveBeenCalledTimes(1)
+    // Um evento sem elemento como alvo também vale, em vez de derrubar o ouvinte.
+    fireEvent.keyDown(document, { code: 'Space', key: ' ' })
+    expect(controle.tocar).toHaveBeenCalledTimes(2)
+    estado('pausado')
     fireEvent.keyDown(botao('Tocar'), { code: 'Space', key: ' ' })
     fireEvent.keyDown(screen.getByRole('slider'), { code: 'Space', key: ' ' })
-    expect(controle.tocar).toHaveBeenCalledTimes(1)
+    expect(controle.tocar).toHaveBeenCalledTimes(2)
   })
 
   it('Fixar segura a cena; "Não entendi" também fixa', () => {
