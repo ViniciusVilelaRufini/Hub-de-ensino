@@ -3,7 +3,7 @@ import { WorkloadIdentityError } from '@anthropic-ai/sdk/lib/credentials/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FalhaIA } from '../gerar'
 import { z } from 'zod'
-import { chamarClaude, perguntarClaude, curtoClaude, testarClaude } from './claude'
+import { explicarClaude, chamarClaude, perguntarClaude, curtoClaude, testarClaude } from './claude'
 
 const legenda = {
   videoId: 'abcdefghijk',
@@ -262,5 +262,16 @@ describe('perguntarClaude', () => {
     const r = await perguntarClaude(null, criar)(pedido)
     expect(r).toMatchObject({ uso: { entrada: 30, saida: 3 }, buscas: 2, paginas: [{ url: 'https://a.example/1' }] })
     expect(pedidos[1].messages[1]).toEqual({ role: 'assistant', content: parte.content })
+  })
+})
+
+describe('explicarClaude', () => {
+  it('uma chamada no formato, sem ferramenta nenhuma', async () => {
+    const pedidos: any[] = []
+    const criar = () => ({ beta: { messages: { create: async (p: object) => (pedidos.push(p), { content: [{ type: 'text', text: '{}' }], stop_reason: 'end_turn', usage: { input_tokens: 3, output_tokens: 4 } }) } } }) as never
+    expect(await explicarClaude('sk-ant-x', criar)('PEDIDO')).toEqual({ stopReason: 'end_turn', texto: '{}', uso: { entrada: 3, saida: 4 } })
+    expect(pedidos).toHaveLength(1)
+    expect(pedidos[0]).not.toHaveProperty('tools')
+    expect(pedidos[0]).toMatchObject({ messages: [{ role: 'user', content: 'PEDIDO' }], output_config: { format: { type: 'json_schema' } } })
   })
 })

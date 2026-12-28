@@ -11,7 +11,7 @@ import { rodape } from './rodape'
 export const AVISO_DA_PERGUNTA =
   'Responder com a IA usa a sua conta de IA e é cobrado nela. O que já está guardado no hub sai de graça.'
 
-const FALHAS: Record<ErroAula, string> = {
+export const FALHAS: Record<ErroAula, string> = {
   'sem-conexao': 'Nenhuma IA conectada.',
   'sem-acesso': 'A IA recusou o acesso. Confira a conexão em Conectar IA.',
   'sem-credito': 'A sua conta de IA está sem crédito. Adicione crédito no site do provedor e tente de novo.',
@@ -73,10 +73,31 @@ export function AvisoDeEmergencia({ pergunta }: { pergunta: string }) {
   )
 }
 
-const Custo = ({ valor }: { valor?: number }) =>
+export const Custo = ({ valor }: { valor?: number }) =>
   valor ? (
     <p className="custo-da-resposta">{`Este pedido custou cerca de US$ ${Math.max(valor, 0.01).toFixed(2).replace('.', ',')} na sua conta.`}</p>
   ) : null
+
+/** O texto da resposta, com cada ⟦n⟧ virando um link para a fonte n. */
+export function ComCitacoes({ texto, fontes }: { texto: string; fontes: { titulo: string; url: string }[] }) {
+  return texto.split(/⟦(\d+)⟧/).map((parte, i) => {
+    if (i % 2 === 0) return parte
+    const fonte = fontes[Number(parte) - 1]
+    return (
+      fonte && (
+        <a
+          key={i}
+          className="citacao"
+          href={fonte.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Fonte ${parte}: ${fonte.titulo}`}
+          title={fonte.titulo}
+        >{`[${parte}]`}</a>
+      )
+    )
+  })
+}
 
 const ORIGENS = { hub: 'Do seu hub', internet: 'Da internet', ia: 'Da IA, sem fonte' }
 
@@ -95,7 +116,9 @@ function Resposta({ resposta, nivel, custo, aoPedirDeNovo }: { resposta: Respost
             : 'Sem fonte que confirme: confira antes de usar.'}
         </p>
       )}
-      <p>{resposta.explicacao[nivel]}</p>
+      <p>
+        <ComCitacoes texto={resposta.explicacao[nivel]} fontes={fontes} />
+      </p>
       <DiagramaView diagrama={diagrama} movimento={{ tocando: true, pular: false }} />
       {resposta.glossario.map((g) => (
         <p key={g.termo} className="termo-achado">
@@ -105,7 +128,7 @@ function Resposta({ resposta, nivel, custo, aoPedirDeNovo }: { resposta: Respost
       {fontes.length > 0 && (
         <>
           <h4>Fontes</h4>
-          <ul className="fontes-da-resposta">
+          <ol className="fontes-da-resposta">
             {fontes.map((f) => (
               <li key={f.url}>
                 <a href={f.url} target="_blank" rel="noopener noreferrer">
@@ -114,7 +137,7 @@ function Resposta({ resposta, nivel, custo, aoPedirDeNovo }: { resposta: Respost
                 {'revista' in f ? <DadosDoArtigo artigo={f} /> : <span>{new URL(f.url).hostname}</span>}
               </li>
             ))}
-          </ul>
+          </ol>
         </>
       )}
       {resposta.videoId && <a href={`/assistir/${resposta.videoId}`}>Ver o vídeo</a>}

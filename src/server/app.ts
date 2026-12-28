@@ -12,6 +12,7 @@ import {
   type Legenda,
   type LinhaDaAula,
 } from '../shared/tipos'
+import { entenderArtigo } from './artigo'
 import { criarAcervo, type Acervo, type AcervoDeRespostas } from './acervo'
 import { responder } from './responder'
 import { semPergunta } from './etiquetas'
@@ -21,7 +22,7 @@ import { conferirVideo as conferirNoYoutube, lerLegenda as lerNoYoutube } from '
 import { custoEmDolares, PRECO_DA_PESQUISA } from './provedores/modelos'
 import { lerTranscricao } from './transcricao'
 import { buscarVideos as buscarNoYoutube } from './videos'
-import { buscarArtigos as buscarNasBases } from './artigos'
+import { buscarArtigos as buscarNasBases, type Artigo } from './artigos'
 
 const ContextoSchema = z
   .object({ videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/), cenaId: z.string().max(100).nullable() })
@@ -45,6 +46,8 @@ const NOMES_LOCAIS = ['localhost', '127.0.0.1']
 /** Uma legenda de muitas horas fica bem abaixo disto. */
 const MAXIMO_DE_LETRAS = 400_000
 const MAXIMO_DE_FALAS = 30_000
+/** Quantos artigos de pesquisas recentes ficam à mão para "Entender este artigo". */
+const MAXIMO_DE_CONHECIDOS = 300
 
 const siteConstruido = () => {
   const pasta = fileURLToPath(new URL('../../dist', import.meta.url))
@@ -73,6 +76,15 @@ export function criarApp(dep: Dependencias = {}) {
     site = siteConstruido(),
   } = dep
   const emAndamento = new Map<string, Geracao>()
+  /** Pelo endereço. O resumo que a IA lê é sempre o que a nossa busca trouxe, nunca um enviado pelo site. */
+  const conhecidos = new Map<string, Artigo>()
+  const lembrar = (artigos: Artigo[]) => {
+    for (const a of artigos) {
+      conhecidos.delete(a.url)
+      conhecidos.set(a.url, a)
+    }
+    while (conhecidos.size > MAXIMO_DE_CONHECIDOS) conhecidos.delete(conhecidos.keys().next().value!)
+  }
 
   function iniciar(chave: string, legenda: Legenda, chamar: Chamador, refazer: boolean): Geracao {
     const geracao: Geracao = { linhas: [], ouvintes: new Set(), parar: new AbortController(), terminou: false }
@@ -219,6 +231,24 @@ export function criarApp(dep: Dependencias = {}) {
     res.json(r.ok ? { ok: true, valor: r.valor, custo } : { ok: false, erro: r.erro, custo })
   })
 
+  /** Um artigo da pesquisa em português simples. Só com o clique: pode ser cobrado. */
+  app.post('/api/artigo/entender', soDoSite, async (req, res) => {
+    const { url } = campos(req)
+    if (typeof url !== 'string') return recusar(res, 400, 'pedido-invalido')
+    const artigo = conhecidos.get(url)
+    // O servidor reiniciou, ou o endereço não veio de uma pesquisa daqui.
+    if (!artigo?.resumo) return void res.json({ ok: false, erro: 'artigo-desconhecido' })
+
+    const parar = new AbortController()
+    res.on('close', () => parar.abort())
+    const chamar = await conexoes.chamarAtiva()
+    if (!chamar) return void res.json({ ok: false, erro: 'sem-conexao' })
+    if (parar.signal.aborted) return
+    const r = await entenderArtigo(artigo, chamar.explicar, parar.signal)
+    const custo = r.uso ? (custoEmDolares(chamar.modelo, r.uso) ?? undefined) : undefined
+    res.json(r.ok ? { ok: true, valor: r.valor, custo } : { ok: false, erro: r.erro, custo })
+  })
+
   /** A pergunta de uma pesquisa, ou nulo (e o pedido já recusado). */
   const pergunta = (req: Request, res: Response): string | null => {
     // Um GET de outro site (uma imagem, por exemplo) não traz `Origin`: o navegador diz de onde veio aqui.
@@ -264,7 +294,8 @@ export function criarApp(dep: Dependencias = {}) {
     const termo = semPergunta(q)
     const r = await buscarArtigos({ pt: termo, en: termo }, 10)
     if (!r.ok) return void res.json(r)
-    const valor = r.valor.map(({ id, titulo, revista, ano, url, tipo, gratuito }) => ({ id, titulo, revista, ano, url, tipo, gratuito }))
+    lembrar(r.valor)
+    const valor = r.valor.map(({ id, titulo, revista, ano, url, tipo, gratuito, resumo }) => ({ id, titulo, revista, ano, url, tipo, gratuito, temResumo: !!resumo }))
     res.json({ ok: true, valor, incompleto: r.incompleto })
   })
 

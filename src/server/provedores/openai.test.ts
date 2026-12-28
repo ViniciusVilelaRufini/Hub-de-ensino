@@ -2,7 +2,7 @@ import OpenAI from 'openai'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FalhaIA } from '../gerar'
 import { z } from 'zod'
-import { chamarOpenAI, curtoOpenAI, formatoDaAula, perguntarOpenAI, testarOpenAI } from './openai'
+import { chamarOpenAI, curtoOpenAI, formatoDaAula, perguntarOpenAI, testarOpenAI, explicarOpenAI } from './openai'
 
 const legenda = {
   videoId: 'abcdefghijk',
@@ -220,5 +220,15 @@ describe('perguntarOpenAI', () => {
     [{ ...resposta, output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'não' }] }] }, 'refusal'],
   ])('fim %#', async (r, fim) => {
     expect((await perguntarOpenAI('sk-teste', cliente(r).criar)(pedido)).stopReason).toBe(fim)
+  })
+})
+
+describe('explicarOpenAI', () => {
+  it('uma chamada no formato, sem ferramenta nenhuma', async () => {
+    const pedidos: any[] = []
+    const criar = () => ({ responses: { create: async (p: object) => (pedidos.push(p), { status: 'completed', output_text: '{}', usage: uso, output: [] }) } }) as never
+    expect(await explicarOpenAI('sk-x', criar)('PEDIDO')).toEqual({ stopReason: 'end_turn', texto: '{}', uso: { entrada: 10, saida: 20 } })
+    expect(pedidos[0]).not.toHaveProperty('tools')
+    expect(pedidos[0]).toMatchObject({ input: 'PEDIDO', store: false, text: { format: { type: 'json_schema', strict: true } } })
   })
 })

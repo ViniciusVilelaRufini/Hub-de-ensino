@@ -53,6 +53,7 @@ COMO RESPONDER
 - Escreva em português do Brasil.
 - Pesquise na internet quando precisar confirmar, no máximo ${MAXIMO_DE_PESQUISAS} vezes. Prefira órgãos públicos, universidades, sociedades científicas e revistas científicas.
 - "curioso": sem jargão, curto. "estudante": com os termos técnicos, um pouco mais completo. Só texto simples, sem links nem marcação.
+- Única exceção, só em "explicacao": depois da frase que uma página da pesquisa sustenta, escreva [[endereço exato da página]].
 - Nenhuma área é o padrão: identifique a da pergunta e preencha "materia".
 - Em assunto com mais de uma interpretação, apresente as principais sem tomar partido.
 - Só afirme o que as fontes ou o conhecimento consolidado sustentam; diga quando não se sabe.
@@ -120,11 +121,10 @@ function fontesDe(artigos: Artigo[], paginas: Pagina[], ids: string[], usadas: s
   const citados: unknown[] = artigos
     .filter((a) => ids.includes(a.id))
     .map(({ id, titulo, revista, ano, url, tipo }) => ({ id, titulo, revista, ano, url, tipo }))
-  const pedidas = new Set(usadas.map(endereco))
-  const achadas = paginas.flatMap((p) => {
-    const url = endereco(p.url)
-    return url && pedidas.has(url) ? [{ titulo: limpo(p.titulo).slice(0, 300) || new URL(url).hostname, url }] : []
-  })
+  const daPesquisa = new Map(paginas.map((p) => [endereco(p.url), p.titulo]))
+  const achadas = [...new Set(usadas.map(endereco))].flatMap((url) =>
+    url && daPesquisa.has(url) ? [{ titulo: limpo(daPesquisa.get(url)!).slice(0, 300) || new URL(url).hostname, url }] : [],
+  )
   const vistas = new Set<string>()
   return [...citados, ...achadas].flatMap((f) => {
     const lida = FonteDaRespostaSchema.safeParse(f)
@@ -133,6 +133,42 @@ function fontesDe(artigos: Artigo[], paginas: Pagina[], ids: string[], usadas: s
     return [lida.data]
   })
 }
+
+/** As formas em que um endereço aparece dentro de um texto: a nossa marca e as que os modelos usam. */
+const MARCA = /\[\[\s*(https?:\/\/[^\]\s]+)\s*\]\]|\(\[[^\]]*\]\((https?:\/\/[^)\s]+)\)\)|\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)|https?:\/\/[^\s)\]]+/g
+
+/** Os endereços citados num texto, na ordem. */
+const citados = (texto: string) =>
+  [...texto.matchAll(MARCA)].flatMap(([, marca, entreParenteses, , link]) => marca ?? entreParenteses ?? link ?? [])
+
+/** Troca cada endereço pelo número da fonte (⟦n⟧); o que não é fonte sai do texto. */
+function comNumeros(texto: string, numeros: ReadonlyMap<string, number> = new Map()): string {
+  const numero = (url?: string) => {
+    const n = url && numeros.get(endereco(url) ?? '')
+    return n ? `⟦${n}⟧` : ''
+  }
+  return (
+    texto
+      // Os colchetes do hub são só dele.
+      .replace(/[⟦⟧]/g, '')
+      .replace(MARCA, (_, marca?: string, entreParenteses?: string, nome?: string, link?: string) =>
+        nome === undefined ? numero(marca ?? entreParenteses) : `${nome}${numero(link)}`,
+      )
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/ +([.,;:!?])/g, '$1')
+      .trim()
+  )
+}
+
+/** Tira endereços de todo o resto da resposta: diagrama, termos, cartões e título. */
+const semEnderecos = <T>(valor: T): T =>
+  typeof valor === 'string'
+    ? (comNumeros(valor) as T)
+    : Array.isArray(valor)
+      ? (valor.map(semEnderecos) as T)
+      : valor && typeof valor === 'object'
+        ? (Object.fromEntries(Object.entries(valor).map(([c, v]) => [c, semEnderecos(v)])) as T)
+        : valor
 
 async function artigosSobre(pergunta: string, buscar: typeof buscarArtigos, sinal?: AbortSignal): Promise<Artigo[]> {
   try {
@@ -203,10 +239,19 @@ export async function responder(
     return falhar('resposta-invalida')
 
   const { artigoIds, fontesUsadas, diagrama, ...texto } = lida
-  const fontes = fontesDe(artigos, resposta.paginas, artigoIds, fontesUsadas)
+  const { curioso, estudante } = texto.explicacao
+  const fontes = fontesDe(artigos, resposta.paginas, artigoIds, [...citados(curioso), ...citados(estudante), ...fontesUsadas])
+  const numeros = new Map(fontes.map((f, i) => [f.url, i + 1]))
+  // Quem usa a internet mostra a citação no texto: sem marca da IA, as páginas vão no fim.
+  const noFim = fontes.map((f, i) => ('revista' in f ? '' : `⟦${i + 1}⟧`)).join('')
+  const citar = (t: string) => {
+    const limpo = comNumeros(t, numeros)
+    return limpo.includes('⟦') || !noFim ? limpo : `${limpo} ${noFim}`
+  }
   const valor: RespostaEstudo = {
-    ...texto,
-    diagrama: { curioso: conferirDiagrama(diagrama.curioso), estudante: conferirDiagrama(diagrama.estudante) },
+    ...semEnderecos(texto),
+    explicacao: { curioso: citar(curioso), estudante: citar(estudante) },
+    diagrama: semEnderecos({ curioso: conferirDiagrama(diagrama.curioso), estudante: conferirDiagrama(diagrama.estudante) }),
     fontes,
     origem: fontes.length ? 'internet' : 'ia',
     emergencia,

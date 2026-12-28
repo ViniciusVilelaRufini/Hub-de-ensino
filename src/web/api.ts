@@ -1,5 +1,5 @@
 // As chamadas ao servidor do hub. Quando ele não responde como esperado, lançam `SemServidor`.
-import { RespostaEstudoSchema, type Contexto, type RespostaEstudo } from '../shared/tipos'
+import { ArtigoExplicadoSchema, RespostaEstudoSchema, type ArtigoExplicado, type Contexto, type RespostaEstudo } from '../shared/tipos'
 import type { Aula, Conexao, ErroAula, ErroIA, ErroLegenda, Etapa, Legenda, LinhaDaAula, Provedor, Resultado, Uso } from '../shared/tipos'
 
 export class SemServidor extends Error {}
@@ -145,4 +145,15 @@ export async function perguntar(pergunta: string, contexto: Contexto, deNovo: bo
 /** Pede ao servidor para esquecer a aula pronta e os temas de um vídeo removido. */
 export async function esquecerNoServidor(videoId: string): Promise<void> {
   await pedir(`/api/acervo/${videoId}`, {}, undefined, 'DELETE')
+}
+
+export type FimDoArtigo = ({ ok: true; valor: ArtigoExplicado } | { ok: false; erro: ErroAula | 'artigo-desconhecido' }) & { custo?: number }
+
+export async function entenderArtigo(url: string, sinal: AbortSignal): Promise<FimDoArtigo> {
+  const dados = await json(await pedir('/api/artigo/entender', { url }, sinal))
+  if (dados?.ok === true) {
+    const lida = ArtigoExplicadoSchema.safeParse(dados.valor)
+    if (lida.success) return { ok: true, valor: lida.data, custo: dados.custo }
+  } else if (dados?.ok === false && typeof dados.erro === 'string' && dados.erro !== 'falha') return dados
+  throw new SemServidor()
 }

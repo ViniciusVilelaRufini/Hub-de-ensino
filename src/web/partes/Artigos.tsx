@@ -1,10 +1,11 @@
 // Os artigos científicos sobre uma pergunta. O que vem das bases é texto de fora: só texto.
 import type { FonteArtigo } from '../../shared/tipos'
+import { EntenderArtigo } from './EntenderArtigo'
 import { DadosDoArtigo, TituloDoArtigo } from './Fontes'
 import { Secao, useParte } from './Parte'
 
 export function Artigos({ texto, vez }: { texto: string; vez?: number }) {
-  const parte = useParte<FonteArtigo & { gratuito: boolean }>('artigos', texto, vez)
+  const parte = useParte<FonteArtigo & { gratuito: boolean; temResumo?: boolean }>('artigos', texto, vez)
   return (
     <Secao nome="Artigos">
       {parte === null ? (
@@ -20,6 +21,7 @@ export function Artigos({ texto, vez }: { texto: string; vez?: number }) {
               <TituloDoArtigo artigo={a} />
               <DadosDoArtigo artigo={a} />
               {a.gratuito && <span className="gratuito">Acesso gratuito</span>}
+              {a.temResumo && <EntenderArtigo url={a.url} semRevisao={a.tipo === 'sem-revisao-por-pares'} />}
             </li>
           ))}
         </ul>

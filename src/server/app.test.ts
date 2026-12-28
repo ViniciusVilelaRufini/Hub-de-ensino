@@ -481,7 +481,7 @@ describe('pesquisa de artigos', () => {
     await abrir({ buscarArtigos })
     const r = await pedir(`/api/pesquisa/artigos?q=${encodeURIComponent('O que é a fotossíntese?')}`)
     expect(buscarArtigos).toHaveBeenCalledWith({ pt: 'fotossíntese', en: 'fotossíntese' }, 10)
-    expect(JSON.parse(r.texto)).toEqual({ ok: true, valor: [artigo] })
+    expect(JSON.parse(r.texto)).toEqual({ ok: true, valor: [{ ...artigo, temResumo: true }] })
   })
 
   it.each([
@@ -565,5 +565,39 @@ describe('POST /api/pergunta', () => {
   it('exige a origem do site', async () => {
     await subir()
     expect((await pedir('/api/pergunta', { corpo, semOrigem: true })).status).toBe(403)
+  })
+})
+
+describe('POST /api/artigo/entender', () => {
+  const artigo = { id: 'x', titulo: 'T', revista: 'R', ano: 2024, url: 'https://doi.org/10.1/x', tipo: 'estudo', resumo: 'RESUMO SECRETO', doi: null, gratuito: true, citacoes: 0 }
+  const explicado = JSON.stringify({ titulo: 'T em português', materia: 'biologia', estudado: 'a', encontrado: 'b', limitacoes: '' })
+  const explicar = vi.fn(async (_p: string) => ({ stopReason: 'end_turn', texto: explicado, uso: { entrada: 1000, saida: 2000 } }))
+  const subir = (conectada = true) =>
+    abrir({
+      buscarArtigos: async () => ({ ok: true, valor: [artigo, { ...artigo, id: 'y', url: 'https://doi.org/10.1/y', resumo: '' }] as never }),
+      conexoes: { ...conexoes, chamarAtiva: async () => (conectada ? (Object.assign(vi.fn(), { modelo: 'claude-opus-5-6', provedor: 'claude' as const, explicar }) as never) : null) },
+    })
+  const entender = async (url: string, extra: object = {}) => pedir('/api/artigo/entender', { corpo: { url }, ...extra })
+
+  it('só explica um artigo que a busca trouxe, com o resumo guardado no servidor', async () => {
+    explicar.mockClear()
+    await subir()
+    expect(JSON.parse((await entender(artigo.url)).texto)).toEqual({ ok: false, erro: 'artigo-desconhecido' })
+    const lista = (await pedir('/api/pesquisa/artigos?q=sono')).texto
+    expect(lista).not.toContain('RESUMO SECRETO')
+    expect(JSON.parse(lista).valor.map((a: { temResumo: boolean }) => a.temResumo)).toEqual([true, false])
+    const r = JSON.parse((await entender(artigo.url)).texto)
+    expect(r).toMatchObject({ ok: true, valor: { titulo: 'T em português' } })
+    expect(r.custo).toBeCloseTo((1000 * 4 + 2000 * 20) / 1e6)
+    expect(explicar.mock.calls[0]![0]).toContain('RESUMO SECRETO')
+    expect(JSON.parse((await entender('https://doi.org/10.1/y')).texto).ok).toBe(false)
+    expect(explicar).toHaveBeenCalledTimes(1)
+  })
+
+  it('sem IA conectada avisa; sem a origem do site recusa', async () => {
+    await subir(false)
+    await pedir('/api/pesquisa/artigos?q=sono')
+    expect(JSON.parse((await entender(artigo.url)).texto)).toEqual({ ok: false, erro: 'sem-conexao' })
+    expect((await entender(artigo.url, { semOrigem: true })).status).toBe(403)
   })
 })

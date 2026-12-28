@@ -1,6 +1,8 @@
 import OpenAI, { type ClientOptions } from 'openai'
 import { zodTextFormat } from 'openai/helpers/zod'
 import type { z } from 'zod'
+import { ArtigoExplicadoSchema } from '../../shared/tipos'
+import { INSTRUCOES_DO_ARTIGO, type ExplicarIA } from '../artigo'
 import { AulaPedidaSchema } from '../conferir'
 import type { ChamarCurto } from '../assuntos'
 import { FalhaIA, type ChamarIA, type ErroIA, type Uso } from '../gerar'
@@ -155,6 +157,36 @@ export const perguntarOpenAI =
       const fim =
         recusou || motivo === 'content_filter' ? 'refusal' : r.status === 'incomplete' ? 'max_tokens' : 'end_turn'
       return { stopReason: fim, texto: r.output_text, uso: usoDe(r.usage), paginas, buscas }
+    } catch (erro) {
+      if (erro instanceof FalhaIA) throw erro
+      registrar(erro)
+      throw new FalhaIA(tipoDoErro(erro))
+    }
+  }
+
+/** Explica um artigo a partir do resumo: sem ferramentas. */
+export const explicarOpenAI =
+  (chave: string, criar: CriarCliente = criarCliente): ExplicarIA =>
+  async (pedido, sinal) => {
+    try {
+      const { type, name, strict, schema } = zodTextFormat(ArtigoExplicadoSchema, 'artigo')
+      const r = await criar(opcoesDoCliente(chave)).responses.create(
+        {
+          model: MODELO_OPENAI,
+          instructions: INSTRUCOES_DO_ARTIGO,
+          input: pedido,
+          text: { format: { type, name, strict, schema } },
+          reasoning: { effort: 'medium' },
+          max_output_tokens: 8000,
+          store: false,
+        },
+        { signal: sinal },
+      )
+      if (r.status === 'failed') throw new FalhaIA(tipoDoCodigo(r.error?.code), usoDe(r.usage))
+      const recusou = (r.output ?? []).some((i) => i.type === 'message' && i.content.some((p) => p.type === 'refusal'))
+      const motivo = r.incomplete_details?.reason
+      const fim = recusou || motivo === 'content_filter' ? 'refusal' : r.status === 'incomplete' ? 'max_tokens' : 'end_turn'
+      return { stopReason: fim, texto: r.output_text, uso: usoDe(r.usage) }
     } catch (erro) {
       if (erro instanceof FalhaIA) throw erro
       registrar(erro)

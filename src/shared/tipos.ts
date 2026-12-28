@@ -207,6 +207,17 @@ export const RespostaEstudoSchema = z.object({
   videoId: z.string().optional(),
 })
 
+/** Um artigo explicado em português simples, só a partir do resumo dele. */
+export const ArtigoExplicadoSchema = z.object({
+  titulo: z.string(),
+  materia: AreaSchema,
+  estudado: z.string(),
+  encontrado: z.string(),
+  /** Vazio quando o resumo não declara nenhuma. */
+  limitacoes: z.string(),
+})
+export type ArtigoExplicado = z.infer<typeof ArtigoExplicadoSchema>
+
 export type FonteDaResposta = z.infer<typeof FonteDaRespostaSchema>
 export type RespostaEstudo = z.infer<typeof RespostaEstudoSchema>
 export type Contexto = { videoId: string; cenaId: string | null } | null

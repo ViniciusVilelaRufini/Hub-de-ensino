@@ -2,6 +2,8 @@ import Anthropic, { type ClientOptions } from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 // O SDK não exporta este erro na raiz.
 import { WorkloadIdentityError } from '@anthropic-ai/sdk/lib/credentials/types'
+import { ArtigoExplicadoSchema } from '../../shared/tipos'
+import { INSTRUCOES_DO_ARTIGO, type ExplicarIA } from '../artigo'
 import { AulaPedidaSchema } from '../conferir'
 import type { z } from 'zod'
 import type { ChamarCurto } from '../assuntos'
@@ -125,6 +127,33 @@ export const perguntarClaude =
     } catch (erro) {
       registrar(erro)
       throw new FalhaIA(tipoDoErro(erro), uso.entrada ? uso : undefined)
+    }
+  }
+
+/** Explica um artigo a partir do resumo: sem ferramentas. */
+export const explicarClaude =
+  (chave: string | null, criar: CriarCliente = criarCliente): ExplicarIA =>
+  async (pedido, sinal) => {
+    try {
+      const { type, schema } = zodOutputFormat(ArtigoExplicadoSchema)
+      const mensagem = await criar(opcoesDoCliente(chave)).beta.messages.create(
+        {
+          model: MODELO_CLAUDE,
+          max_tokens: 8000,
+          thinking: { type: 'adaptive' },
+          output_config: { effort: 'medium', format: { type, schema } },
+          betas: ['server-side-fallback-2026-07-01'],
+          fallbacks: 'default',
+          system: INSTRUCOES_DO_ARTIGO,
+          messages: [{ role: 'user', content: pedido }],
+        },
+        { signal: sinal },
+      )
+      const texto = mensagem.content.map((b) => (b.type === 'text' ? b.text : '')).join('')
+      return { stopReason: mensagem.stop_reason, texto, uso: usoDe(mensagem.usage) }
+    } catch (erro) {
+      registrar(erro)
+      throw new FalhaIA(tipoDoErro(erro))
     }
   }
 

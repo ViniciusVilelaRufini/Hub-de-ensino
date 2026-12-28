@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { aulaRevolucao } from '../shared/exemplos'
+import { aulaParada, aulaRevolucao } from '../shared/exemplos'
 import { criarAcervo } from './acervo'
 import type { Artigo } from './artigos'
 import { FalhaIA } from './gerar'
@@ -81,10 +81,12 @@ describe('responder', () => {
     const gratis = await perguntar(q, null)
     expect(gratis).toMatchObject({ ok: true, valor: { origem: 'hub', videoId: 'bbbbbbbbbbb', titulo: temas[0] } })
     const chamar = ia()
-    await perguntar(temas.join(' e '), chamar, { deNovo: true, contexto: { videoId: 'bbbbbbbbbbb', cenaId: null } })
+    await acervo.guardar(aulaParada, { ...legenda, videoId: 'ddddddddddd' })
+    const todos = [...temas, ...aulaParada.cenas.map((c) => c.titulo.estudante)]
+    expect((await acervo.buscar(todos.join(' e '), 20)).length).toBeGreaterThan(5)
+    await perguntar(todos.join(' e '), chamar, { deNovo: true, contexto: { videoId: 'bbbbbbbbbbb', cenaId: null } })
     const { trechos } = chamar.mock.calls[0]![0]
-    expect(trechos.length).toBeGreaterThan(0)
-    expect(trechos.length).toBeLessThanOrEqual(5)
+    expect(trechos).toHaveLength(5)
   })
 
   it('emergência é marcada sem depender da IA', async () => {
@@ -113,5 +115,32 @@ describe('responder', () => {
     await acervo.esquecerVideo('ccccccccccc')
     await perguntar('dúvida do vídeo', chamar, { contexto })
     expect(chamar).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('citações no texto', () => {
+  const com = (curioso: string, estudante: string, fontesUsadas: string[] = []) =>
+    ia({ ...corpo, artigoIds: [], fontesUsadas, explicacao: { curioso, estudante }, glossario: [{ termo: 'juro', significado: 'preço [[https://www.gov.br/outra]]' }] })
+
+  it('a marca de uma página da pesquisa vira o número da fonte; a inventada some', async () => {
+    const r = await perguntar(
+      'citar um',
+      com(
+        'Rende juro [[https://www.bcb.gov.br/juros]]. Outra [[https://inventada.example/x]] frase ([gov](https://www.gov.br/outra)).',
+        'Sem marca https://solto.example aqui [link](http://sem-https.example/a).',
+      ),
+    )
+    if (!r.ok) throw new Error(r.erro)
+    expect(r.valor.fontes.map((f) => f.url)).toEqual(['https://www.bcb.gov.br/juros', 'https://www.gov.br/outra'])
+    expect(r.valor.explicacao.curioso).toBe('Rende juro ⟦1⟧. Outra frase ⟦2⟧.')
+    // Um texto sem marca nenhuma, numa resposta da internet, leva todas as páginas no fim.
+    expect(r.valor.explicacao.estudante).toBe('Sem marca aqui link. ⟦1⟧⟦2⟧')
+    expect(r.valor.glossario[0]!.significado).toBe('preço')
+    expect(r.valor.origem).toBe('internet')
+  })
+
+  it('o que a IA escreve com os colchetes do hub não vira citação', async () => {
+    const r = await perguntar('citar dois', com('Veja ⟦1⟧ isto', 'ok'))
+    expect(r.ok && r.valor.explicacao.curioso).toBe('Veja 1 isto')
   })
 })
