@@ -24,6 +24,7 @@
 - Duas IAs, à escolha da pessoa: Claude (`claude-opus-5-6`, que exige retenção de dados por 30 dias) e OpenAI (modelo principal da documentação oficial no dia da construção).
 - Diagramas, mapa, explicações e anotações são animados conforme a seção "Animações" da especificação: construção por partes em até 4 s, só `transform`, `opacity` e traço de SVG, pausa junto com o vídeo, "Ver de novo" e estado final com `prefers-reduced-motion`.
 - Ordem de execução (o usuário quer ver as telas cedo): 1, 2, 6, 8, 9, 3, 3B, 3C, 5, 7, 7B, 3D, 4, 10, 10B, 10C, 10D, 10E, 10G, 10F, 11, 12.
+- A pessoa nunca escolhe a área do conteúdo: o sistema identifica (`aula.materia`) e a tela só mostra "Assunto identificado: …".
 - Testes automáticos nunca chamam a IA nem o YouTube.
 - Construção contínua (pedido do usuário em 28/12/2026): não parar entre tarefas. A Tarefa 4 só é executada com os links e o ok do usuário para o gasto; enquanto isso, as Tarefas 5 a 12 seguem com as aulas de exemplo.
 - Toda tarefa que entrega tela ou rota (5, 7 a 12) também é testada no site aberto em `127.0.0.1`, com o Playwright: cada função nova, erros do console, teclado e as larguras 1280 e 1920. Nenhum desses testes gera aula com a IA paga.

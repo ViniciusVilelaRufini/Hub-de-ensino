@@ -96,6 +96,12 @@ A pessoa escolhe quem prepara as aulas, Claude ou OpenAI, em uma tela "Conectar 
 - Sem IA conectada, "Começar" leva a essa tela. Vídeos já estudados continuam abrindo.
 - A aula guarda qual IA a preparou.
 
+### Assunto identificado pelo sistema (pedido em 28/12/2026)
+- A pessoa nunca escolhe a área (saúde, matemática, história...). Ela cola o link ou pesquisa, e o sistema identifica a área e o assunto pelo que é falado no vídeo.
+- A tela mostra o resultado como informação, por exemplo "Assunto identificado: História · Revolução Industrial", nunca como botão de escolha nem como passo antes da aula.
+- Se a identificação errar, a pessoa pode corrigir depois, em Refazer a aula. Isso é opcional.
+- Na biblioteca, a área aparece como filtro do que já foi salvo. É uma forma de achar aulas, não uma pergunta.
+
 ### 9. Entender na hora (aprovado em 28/12/2026)
 - **Não entendi:** troca a explicação da cena por outra, mais simples ou com um exemplo. Já vem pronta com a aula. O botão alterna com a explicação original. Usar o botão fixa a cena, para o texto não sumir durante a leitura.
 - **Termos clicáveis:** palavras do glossário da aula ficam sublinhadas nas explicações. Um clique, ou Enter, abre o significado em um cartão pequeno, que nunca cobre o vídeo.
