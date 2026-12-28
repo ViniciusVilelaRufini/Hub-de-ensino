@@ -6,9 +6,24 @@ import { abrirCanal, type Comando, type Estado } from '../canal'
 const A_CADA_MS = 250
 const CONFERIR_MS = 500
 
+/** Uma por aba e por vídeo; sobrevive a recarregar a aba. */
+function sessaoDaAba(videoId: string): string {
+  const chave = `hub:sessao:${videoId}`
+  const nova = Math.random().toString(36).slice(2, 10)
+  try {
+    const guardada = sessionStorage.getItem(chave)
+    if (guardada) return guardada
+    sessionStorage.setItem(chave, nova)
+  } catch {
+    // Sem armazenamento, vale até recarregar.
+  }
+  return nova
+}
+
 export function useSegundaJanela(videoId: string, estado: Estado, aoComando: (c: Comando) => void) {
   const [janela, setJanela] = useState<Window | null>(null)
   const [bloqueada, setBloqueada] = useState(false)
+  const [sessao] = useState(() => sessaoDaAba(videoId))
   const atual = useRef({ estado, aoComando, janela })
   atual.current = { estado, aoComando, janela }
 
@@ -18,7 +33,7 @@ export function useSegundaJanela(videoId: string, estado: Estado, aoComando: (c:
   }
 
   useEffect(() => {
-    const canal = abrirCanal(videoId)
+    const canal = abrirCanal(videoId, sessao)
     const publicar = () => canal.publicar(atual.current.estado)
     canal.aoComando((c) => {
       if (c.tipo === 'ola') return publicar()
@@ -26,11 +41,15 @@ export function useSegundaJanela(videoId: string, estado: Estado, aoComando: (c:
       atual.current.aoComando(c)
     })
     const id = setInterval(publicar, A_CADA_MS)
+    // Fechar ou sair do vídeo avisa a outra janela na hora.
+    window.addEventListener('pagehide', canal.despedir)
     return () => {
       clearInterval(id)
+      window.removeEventListener('pagehide', canal.despedir)
+      canal.despedir()
       canal.fechar()
     }
-  }, [videoId])
+  }, [videoId, sessao])
 
   useEffect(() => {
     if (!janela) return
@@ -44,7 +63,7 @@ export function useSegundaJanela(videoId: string, estado: Estado, aoComando: (c:
     juntar,
     abrir() {
       // O nome repetido reaproveita a janela deste vídeo em vez de abrir outra.
-      const nova = window.open(`/paineis/${videoId}`, `hub-paineis-${videoId}`, 'popup,width=560,height=900')
+      const nova = window.open(`/paineis/${videoId}?s=${sessao}`, `hub-paineis-${videoId}-${sessao}`, 'popup,width=560,height=900')
       setBloqueada(!nova)
       setJanela(nova)
     },

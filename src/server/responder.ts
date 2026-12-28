@@ -98,7 +98,7 @@ export type DepsDaResposta = {
 }
 
 /**
- * Só o que com certeza não muda o sentido: maiúsculas, espaços e a pontuação do fim. Símbolos ficam
+ * Só o que com certeza não muda o sentido: maiúsculas de palavra comum, espaços e a pontuação do fim. Símbolos ficam
  * (π, C++, 2-2, 5!), e o expoente é marcado antes do NFKC para x² não virar x2.
  */
 const chaveDe = (pergunta: string) =>
@@ -106,11 +106,12 @@ const chaveDe = (pergunta: string) =>
     .replace(/[⁰¹²³⁴-⁹⁺-⁾ⁿⁱ]+/g, (e) => `^${e.normalize('NFKC')}`)
     .replace(/[₀-₎]+/g, (i) => `_${i.normalize('NFKC')}`)
     .normalize('NFKC')
-    .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim()
     // "!" depois de número, parêntese ou letra solta é fatorial.
     .replace(/(?:[?.…;,:\s]|(?<=\p{L}{2}[?!]*)!)+$/u, '')
+    // Palavra comum em maiúscula ("Como", "O que") vira minúscula; símbolos e unidades (Co, CO, mW, MW) ficam.
+    .replace(/\p{L}+/gu, (p, i: number) => (/^\p{Lu}\p{Ll}*$/u.test(p) && (i === 0 || p.length > 3) ? p.toLowerCase() : p))
 
 const doHub = (tema: Tema): Omit<RespostaEstudo, 'emergencia'> => ({
   titulo: tema.titulo,
@@ -152,40 +153,45 @@ function fontesDe(artigos: Artigo[], paginas: Pagina[], ids: string[], usadas: s
 }
 
 /** As formas em que um endereço aparece dentro de um texto: a nossa marca e as que os modelos usam. */
-const MARCA = /\[\[\s*(https?:\/\/[^\]\s]+)\s*\]\]|\(\[[^\]]*\]\((https?:\/\/[^)\s]+)\)\)|\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)|https?:\/\/[^\s)\]]+/g
+const MARCA =
+  /([ \t]*)(?:\[\[\s*(https?:\/\/[^\]\s]+)\s*\]\]|\(\[[^\]]*\]\((https?:\/\/[^)\s]+)\)\)|\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)|(?:https?:\/\/|\bwww\.)[^\s)\]]*[^\s)\].,;:!?])/g
 
 /** Os endereços citados num texto, na ordem. */
 const citados = (texto: string) =>
-  [...texto.matchAll(MARCA)].flatMap(([, marca, entreParenteses, , link]) => marca ?? entreParenteses ?? link ?? [])
+  [...texto.matchAll(MARCA)].flatMap(([, , marca, entreParenteses, , link]) => marca ?? entreParenteses ?? link ?? [])
 
-/** Troca cada endereço pelo número da fonte (⟦n⟧); o que não é fonte sai do texto. */
+/**
+ * Troca cada endereço pelo número da fonte (⟦n⟧); o que não é fonte sai do texto. Só mexe nos
+ * espaços de onde algo saiu.
+ */
 function comNumeros(texto: string, numeros: ReadonlyMap<string, number> = new Map()): string {
   const numero = (url?: string) => {
     const n = url && numeros.get(endereco(url) ?? '')
     return n ? `⟦${n}⟧` : ''
   }
-  return (
-    texto
-      // Os colchetes do hub são só dele.
-      .replace(/[⟦⟧]/g, '')
-      .replace(MARCA, (_, marca?: string, entreParenteses?: string, nome?: string, link?: string) =>
-        nome === undefined ? numero(marca ?? entreParenteses) : `${nome}${numero(link)}`,
-      )
-      .replace(/[ \t]{2,}/g, ' ')
-      .replace(/ +([.,;:!?])/g, '$1')
-      .trim()
-  )
+  let saiu = false
+  const limpo = texto
+    // Os colchetes do hub são só dele.
+    .replace(/[⟦⟧]/g, '')
+    .replace(MARCA, (_, antes: string, marca?: string, entreParenteses?: string, nome?: string, link?: string) => {
+      const posto = nome === undefined ? numero(marca ?? entreParenteses) : `${nome}${numero(link)}`
+      if (posto) return antes + posto
+      saiu = true
+      return ''
+    })
+  return saiu ? limpo.trim() : limpo
 }
 
-/** Tira endereços de todo o resto da resposta: diagrama, termos, cartões e título. */
-const semEnderecos = <T>(valor: T): T =>
-  typeof valor === 'string'
-    ? (comNumeros(valor) as T)
-    : Array.isArray(valor)
-      ? (valor.map(semEnderecos) as T)
-      : valor && typeof valor === 'object'
-        ? (Object.fromEntries(Object.entries(valor).map(([c, v]) => [c, semEnderecos(v)])) as T)
-        : valor
+/** Tira endereços da prosa. O código dos diagramas ("trecho" e "conta") fica como veio. */
+function semEnderecos<T>(valor: T): T {
+  if (typeof valor === 'string') return comNumeros(valor) as T
+  if (Array.isArray(valor)) return valor.map(semEnderecos) as T
+  if (!valor || typeof valor !== 'object') return valor
+  const { tipo, notas } = valor as { tipo?: unknown; notas?: { parte: string; comentario: string }[] }
+  if (tipo === 'conta') return valor
+  if (tipo === 'trecho') return { ...valor, notas: notas?.map((n) => ({ ...n, comentario: comNumeros(n.comentario) })) }
+  return Object.fromEntries(Object.entries(valor).map(([c, v]) => [c, semEnderecos(v)])) as T
+}
 
 async function artigosSobre(pergunta: string, buscar: typeof buscarArtigos, sinal?: AbortSignal): Promise<Artigo[]> {
   try {
@@ -242,7 +248,7 @@ export async function responder(
       sinal,
     )
   } catch (erro) {
-    if (erro instanceof FalhaIA && erro.uso) gasto = { uso: erro.uso }
+    if (erro instanceof FalhaIA && erro.uso) gasto = { uso: erro.uso, ...(erro.buscas && { buscas: erro.buscas }) }
     return falhar(erro instanceof FalhaIA ? erro.tipo : 'indisponivel')
   }
   gasto = { uso: resposta.uso, buscas: resposta.buscas }
@@ -262,12 +268,7 @@ export async function responder(
   const { curioso, estudante } = texto.explicacao
   const fontes = fontesDe(artigos, resposta.paginas, artigoIds, [...citados(curioso), ...citados(estudante), ...fontesUsadas])
   const numeros = new Map(fontes.map((f, i) => [f.url, i + 1]))
-  // Quem usa a internet mostra a citação no texto: sem marca da IA, as páginas vão no fim.
-  const noFim = fontes.map((f, i) => ('revista' in f ? '' : `⟦${i + 1}⟧`)).join('')
-  const citar = (t: string) => {
-    const limpo = comNumeros(t, numeros)
-    return limpo.includes('⟦') || !noFim ? limpo : `${limpo} ${noFim}`
-  }
+  const citar = (t: string) => comNumeros(t, numeros)
   const valor: RespostaEstudo = {
     ...semEnderecos(texto),
     explicacao: { curioso: citar(curioso), estudante: citar(estudante) },

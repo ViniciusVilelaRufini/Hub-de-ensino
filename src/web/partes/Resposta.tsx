@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AVISOS, avisoInteiro, emergenciaNa, pedeMetodo } from '../../shared/emergencia'
 import type { Contexto, ErroAula, Nivel, RespostaEstudo } from '../../shared/tipos'
-import { perguntar } from '../api'
+import { cancelarPedido, perguntar } from '../api'
 import { SEM_SERVIDOR } from '../telas/mensagens'
 import { DiagramaView } from './diagramas/DiagramaView'
 import { DadosDoArtigo } from './Fontes'
@@ -32,6 +32,8 @@ type Fase =
 export function usePergunta(contexto: Contexto) {
   const [fase, setFase] = useState<Fase>({ fase: 'nada' })
   const emCurso = useRef<AbortController | null>(null)
+  const enviada = useRef('')
+  // Sair da tela só deixa de esperar: o servidor termina e guarda o que já está sendo pago.
   useEffect(() => () => emCurso.current?.abort(), [])
 
   return {
@@ -41,6 +43,7 @@ export function usePergunta(contexto: Contexto) {
       if (emCurso.current) return
       const pedido = new AbortController()
       emCurso.current = pedido
+      enviada.current = pergunta
       setFase({ fase: 'enviando', pergunta })
       const chegou = (nova: Fase) => {
         if (pedido.signal.aborted) return
@@ -58,6 +61,7 @@ export function usePergunta(contexto: Contexto) {
       )
     },
     limpar() {
+      if (emCurso.current) cancelarPedido('pergunta', { pergunta: enviada.current, contexto })
       emCurso.current?.abort()
       emCurso.current = null
       setFase({ fase: 'nada' })
@@ -102,7 +106,7 @@ export function ComCitacoes({ texto, fontes }: { texto: string; fontes: { titulo
   })
 }
 
-const ORIGENS = { hub: 'Do seu hub', internet: 'Da internet', ia: 'Da IA, sem fonte' }
+const ORIGENS = { hub: 'Sobre este assunto, no seu hub', internet: 'Da internet', ia: 'Da IA, sem fonte' }
 
 /** Tudo o que vem da IA e da internet aparece só como texto. */
 function Resposta({ resposta, nivel, custo, aoPedirDeNovo }: { resposta: RespostaEstudo; nivel: Nivel; custo?: number; aoPedirDeNovo(): void }) {

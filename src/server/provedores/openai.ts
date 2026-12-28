@@ -122,7 +122,8 @@ export const perguntarOpenAI =
       )
       if (r.status === 'failed') {
         registrarFalha('OpenAI', 'response.failed', { codigo: r.error?.code, resposta: r.id })
-        throw new FalhaIA(tipoDoCodigo(r.error?.code), usoDe(r.usage))
+        const feitas = (r.output ?? []).filter((i) => i.type === 'web_search_call' && i.action?.type === 'search').length
+        throw new FalhaIA(tipoDoCodigo(r.error?.code), usoDe(r.usage), feitas || undefined)
       }
 
       // Os endereços vêm das pesquisas; o título, quando há, das citações.

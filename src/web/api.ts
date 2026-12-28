@@ -157,3 +157,8 @@ export async function entenderArtigo(url: string, sinal: AbortSignal): Promise<F
   } else if (dados?.ok === false && typeof dados.erro === 'string' && dados.erro !== 'falha') return dados
   throw new SemServidor()
 }
+
+/** O "Cancelar" de propósito: o servidor para o pedido à IA. Sair da tela não chama isto. */
+export const cancelarPedido = (o: 'pergunta' | 'artigo', corpo: object) =>
+  void pedir(`/api/${o}/cancelar`, corpo, new AbortController().signal).catch(() => {})
+

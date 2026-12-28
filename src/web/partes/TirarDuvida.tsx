@@ -1,5 +1,5 @@
 // "Tirar dúvida" ao lado da aula: primeiro a própria aula, de graça; depois o hub e a IA.
-import { avisoInteiro } from '../../shared/emergencia'
+import { avisoInteiro, pedeMetodo } from '../../shared/emergencia'
 import { useState, type FormEvent } from 'react'
 import type { Aula, Nivel } from '../../shared/tipos'
 import { buscarNasAulas, type Achado } from '../buscaNasAulas'
@@ -49,7 +49,7 @@ export function TirarDuvida({
     const achados = avisoInteiro(q) ? [] : buscarNasAulas(q, [{ videoId, titulo: '', aula, temTempos, momentos: [] }], 3).filter((a) => a.cena !== null)
     setNaAula(achados)
     // Numa emergência não se espera: a resposta segue, e o aviso já está na tela.
-    if (achados.length === 0) pergunta.enviar(q)
+    if (achados.length === 0 && !avisoInteiro(q)) pergunta.enviar(q)
   }
 
   return (
@@ -103,6 +103,12 @@ export function TirarDuvida({
           irPara={temTempos ? video.irPara : undefined}
           aoPerguntar={() => pergunta.enviar(enviada)}
         />
+      )}
+      {/* Num pedido de ajuda, a IA só com outro clique. */}
+      {naAula.length === 0 && pergunta.fase.fase === 'nada' && avisoInteiro(enviada) && !pedeMetodo(enviada) && (
+        <button type="button" className="botao-leve" onClick={() => pergunta.enviar(enviada)}>
+          Perguntar à IA
+        </button>
       )}
       <Andamento pergunta={pergunta} nivel={nivel} conectar="/conectar" />
     </section>

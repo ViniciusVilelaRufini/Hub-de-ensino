@@ -1,6 +1,6 @@
 // "Entender este artigo": um clique, um pedido pago. A IA lê só o resumo.
 import { useEffect, useRef, useState } from 'react'
-import { entenderArtigo, type FimDoArtigo } from '../api'
+import { cancelarPedido, entenderArtigo, type FimDoArtigo } from '../api'
 import { SEM_SERVIDOR } from '../telas/mensagens'
 import { Custo, FALHAS } from './Resposta'
 import { rodape } from './rodape'
@@ -28,6 +28,7 @@ export function EntenderArtigo({ url, semRevisao }: { url: string; semRevisao: b
     entenderArtigo(url, pedido.signal).then(chegou, () => chegou('servidor'))
   }
   const cancelar = () => {
+    if (emCurso.current) cancelarPedido('artigo', { url })
     emCurso.current?.abort()
     emCurso.current = null
     setFase('nada')

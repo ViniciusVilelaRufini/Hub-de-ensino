@@ -38,11 +38,15 @@ export class FalhaIA extends Error {
   readonly tipo: ErroIA
   readonly uso: Uso | undefined
 
-  constructor(tipo: ErroIA, uso?: Uso) {
+  /** Pesquisas já feitas quando falhou: também são cobradas. */
+  readonly buscas: number | undefined
+
+  constructor(tipo: ErroIA, uso?: Uso, buscas?: number) {
     super(`falha da IA: ${tipo}`)
     this.name = 'FalhaIA'
     this.tipo = tipo
     this.uso = uso
+    this.buscas = buscas
   }
 }
 
@@ -198,14 +202,19 @@ const reaproveitavel = (d: Aula['cenas'][number]['diagrama']['curioso']) => (d &
 const escolhido = (daAula: Aula['cenas'][number]['diagrama']['curioso'], doTema: Aula['cenas'][number]['diagrama']['curioso']) =>
   daAula && DE_UM_CASO_SO.has(daAula.tipo) ? daAula : (reaproveitavel(doTema) ?? daAula)
 
+/** Número de um caso ("são 3 passos", "100 por minuto") pode não valer no outro. */
+const semNumeros = (...textos: string[]) => textos.every((t) => !/\d/.test(t))
+const outroJeitoServe = ({ outroJeito }: Tema) => semNumeros(outroJeito.curioso, outroJeito.estudante)
+const cartoesQueServem = ({ cartoes }: Tema) => (semNumeros(...cartoes.flatMap((c) => [c.frente, c.verso])) ? cartoes : [])
+
 function oferecer(tema: Tema): TemaOferecido {
-  const { id, titulo, materia, resumo, diagrama, cartoes, naVidaReal } = tema
+  const { id, titulo, materia, resumo, diagrama, naVidaReal } = tema
   const tem = [
-    'outroJeito',
+    outroJeitoServe(tema) ? 'outroJeito' : null,
     materia !== 'saude' && naVidaReal ? 'naVidaReal' : null,
     reaproveitavel(diagrama.curioso) ? 'diagrama curioso' : null,
     reaproveitavel(diagrama.estudante) ? 'diagrama estudante' : null,
-    cartoes.length ? 'cartoes' : null,
+    cartoesQueServem(tema).length ? 'cartoes' : null,
   ].filter((p) => p !== null)
   return { id, titulo, materia, resumo, tem }
 }
@@ -224,7 +233,7 @@ function completar(aula: Aula, temaIds: unknown[], temas: Tema[]): { aula: Aula;
       return cena
     }
     usados.set(cena.id, tema)
-    const { curioso, estudante } = tema.outroJeito
+    const { curioso, estudante } = outroJeitoServe(tema) ? tema.outroJeito : { curioso: '', estudante: '' }
     return {
       ...cena,
       outroJeito: estudante || curioso ? { curioso: curioso || estudante, estudante: estudante || curioso } : cena.outroJeito,
@@ -236,7 +245,7 @@ function completar(aula: Aula, temaIds: unknown[], temas: Tema[]): { aula: Aula;
       },
     }
   })
-  const comCartoes = [...usados].filter(([, tema]) => tema.cartoes.length > 0)
+  const comCartoes = [...usados].filter(([, tema]) => cartoesQueServem(tema).length > 0)
   const substituidas = new Set(comCartoes.map(([cenaId]) => cenaId))
   const cartoes = [
     ...aula.cartoes.filter((c) => !substituidas.has(c.cenaId)),

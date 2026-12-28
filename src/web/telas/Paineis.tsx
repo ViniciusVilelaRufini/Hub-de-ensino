@@ -13,16 +13,24 @@ import { registroDoVideo } from '../registroPronto'
 const SILENCIO_MS = 3000
 
 export function JanelaDosPaineis({ videoId }: { videoId: string }) {
-  const [registro] = useState(() => registroDoVideo(videoId))
+  const [registro, setRegistro] = useState(() => registroDoVideo(videoId))
+  const [sessao] = useState(() => new URLSearchParams(window.location.search).get('s') ?? '')
   const [estado, setEstado] = useState<Estado | null>(null)
   const [fechada, setFechada] = useState(false)
   const canal = useRef<ReturnType<typeof abrirCanal> | null>(null)
 
   useEffect(() => {
-    const c = abrirCanal(videoId)
+    const c = abrirCanal(videoId, sessao)
     canal.current = c
     let ultimo = Date.now()
+    let versao: string | undefined
+    c.aoAdeus(() => setFechada(true))
     c.aoEstado((e) => {
+      // Aula refeita na outra janela: carrega a nova.
+      if (e.aula !== versao) {
+        versao = e.aula
+        setRegistro(registroDoVideo(videoId))
+      }
       ultimo = Date.now()
       setFechada(false)
       setEstado(e)
@@ -33,7 +41,7 @@ export function JanelaDosPaineis({ videoId }: { videoId: string }) {
       clearInterval(id)
       c.fechar()
     }
-  }, [videoId])
+  }, [videoId, sessao])
 
   if (!registro)
     return (
@@ -56,7 +64,14 @@ export function JanelaDosPaineis({ videoId }: { videoId: string }) {
           valor={estado?.nivel ?? registro.nivel}
           aoEscolher={(nivel) => comandar({ tipo: 'nivel', nivel })}
         />
-        <button type="button" className="botao-leve" onClick={() => comandar({ tipo: 'juntar' })}>
+        <button
+          type="button"
+          className="botao-leve"
+          onClick={() => {
+            comandar({ tipo: 'juntar' })
+            window.close()
+          }}
+        >
           Juntar de volta
         </button>
       </header>
@@ -69,7 +84,7 @@ export function JanelaDosPaineis({ videoId }: { videoId: string }) {
         {!estado ? (
           !fechada && <p role="status">Esperando a janela do vídeo…</p>
         ) : estado.aoVivo ? (
-          <Espelho aula={aula} estado={estado} comandar={comandar} />
+          <Espelho key={estado.aula} aula={aula} estado={estado} comandar={comandar} />
         ) : (
           <p>Só o vídeo por enquanto. Tudo fica guardado para o final.</p>
         )}

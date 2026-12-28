@@ -15,12 +15,21 @@ export function useParte<T, E = never>(nome: 'hub' | 'videos' | 'artigos', q: st
     const p = atual.current
     if (p && ('erro' in p || p.incompleto)) setRodada((r) => r + 1)
   }, [vez])
+  const pedida = useRef('')
   useEffect(() => {
     const pedido = new AbortController()
-    setParte(null)
+    const busca = `${nome}:${q}`
+    // Na mesma busca, o que já está na tela fica (há explicações pagas ali dentro).
+    const repetida = pedida.current === busca
+    pedida.current = busca
+    if (!repetida) setParte(null)
+    const chegou = (nova: Parte<T, E>) => {
+      if (pedido.signal.aborted) return
+      setParte((antes) => (repetida && antes && 'itens' in antes && nova && 'erro' in nova ? antes : nova))
+    }
     pesquisar<T, E>(nome, q, pedido.signal).then(
-      (r) => !pedido.signal.aborted && setParte(r.ok ? { itens: r.valor, incompleto: r.incompleto } : { erro: r.erro }),
-      () => !pedido.signal.aborted && setParte({ erro: 'indisponivel' }),
+      (r) => chegou(r.ok ? { itens: r.valor, incompleto: r.incompleto } : { erro: r.erro }),
+      () => chegou({ erro: 'indisponivel' }),
     )
     return () => pedido.abort()
   }, [nome, q, rodada])

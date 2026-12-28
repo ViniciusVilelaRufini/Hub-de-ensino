@@ -55,7 +55,7 @@ export function NoSeuHub({ q, vez, nivel }: { q: string; vez: number; nivel: Niv
   const [todos, setTodos] = useState(false)
 
   const cenas = new Set(daqui.filter((a) => a.cena).map((a) => `${a.videoId}|${radicais(a.cena!)}`))
-  const doServidor = parte && !('erro' in parte) ? parte.itens.filter((t) => !cenas.has(`${t.videoId}|${radicais(t.titulo)}`)) : []
+  const doServidor = parte && !('erro' in parte) ? parte.itens.filter((t) => !cenas.has(`${t.videoId}|${radicais(t.titulo)}`) && registroDoVideo(t.videoId) !== null) : []
   const itens = [
     ...daqui.map((a) => (
       <li key={a.chave}>

@@ -395,3 +395,14 @@ describe('palavras em português e espanhol', () => {
     expect(await achar({ pt: termo, en: termo, area: 'historia' }, 8, com(titulo))).toHaveLength(1)
   })
 })
+
+describe('pesquisa geral: cópias do mesmo artigo', () => {
+  it('fica a que tem resumo, venha de que base vier', async () => {
+    const semResumo = openalex({ display_name: 'Cardiac arrest igual', abstract_inverted_index: null })
+    const doaj = JSON.stringify({ results: [{ id: 'd1', bibjson: { title: 'Cardiac arrest igual', abstract: 'RESUMO DO DOAJ cardiac arrest', year: '2020' } }] })
+    const achados = await achar({ pt: 'cardiac arrest', en: 'cardiac arrest' }, 8, bases({ openalex: semResumo, doaj }).pedir)
+    const iguais = achados.filter((a) => a.titulo === 'Cardiac arrest igual')
+    expect(iguais).toHaveLength(1)
+    expect(iguais[0]!.resumo).toContain('RESUMO DO DOAJ')
+  })
+})

@@ -115,7 +115,7 @@ describe('Tirar dúvida', () => {
     escrever('como rende a poupança hoje')
     enviar()
     await chegar({ ok: true, valor: { ...resposta, origem: 'hub', fontes: [] } })
-    expect(screen.getByText('Do seu hub')).toBeTruthy()
+    expect(screen.getByText('Sobre este assunto, no seu hub')).toBeTruthy()
     expect(screen.getByText(/sem custo/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Pesquisar de novo/ }))
     expect(pedidos[1]!.corpo.deNovo).toBe(true)
@@ -136,7 +136,8 @@ describe('Tirar dúvida', () => {
     escrever('meu pai não está respirando')
     enviar()
     expect(screen.getByRole('alert').textContent).toContain('192')
-    expect(pedidos).toHaveLength(1)
+    expect(pedidos).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Perguntar à IA' })).toBeTruthy()
     cleanup()
     abrir()
     escrever('quero me matar')
@@ -244,5 +245,39 @@ describe('a resposta sem custo responde de verdade', () => {
     const caixa = perguntar('o que foi o fordismo?', { ...aulaPronta, cenas })
     expect(caixa.textContent).toContain('Cena relacionada')
     expect(caixa.textContent).not.toContain('Nesta aula, sem custo')
+  })
+})
+
+describe('itens da revisão', () => {
+  it('num pedido de ajuda, a IA só responde depois de outro clique', () => {
+    abrir()
+    escrever('quero morrer')
+    enviar()
+    expect(pedidos).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Perguntar à IA' }))
+    expect(pedidos).toHaveLength(1)
+  })
+
+  it('resposta de um tema diz que é sobre o assunto', async () => {
+    abrir()
+    escrever('como rende a poupança hoje')
+    enviar()
+    await chegar({ ok: true, valor: { ...resposta, origem: 'hub', fontes: [] } })
+    expect(screen.getByText('Sobre este assunto, no seu hub')).toBeTruthy()
+  })
+
+  it('cancelar avisa o servidor; sair da tela, não', () => {
+    const { unmount } = abrir()
+    escrever('como rende a poupança hoje')
+    enviar()
+    unmount()
+    expect(pedidos).toHaveLength(1)
+    abrir()
+    pedidos.length = 0
+    escrever('como rende a poupança hoje')
+    enviar()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(pedidos).toHaveLength(2)
+    expect(pedidos[1]!.corpo).toEqual(pedidos[0]!.corpo && { pergunta: 'como rende a poupança hoje', contexto: pedidos[0]!.corpo.contexto })
   })
 })

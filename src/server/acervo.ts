@@ -6,7 +6,7 @@ import { appendFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } fro
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { AreaSchema, DiagramaSchema, RespostaEstudoSchema, TextosSchema, type Aula, type RespostaEstudo, type ErroIA, type Legenda, type Provedor, type Uso } from '../shared/tipos'
+import { AreaSchema, DiagramaSchema, ArtigoExplicadoSchema, RespostaEstudoSchema, TextosSchema, type Aula, type ArtigoExplicado, type RespostaEstudo, type ErroIA, type Legenda, type Provedor, type Uso } from '../shared/tipos'
 import { AulaPedidaSchema, revalidar } from './conferir'
 import { encontrar, radicais } from './etiquetas'
 import { INSTRUCOES } from './instrucoes'
@@ -59,6 +59,9 @@ export type Acervo = {
 export type AcervoDeRespostas = {
   respostaGuardada(chave: string, videoId: string | null): Promise<RespostaEstudo | null>
   guardarResposta(chave: string, videoId: string | null, resposta: RespostaEstudo): Promise<void>
+  /** Um artigo já explicado: pedir de novo não custa. */
+  explicacaoGuardada(url: string): Promise<ArtigoExplicado | null>
+  guardarExplicacao(url: string, valor: ArtigoExplicado): Promise<void>
 }
 
 const MAXIMO_DE_RESPOSTAS = 300
@@ -102,6 +105,7 @@ export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'a
   const caminhoDosTemas = join(pasta, 'temas.json')
   const pastaDasAulas = join(pasta, 'aulas')
   const pastaDasRespostas = join(pasta, 'respostas')
+  const pastaDosArtigos = join(pasta, 'artigos')
   // Como nas aulas, o nome começa pelo vídeo; "_" é a pergunta feita fora de um vídeo.
   const caminhoDaResposta = (chave: string, videoId: string | null) => join(pastaDasRespostas, `${videoId ?? '_'}-${hash(chave)}.json`)
   // O nome começa pelo vídeo, para dar para esquecer todas as dele.
@@ -255,6 +259,25 @@ export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'a
         await criarPasta(pastaDasRespostas)
         await gravar(caminhoDaResposta(chave, videoId), JSON.stringify(resposta))
         await podar(pastaDasRespostas, MAXIMO_DE_RESPOSTAS)
+      })
+    },
+
+    async explicacaoGuardada(url) {
+      const texto = await lerTexto(join(pastaDosArtigos, `${hash(url)}.json`))
+      if (texto === null) return null
+      try {
+        const lida = ArtigoExplicadoSchema.safeParse(JSON.parse(texto))
+        return lida.success ? lida.data : null
+      } catch {
+        return null
+      }
+    },
+
+    guardarExplicacao(url, valor) {
+      return naFila(async () => {
+        await criarPasta(pastaDosArtigos)
+        await gravar(join(pastaDosArtigos, `${hash(url)}.json`), JSON.stringify(valor))
+        await podar(pastaDosArtigos, MAXIMO_DE_RESPOSTAS)
       })
     },
 

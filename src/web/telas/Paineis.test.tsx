@@ -4,6 +4,7 @@ import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aulaParada } from '../../shared/exemplos'
 import { App } from '../App'
+import { esquecerDaAba, guardarOuManter } from '../aulasDaAba'
 import { abrirCanal, type Comando, type Estado } from '../canal'
 import { CanalFalso } from '../canalFalso'
 import { guardados } from '../guardados'
@@ -58,10 +59,10 @@ describe('a janela do vídeo', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(janela as Window | null)
     render(<Assistir videoId={ID} busca="" Player={PlayerFalso} />)
     act(() => player.aoPronto(controle))
-    const paineis = abrirCanal(ID)
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir painéis em outra janela' }))
+    const paineis = abrirCanal(ID, new URL(String(open.mock.calls[0]![0]), 'http://h').searchParams.get('s')!)
     const estados: Estado[] = []
     paineis.aoEstado((e) => estados.push(e))
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir painéis em outra janela' }))
     return { open, paineis, estados, comandar: (c: Comando) => act(() => paineis.comandar(c)) }
   }
   const janela = () => ({ closed: false, close: vi.fn(function (this: { closed: boolean }) { this.closed = true }) })
@@ -69,7 +70,7 @@ describe('a janela do vídeo', () => {
 
   it('tira os painéis do lado e publica o estado, mesmo pausada', () => {
     const { open, estados } = abrir(janela())
-    expect(open).toHaveBeenCalledWith(`/paineis/${ID}`, `hub-paineis-${ID}`, expect.any(String))
+    expect(open).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^/paineis/${ID}\\?s=\\w+$`)), expect.stringContaining(`hub-paineis-${ID}-`), expect.any(String))
     expect(painel()).toBeNull()
     expect(document.querySelector('.tela.separado')).toBeTruthy()
     estados.length = 0
@@ -158,5 +159,95 @@ describe('a janela dos painéis', () => {
     expect(screen.getByRole('link', { name: 'Abrir o vídeo aqui' })).toBeTruthy()
     publicar({})
     expect(screen.queryByText(/foi fechada/)).toBeNull()
+  })
+})
+
+describe('as duas janelas, itens da revisão', () => {
+  const abrirVideo = (janela = { closed: false, close: vi.fn() }, preparar = guardar) => {
+    preparar()
+    const open = vi.spyOn(window, 'open').mockReturnValue(janela as never)
+    const tela = render(<Assistir videoId={ID} busca="" Player={PlayerFalso} />)
+    act(() => player.aoPronto(controle))
+    return { open, janela, tela }
+  }
+  const abrirPaineis = () => fireEvent.click(screen.getByRole('button', { name: 'Abrir painéis em outra janela' }))
+  const sessaoDe = (open: ReturnType<typeof abrirVideo>['open']) => new URL(String(open.mock.calls[0]![0]), 'http://h').searchParams.get('s')!
+
+  it('cada janela de vídeo conversa só com os próprios painéis', () => {
+    const { open } = abrirVideo()
+    abrirPaineis()
+    const s = sessaoDe(open)
+    expect(s).toBeTruthy()
+    const minha = abrirCanal(ID, s)
+    const alheia = abrirCanal(ID, 'outra')
+    const meus: Estado[] = []
+    const dela: Estado[] = []
+    minha.aoEstado((e) => meus.push(e))
+    alheia.aoEstado((e) => dela.push(e))
+    passar(500)
+    expect(meus.length).toBeGreaterThan(0)
+    expect(dela).toEqual([])
+    act(() => alheia.comandar({ tipo: 'nivel', nivel: 'estudante' }))
+    expect(screen.getByRole('button', { name: 'Curioso' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('sem a aula guardada no navegador, não há o botão da outra janela', () => {
+    guardar()
+    const registro = guardados.ler(ID)!
+    vi.restoreAllMocks()
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('cheio', 'QuotaExceededError')
+    })
+    guardarOuManter({ ...registro, parouEm: 5 })
+    render(<Assistir videoId={ID} busca="" Player={PlayerFalso} />)
+    expect(screen.getByRole('button', { name: 'Salvar momento' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Abrir painéis em outra janela' })).toBeNull()
+    esquecerDaAba(ID)
+  })
+
+  it('em "No final" continua dando para juntar', () => {
+    abrirVideo()
+    abrirPaineis()
+    fireEvent.click(screen.getByRole('button', { name: 'No final' }))
+    expect(screen.getByRole('button', { name: 'Juntar os painéis' })).toBeTruthy()
+  })
+
+  it('a janela do vídeo se despede ao sair', () => {
+    const { open } = abrirVideo()
+    abrirPaineis()
+    const minha = abrirCanal(ID, sessaoDe(open))
+    const adeus = vi.fn()
+    minha.aoAdeus(adeus)
+    act(() => void window.dispatchEvent(new Event('pagehide')))
+    expect(adeus).toHaveBeenCalled()
+  })
+
+  const abrirJanela = () => {
+    guardar()
+    const video = abrirCanal(ID)
+    let versao = 'a'
+    const estado = (): Estado => ({ t: inicio(fv) + 1, nivel: 'curioso', fixadaId: null, tocando: true, aoVivo: true, aula: versao })
+    video.aoComando((c) => c.tipo === 'ola' && video.publicar(estado()))
+    window.history.replaceState(null, '', `/paineis/${ID}`)
+    render(<App />)
+    return { video, publicar: (nova = versao) => ((versao = nova), act(() => video.publicar(estado()))) }
+  }
+
+  it('"Juntar de volta" fecha a própria janela', () => {
+    const fechar = vi.spyOn(window, 'close').mockImplementation(() => {})
+    abrirJanela()
+    fireEvent.click(screen.getByRole('button', { name: 'Juntar de volta' }))
+    expect(fechar).toHaveBeenCalled()
+  })
+
+  it('a despedida avisa na hora; uma aula refeita é carregada de novo', () => {
+    const { video, publicar } = abrirJanela()
+    const g = guardados.ler(ID)!
+    const cenas = g.aula.cenas.map((c) => (c.id === fv!.id ? { ...c, titulo: { curioso: 'Título refeito', estudante: 'Título refeito' } } : c))
+    guardados.salvar({ ...g, aula: { ...g.aula, cenas }, atualizadoEm: '2099-01-01T00:00:00.000Z' })
+    publicar('b')
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Título refeito')
+    act(() => video.despedir())
+    expect(screen.getByRole('alert').textContent).toContain('A janela do vídeo foi fechada.')
   })
 })

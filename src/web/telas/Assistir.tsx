@@ -1,8 +1,9 @@
 // Assistir: o player do YouTube e, ao lado, os painéis que seguem o tempo dele.
-import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { videoPronto } from '../../shared/aulaPronta'
-import type { Nivel } from '../../shared/tipos'
-import type { Guardado, Momento } from '../guardados'
+import type { Aula, Nivel } from '../../shared/tipos'
+import { aulaEmMemoria } from '../aulasDaAba'
+import { guardados, type Guardado, type Momento } from '../guardados'
 import { hojeLocal, memoria } from '../memoria'
 import { registroDoVideo } from '../registroPronto'
 import { navegar } from '../rota'
@@ -26,6 +27,13 @@ const ERROS: Record<number, string> = {
   101: 'O dono não deixa tocar o vídeo fora do YouTube. Assista no YouTube ou escolha outro vídeo.',
   150: 'O dono não deixa tocar o vídeo fora do YouTube. Assista no YouTube ou escolha outro vídeo.',
   153: 'O YouTube não informou de onde o player está sendo aberto. Abra o hub pelo endereço local, em um navegador que envie o endereço de origem, e tente de novo.',
+}
+
+/** Um resumo curto da aula, para saber se ela mudou. */
+function versaoDe(aula: Aula): string {
+  let n = 0
+  for (const c of JSON.stringify(aula)) n = (n * 31 + c.charCodeAt(0)) | 0
+  return String(n)
 }
 
 export function Assistir({ videoId, busca, Player: Tocador = Player }: { videoId: string; busca: string; Player?: ComponentType<PropsDoPlayer> }) {
@@ -123,9 +131,12 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
   }, [])
 
   const temCenasNoTempo = aula.cenas.some((c) => c.inicio !== null)
+  const versaoDaAula = useMemo(() => versaoDe(aula), [aula])
+  // A outra janela lê a aula do navegador: sem ela guardada, não há o que mostrar lá.
+  const aulaGuardada = !aulaEmMemoria(legenda.videoId) && (legenda.videoId === videoPronto.id || guardados.ler(legenda.videoId) !== null)
   const segunda = useSegundaJanela(
     legenda.videoId,
-    { t, nivel, fixadaId: paineis.fixadaId, tocando, aoVivo: momento === 'ao-vivo' },
+    { t, nivel, fixadaId: paineis.fixadaId, tocando, aoVivo: momento === 'ao-vivo', aula: versaoDaAula },
     (c) => {
       if (c.tipo === 'fixar') paineis.fixarEm(c.cenaId)
       if (c.tipo === 'nivel') {
@@ -256,7 +267,7 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
                 <button type="button" className="botao-leve" onClick={salvarMomento}>
                   Salvar momento
                 </button>
-                {temCenasNoTempo && aoVivo && (
+                {temCenasNoTempo && (segunda.separados || (aoVivo && aulaGuardada)) && (
                   <button type="button" className="botao-leve" onClick={segunda.separados ? segunda.juntar : segunda.abrir}>
                     {segunda.separados ? 'Juntar os painéis' : 'Abrir painéis em outra janela'}
                   </button>

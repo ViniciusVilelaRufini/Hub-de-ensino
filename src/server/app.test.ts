@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { request, type IncomingHttpHeaders, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -420,7 +420,7 @@ describe('pesquisa', () => {
     termos: [],
     videoId: 'aaaaaaaaaaa',
   }
-  const acervo = () => ({ buscar: vi.fn(async () => [tema]), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn(), esquecerVideo: vi.fn(), respostaGuardada: vi.fn(), guardarResposta: vi.fn() })
+  const acervo = () => ({ buscar: vi.fn(async () => [tema]), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn(), esquecerVideo: vi.fn(), respostaGuardada: vi.fn(), guardarResposta: vi.fn(), explicacaoGuardada: vi.fn(), guardarExplicacao: vi.fn() })
 
   it('a chave do YouTube é guardada e nunca volta', async () => {
     await abrir()
@@ -505,7 +505,7 @@ describe('pesquisa de artigos', () => {
 })
 
 describe('esquecer um vídeo no acervo', () => {
-  const acervo = () => ({ buscar: vi.fn(), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn(), esquecerVideo: vi.fn(async () => {}), respostaGuardada: vi.fn(), guardarResposta: vi.fn() })
+  const acervo = () => ({ buscar: vi.fn(), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn(), esquecerVideo: vi.fn(async () => {}), respostaGuardada: vi.fn(), guardarResposta: vi.fn(), explicacaoGuardada: vi.fn(), guardarExplicacao: vi.fn() })
 
   it('só o próprio site pede, e só com um id de vídeo', async () => {
     const a = acervo()
@@ -572,8 +572,12 @@ describe('POST /api/artigo/entender', () => {
   const artigo = { id: 'x', titulo: 'T', revista: 'R', ano: 2024, url: 'https://doi.org/10.1/x', tipo: 'estudo', resumo: 'RESUMO SECRETO', doi: null, gratuito: true, citacoes: 0 }
   const explicado = JSON.stringify({ titulo: 'T em português', materia: 'biologia', estudado: 'a', encontrado: 'b', limitacoes: '' })
   const explicar = vi.fn(async (_p: string) => ({ stopReason: 'end_turn', texto: explicado, uso: { entrada: 1000, saida: 2000 } }))
+  let pastaDoAcervo: string
+  beforeEach(async () => (pastaDoAcervo = await mkdtemp(join(tmpdir(), 'hub-artigo-'))))
+  afterEach(() => rm(pastaDoAcervo, { recursive: true, force: true }))
   const subir = (conectada = true) =>
     abrir({
+      acervo: criarAcervo(pastaDoAcervo, 'v1'),
       buscarArtigos: async () => ({ ok: true, valor: [artigo, { ...artigo, id: 'y', url: 'https://doi.org/10.1/y', resumo: '' }] as never }),
       conexoes: { ...conexoes, chamarAtiva: async () => (conectada ? (Object.assign(vi.fn(), { modelo: 'claude-opus-5-6', provedor: 'claude' as const, explicar }) as never) : null) },
     })
@@ -613,5 +617,88 @@ describe('pesquisa com o aviso inteiro na tela', () => {
       expect(JSON.parse(r.texto)).toEqual({ ok: true, valor: [] })
     }
     expect([buscarArtigos.mock.calls.length, buscarVideos.mock.calls.length, buscar.mock.calls.length]).toEqual([0, 0, 0])
+  })
+})
+
+describe('o que foi pago não se perde nem é pago duas vezes', () => {
+  const texto = JSON.stringify({
+    titulo: 'Juro', materia: 'matematica', explicacao: { curioso: 'a', estudante: 'b' },
+    diagrama: { curioso: null, estudante: null }, glossario: [], cartoes: [], artigoIds: [], fontesUsadas: [], emergencia: 'nenhuma',
+  })
+  const artigo = { id: 'x', titulo: 'T', revista: 'R', ano: 2024, url: 'https://doi.org/10.1/x', tipo: 'estudo', resumo: 'RESUMO', doi: null, gratuito: true, citacoes: 0 }
+  const explicado = JSON.stringify({ titulo: 'T', materia: 'biologia', estudado: 'a', encontrado: 'b', limitacoes: '' })
+  let pastaDoAcervo: string
+  let soltar: (() => void)[]
+  let sinais: AbortSignal[]
+  let achados: object[]
+  const esperar = <T>(valor: T, sinal?: AbortSignal) => {
+    if (sinal) sinais.push(sinal)
+    return new Promise<T>((pronto) => soltar.push(() => pronto(valor)))
+  }
+  const perguntarFalso = vi.fn((_p: unknown, s?: AbortSignal) => esperar({ stopReason: 'end_turn', texto, uso: { entrada: 1000, saida: 2000 }, paginas: [], buscas: 0 }, s))
+  const explicar = vi.fn((_p: string, s?: AbortSignal) => esperar({ stopReason: 'end_turn', texto: explicado, uso: { entrada: 1000, saida: 2000 } }, s))
+
+  beforeEach(async () => {
+    soltar = []
+    sinais = []
+    achados = [artigo]
+    perguntarFalso.mockClear()
+    explicar.mockClear()
+    pastaDoAcervo = await mkdtemp(join(tmpdir(), 'hub-pago-'))
+    await abrir({
+      acervo: criarAcervo(pastaDoAcervo, 'v1'),
+      buscarArtigos: async () => ({ ok: true, valor: achados as never }),
+      conexoes: { ...conexoes, chamarAtiva: async () => Object.assign(vi.fn(), { modelo: 'claude-opus-5-6', provedor: 'claude' as const, perguntar: perguntarFalso, explicar }) as never },
+    })
+  })
+  afterEach(() => rm(pastaDoAcervo, { recursive: true, force: true }))
+
+  const chegou = (n: number) => vi.waitFor(() => expect(soltar).toHaveLength(n))
+  const perguntar = () => pedir('/api/pergunta', { corpo: { pergunta: 'o que é juro?', contexto: null } })
+  const entender = () => pedir('/api/artigo/entender', { corpo: { url: artigo.url } })
+
+  it('duas perguntas iguais ao mesmo tempo fazem uma chamada', async () => {
+    const duas = [perguntar(), perguntar()]
+    await chegou(1)
+    await new Promise((r) => setTimeout(r, 50))
+    soltar.forEach((s) => s())
+    const [a, b] = (await Promise.all(duas)).map((r) => JSON.parse(r.texto))
+    expect([a.ok, b.ok]).toEqual([true, true])
+    expect(perguntarFalso).toHaveBeenCalledTimes(1)
+    expect([a.custo, b.custo].filter(Boolean)).toHaveLength(1)
+  })
+
+  it('cancelar de propósito interrompe a chamada', async () => {
+    const uma = perguntar()
+    await chegou(1)
+    await pedir('/api/pergunta/cancelar', { corpo: { pergunta: 'o que é juro?', contexto: null } })
+    expect(sinais[0]!.aborted).toBe(true)
+    soltar.forEach((s) => s())
+    await uma
+  })
+
+  it('o artigo explicado fica guardado, é pago uma vez e entra no registro de uso', async () => {
+    await pedir('/api/pesquisa/artigos?q=sono')
+    const duas = [entender(), entender()]
+    await chegou(1)
+    soltar.forEach((s) => s())
+    await Promise.all(duas)
+    const depois = JSON.parse((await entender()).texto)
+    expect(depois).toMatchObject({ ok: true, valor: { titulo: 'T' } })
+    expect(depois.custo).toBeUndefined()
+    expect(explicar).toHaveBeenCalledTimes(1)
+    const uso = (await readFile(join(pastaDoAcervo, 'uso.jsonl'), 'utf8')).trim().split('\n')
+    expect(uso).toHaveLength(1)
+    expect(JSON.parse(uso[0]!)).toMatchObject({ provedor: 'claude', ok: true, entrada: 1000, saida: 2000 })
+  })
+
+  it('uma cópia sem resumo não apaga a que tem', async () => {
+    await pedir('/api/pesquisa/artigos?q=sono')
+    achados = [{ ...artigo, resumo: '' }]
+    await pedir('/api/pesquisa/artigos?q=memoria')
+    const uma = entender()
+    await chegou(1)
+    soltar.forEach((s) => s())
+    expect(JSON.parse((await uma).texto).ok).toBe(true)
   })
 })

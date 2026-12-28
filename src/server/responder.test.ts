@@ -134,8 +134,7 @@ describe('citações no texto', () => {
     if (!r.ok) throw new Error(r.erro)
     expect(r.valor.fontes.map((f) => f.url)).toEqual(['https://www.bcb.gov.br/juros', 'https://www.gov.br/outra'])
     expect(r.valor.explicacao.curioso).toBe('Rende juro ⟦1⟧. Outra frase ⟦2⟧.')
-    // Um texto sem marca nenhuma, numa resposta da internet, leva todas as páginas no fim.
-    expect(r.valor.explicacao.estudante).toBe('Sem marca aqui link. ⟦1⟧⟦2⟧')
+    expect(r.valor.explicacao.estudante).toBe('Sem marca aqui link.')
     expect(r.valor.glossario[0]!.significado).toBe('preço')
     expect(r.valor.origem).toBe('internet')
   })
@@ -221,5 +220,41 @@ describe('com o aviso inteiro na tela', () => {
   it('as instruções proíbem métodos e pedem a marca', () => {
     expect(INSTRUCOES_DA_RESPOSTA).toMatch(/NUNCA descreva métodos.*suicídio/s)
     expect(INSTRUCOES_DA_RESPOSTA).toContain('"emergencia"')
+  })
+})
+
+describe('o que a resposta guarda e o que tira', () => {
+  it('endereços saem da prosa; o código dos diagramas fica como veio', async () => {
+    const trecho = { tipo: 'trecho', texto: 'url = "https://exemplo.dev/api"\n    if ok  ?  1 : 0', notas: [{ parte: 'url = "https://exemplo.dev/api"', comentario: 'veja www.exemplo.dev/doc aqui' }] }
+    const conta = { tipo: 'conta', linhas: ['a  =  1', 'ok ? 1 : 0'], resultado: '1' }
+    const r = await perguntar(
+      'código',
+      ia({ ...corpo, artigoIds: [], fontesUsadas: [], explicacao: { curioso: 'Veja www.exemplo.dev/pagina agora.', estudante: 'a  :  b fica' }, diagrama: { curioso: trecho, estudante: conta } }),
+    )
+    if (!r.ok) throw new Error(r.erro)
+    expect(r.valor.explicacao).toEqual({ curioso: 'Veja agora.', estudante: 'a  :  b fica' })
+    expect(r.valor.diagrama.curioso).toEqual({ ...trecho, notas: [{ parte: trecho.notas[0]!.parte, comentario: 'veja aqui' }] })
+    expect(r.valor.diagrama.estudante).toEqual(conta)
+  })
+
+  it('sem marca da IA, nenhum número é posto no parágrafo', async () => {
+    const r = await perguntar('sem marca', ia({ ...corpo, artigoIds: [] }))
+    expect(r.ok && r.valor.fontes).toHaveLength(1)
+    expect(r.ok && r.valor.explicacao.curioso).toBe(corpo.explicacao.curioso)
+  })
+
+  it.each([
+    ['o que é Co', 'o que é CO'],
+    ['quanto vale 1 mW', 'quanto vale 1 MW'],
+  ])('%s e %s não são a mesma pergunta', async (uma, outra) => {
+    const chamar = ia()
+    await perguntar(uma, chamar)
+    await perguntar(outra, chamar)
+    expect(chamar).toHaveBeenCalledTimes(2)
+  })
+
+  it('as buscas de uma chamada que falhou contam', async () => {
+    const falha = vi.fn<PerguntarIA>(async () => Promise.reject(new FalhaIA('limite', uso, 3)))
+    expect(await perguntar('falhou depois de buscar', falha)).toEqual({ ok: false, erro: 'limite', uso, buscas: 3 })
   })
 })

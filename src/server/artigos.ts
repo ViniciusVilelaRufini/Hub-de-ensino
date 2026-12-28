@@ -352,13 +352,17 @@ export function semRepetidos(artigos: Artigo[]): Artigo[] {
 }
 
 function primeiraDeCada(artigos: Artigo[]): Artigo[] {
-  const vistos = new Set<string>()
-  return artigos.filter((a) => {
+  const ficam: Artigo[] = []
+  const onde = new Map<string, number>()
+  for (const a of artigos) {
     const chaves = [a.doi, a.titulo.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')].filter((c) => c !== null && c !== '') as string[]
-    if (chaves.some((c) => vistos.has(c))) return false
-    chaves.forEach((c) => vistos.add(c))
-    return true
-  })
+    let i = chaves.map((c) => onde.get(c)).find((n) => n !== undefined)
+    if (i === undefined) i = ficam.push(a) - 1
+    // No mesmo lugar, a cópia com resumo vale mais que a sem.
+    else if (!ficam[i]!.resumo && a.resumo) ficam[i] = a
+    chaves.forEach((c) => onde.set(c, i))
+  }
+  return ficam
 }
 
 /** Um de cada lista por vez. */

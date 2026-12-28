@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { aulaRevolucao } from '../../shared/exemplos'
+import { aulaParabola, aulaRevolucao } from '../../shared/exemplos'
 import { App } from '../App'
 import { guardados } from '../guardados'
 
@@ -15,6 +15,12 @@ let rotas: Record<string, (url: URL) => unknown>
 
 beforeEach(() => {
   localStorage.clear()
+  // O vídeo de onde veio o tema do servidor: sem ele aqui, o tema não aparece.
+  guardados.salvar({
+    legenda: { videoId: 'bbbbbbbbbbb', titulo: 'Outro vídeo', duracao: 60, idioma: 'pt', temTempos: true, falas: [{ inicio: 0, texto: 'oi' }] },
+    aula: aulaParabola, nivel: 'curioso', momento: 'ao-vivo', parouEm: 0, terminou: false,
+    respostas: {}, momentos: [], provedor: 'claude', atualizadoEm: '2026-12-28T10:00:00.000Z',
+  })
   pedidos = []
   rotas = {
     '/api/pesquisa/hub': () => json({ ok: true, valor: [tema] }),
@@ -295,5 +301,13 @@ describe('No seu hub, uma linha de explicação em cada achado', () => {
   it.each([['fordismo', 'Na fábrica de Henry Ford'], ['linha de montagem', 'Na fábrica de Henry Ford']])('%s', async (q, trecho) => {
     abrir(`/pesquisar?q=${encodeURIComponent(q)}`)
     expect(parte('No seu hub').getByText(new RegExp(trecho))).toBeTruthy()
+  })
+})
+
+describe('No seu hub só mostra o que ainda abre', () => {
+  it('tema de um vídeo que não está mais aqui não aparece', async () => {
+    rotas['/api/pesquisa/hub'] = () => json({ ok: true, valor: [{ ...tema, videoId: 'cccccccccccc'.slice(0, 11) }] })
+    abrir('/pesquisar?q=clorofila')
+    await waitFor(() => expect(parte('No seu hub').getByText('Nada no seu hub sobre isso ainda.')).toBeTruthy())
   })
 })

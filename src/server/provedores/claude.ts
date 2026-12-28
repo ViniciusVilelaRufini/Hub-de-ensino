@@ -126,7 +126,7 @@ export const perguntarClaude =
       }
     } catch (erro) {
       registrar(erro)
-      throw new FalhaIA(tipoDoErro(erro), uso.entrada ? uso : undefined)
+      throw new FalhaIA(tipoDoErro(erro), uso.entrada ? uso : undefined, buscas || undefined)
     }
   }
 

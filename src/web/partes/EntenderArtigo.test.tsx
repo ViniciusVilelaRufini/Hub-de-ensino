@@ -64,3 +64,23 @@ describe('Entender este artigo', () => {
     expect(screen.queryByRole('button', { name: 'Entender este artigo' })).toBeNull()
   })
 })
+
+describe('repetir a busca', () => {
+  it('não derruba o pedido em andamento nem a explicação paga', async () => {
+    let soltar!: (r: Response) => void
+    entender = () => new Promise((r) => (soltar = r))
+    pedidos = []
+    vi.stubGlobal('fetch', (caminho: string, o: RequestInit = {}) => {
+      pedidos.push({ caminho, sinal: o.signal, corpo: undefined })
+      return caminho.startsWith('/api/pesquisa') ? Promise.resolve(json({ ok: true, valor: [artigo], incompleto: true })) : entender()
+    })
+    const { rerender } = render(<Artigos texto="sono" vez={0} />)
+    fireEvent.click(await botao())
+    await act(async () => rerender(<Artigos texto="sono" vez={1} />))
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeTruthy()
+    expect(aoServidor()[0]!.sinal!.aborted).toBe(false)
+    await act(async () => soltar(json({ ok: true, valor })))
+    await act(async () => rerender(<Artigos texto="sono" vez={2} />))
+    expect(screen.getByRole('heading', { name: 'Sono e memória' })).toBeTruthy()
+  })
+})

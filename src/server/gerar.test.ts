@@ -481,3 +481,24 @@ describe('gerarAula com acervo', () => {
     expect(acervo.guardar).toHaveBeenCalled()
   })
 })
+
+describe('tema com números não é reaproveitado', () => {
+  const tema: Tema = {
+    id: 'num123', titulo: 'Fibrilação ventricular', materia: 'saude', resumo: 'O coração treme.', etiquetas: [], palavras: ['fibrilação'],
+    outroJeito: { curioso: 'são 3 passos', estudante: 'guardado' }, naVidaReal: null, diagrama: { curioso: null, estudante: null },
+    cartoes: [{ frente: 'Quantas compressões?', verso: '100 por minuto', soEstudante: false }], termos: [], videoId: 'zzzzzzzzzzz',
+  }
+  it('nem o "outro jeito" nem os cartões; e o pedido não os oferece', async () => {
+    const temas: unknown[] = []
+    const chamar = vi.fn(async (...args: Parameters<ChamarIA>) => {
+      temas.push(args[5])
+      return resposta({ texto: JSON.stringify({ ...aulaParada, cenas: aulaParada.cenas.map((c) => ({ ...c, temaId: c.id === 'fv' ? 'num123' : null })) }) })
+    }) as unknown as ChamarIA
+    const acervo = { buscar: async () => [tema], guardar: async () => {}, aulaPronta: async () => null, guardarAula: async () => {}, registrarUso: async () => {}, esquecerVideo: async () => {} }
+    const r = await gerarAula(legenda, () => {}, chamar, undefined, undefined, { acervo, provedor: 'claude' })
+    if (!r.ok) throw new Error('falhou')
+    expect(r.valor.cenas.find((c) => c.id === 'fv')!.outroJeito).toEqual(aulaParada.cenas.find((c) => c.id === 'fv')!.outroJeito)
+    expect(r.valor.cartoes.filter((c) => c.cenaId === 'fv')).toEqual(aulaParada.cartoes.filter((c) => c.cenaId === 'fv'))
+    expect((temas[0] as { tem: string[] }[])[0]!.tem).toEqual([])
+  })
+})

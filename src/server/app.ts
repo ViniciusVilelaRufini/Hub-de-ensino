@@ -81,6 +81,8 @@ export function criarApp(dep: Dependencias = {}) {
   const conhecidos = new Map<string, Artigo>()
   const lembrar = (artigos: Artigo[]) => {
     for (const a of artigos) {
+      // Uma cópia sem resumo não apaga a que tem.
+      if (!a.resumo && conhecidos.get(a.url)?.resumo) continue
       conhecidos.delete(a.url)
       conhecidos.set(a.url, a)
     }
@@ -211,43 +213,91 @@ export function criarApp(dep: Dependencias = {}) {
   })
 
   /** Uma dúvida: o que já está guardado sai de graça; senão a IA conectada responde. */
-  app.post('/api/pergunta', soDoSite, async (req, res) => {
+  /**
+   * O que já está sendo pago. Sair da tela não interrompe: a resposta chega e fica guardada; um
+   * pedido igual espera o mesmo. Só o "Cancelar" interrompe.
+   */
+  type Pago = { parar: AbortController; fim: Promise<{ custo?: number; [campo: string]: unknown }> }
+  const emPagamento = new Map<string, Pago>()
+  const umaVez = async (chave: string, fazer: (sinal: AbortSignal) => Pago['fim']) => {
+    const antes = emPagamento.get(chave)
+    // Quem só esperou não pagou de novo: o custo vai uma vez.
+    if (antes) return { ...(await antes.fim), custo: undefined }
+    const parar = new AbortController()
+    const fim = fazer(parar.signal).finally(() => emPagamento.delete(chave))
+    emPagamento.set(chave, { parar, fim })
+    return fim
+  }
+  const cancelar = (chave: string) => emPagamento.get(chave)?.parar.abort()
+
+  const lerPergunta = (req: Request) => {
     const { pergunta: bruta, contexto, deNovo } = campos(req)
     const q = typeof bruta === 'string' ? bruta.trim() : ''
     const lido = ContextoSchema.safeParse(contexto ?? null)
-    if (!q || q.length > 500 || !lido.success) return recusar(res, 400, 'pedido-invalido')
+    if (!q || q.length > 500 || !lido.success) return null
+    const chave = (denovo: boolean) => JSON.stringify(['pergunta', q, lido.data?.videoId ?? null, denovo])
+    return { q, contexto: lido.data, deNovo: deNovo === true, chave }
+  }
 
-    // Cancelar no site interrompe o pedido à IA.
-    const parar = new AbortController()
-    res.on('close', () => parar.abort())
-    const chamar = await conexoes.chamarAtiva()
-    const r = await responder(
-      q,
-      lido.data,
-      { acervo, perguntar: chamar?.perguntar ?? null, provedor: chamar?.provedor, buscar: buscarArtigos },
-      { deNovo: deNovo === true, sinal: parar.signal },
-    )
-    const tokens = chamar && r.uso ? custoEmDolares(chamar.modelo, r.uso) : null
-    const custo = tokens === null ? undefined : tokens + (r.buscas ?? 0) * PRECO_DA_PESQUISA
-    res.json(r.ok ? { ok: true, valor: r.valor, custo } : { ok: false, erro: r.erro, custo })
+  app.post('/api/pergunta', soDoSite, async (req, res) => {
+    const pedido = lerPergunta(req)
+    if (!pedido) return recusar(res, 400, 'pedido-invalido')
+    const resposta = await umaVez(pedido.chave(pedido.deNovo), async (sinal) => {
+      const chamar = await conexoes.chamarAtiva()
+      const r = await responder(
+        pedido.q,
+        pedido.contexto,
+        { acervo, perguntar: chamar?.perguntar ?? null, provedor: chamar?.provedor, buscar: buscarArtigos },
+        { deNovo: pedido.deNovo, sinal },
+      )
+      const tokens = chamar && r.uso ? custoEmDolares(chamar.modelo, r.uso) : null
+      const custo = tokens === null ? undefined : tokens + (r.buscas ?? 0) * PRECO_DA_PESQUISA
+      return r.ok ? { ok: true, valor: r.valor, custo } : { ok: false, erro: r.erro, custo }
+    })
+    res.json(resposta)
   })
+
+  app.post('/api/pergunta/cancelar', soDoSite, (req, res) => {
+    const pedido = lerPergunta(req)
+    if (!pedido) return recusar(res, 400, 'pedido-invalido')
+    cancelar(pedido.chave(false))
+    cancelar(pedido.chave(true))
+    res.json({ ok: true })
+  })
+
+  const chaveDoArtigo = (url: string) => JSON.stringify(['artigo', url])
 
   /** Um artigo da pesquisa em português simples. Só com o clique: pode ser cobrado. */
   app.post('/api/artigo/entender', soDoSite, async (req, res) => {
     const { url } = campos(req)
     if (typeof url !== 'string') return recusar(res, 400, 'pedido-invalido')
-    const artigo = conhecidos.get(url)
-    // O servidor reiniciou, ou o endereço não veio de uma pesquisa daqui.
-    if (!artigo?.resumo) return void res.json({ ok: false, erro: 'artigo-desconhecido' })
+    const resposta = await umaVez(chaveDoArtigo(url), async (sinal) => {
+      const guardada = await acervo.explicacaoGuardada(url)
+      if (guardada) return { ok: true, valor: guardada }
+      const artigo = conhecidos.get(url)
+      // O servidor reiniciou, ou o endereço não veio de uma pesquisa daqui.
+      if (!artigo?.resumo) return { ok: false, erro: 'artigo-desconhecido' }
+      const chamar = await conexoes.chamarAtiva()
+      if (!chamar) return { ok: false, erro: 'sem-conexao' }
+      if (sinal.aborted) return { ok: false, erro: 'indisponivel' }
+      const r = await entenderArtigo(artigo, chamar.explicar, sinal)
+      const custo = r.uso ? (custoEmDolares(chamar.modelo, r.uso) ?? undefined) : undefined
+      if (r.uso)
+        await acervo
+          .registrarUso({ ...r.uso, provedor: chamar.provedor, ok: r.ok, erro: r.ok ? undefined : r.erro, temasEnviados: 0, temasUsados: 0 })
+          .catch(() => {})
+      // A explicação paga não se perde se a gravação falhar; só será paga de novo.
+      if (r.ok) await acervo.guardarExplicacao(url, r.valor).catch(() => {})
+      return r.ok ? { ok: true, valor: r.valor, custo } : { ok: false, erro: r.erro, custo }
+    })
+    res.json(resposta)
+  })
 
-    const parar = new AbortController()
-    res.on('close', () => parar.abort())
-    const chamar = await conexoes.chamarAtiva()
-    if (!chamar) return void res.json({ ok: false, erro: 'sem-conexao' })
-    if (parar.signal.aborted) return
-    const r = await entenderArtigo(artigo, chamar.explicar, parar.signal)
-    const custo = r.uso ? (custoEmDolares(chamar.modelo, r.uso) ?? undefined) : undefined
-    res.json(r.ok ? { ok: true, valor: r.valor, custo } : { ok: false, erro: r.erro, custo })
+  app.post('/api/artigo/cancelar', soDoSite, (req, res) => {
+    const { url } = campos(req)
+    if (typeof url !== 'string') return recusar(res, 400, 'pedido-invalido')
+    cancelar(chaveDoArtigo(url))
+    res.json({ ok: true })
   })
 
   /** A pergunta de uma pesquisa, ou nulo (e o pedido já recusado). */
