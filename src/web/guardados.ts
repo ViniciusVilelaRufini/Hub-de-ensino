@@ -63,7 +63,12 @@ export const guardados = {
       const texto = JSON.stringify(g)
       // Não troca um registro bom por um que a leitura recusaria.
       if (!GuardadoSchema.safeParse(JSON.parse(texto)).success) return false
-      localStorage.setItem(PREFIXO + g.legenda.videoId, texto)
+      const chave = PREFIXO + g.legenda.videoId
+      // Registro ilegível não se perde: o texto cru vai antes para uma cópia à parte.
+      const atual = localStorage.getItem(chave)
+      if (atual !== null && ler(g.legenda.videoId) === null)
+        localStorage.setItem(`hub:copia:v1:${g.legenda.videoId}:${Date.now()}`, atual)
+      localStorage.setItem(chave, texto)
       return true
     } catch {
       return false

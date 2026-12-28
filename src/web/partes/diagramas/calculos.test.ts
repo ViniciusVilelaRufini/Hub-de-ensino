@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { amostrar, ecgPontos, formula, raizes, segmentar, type DiagramaFuncao, rotulos } from './calculos'
+import { amostrar, ecgPontos, formula, raizes, segmentar, nula, raizesCortadas, type DiagramaFuncao, rotulos } from './calculos'
 
 const funcao = (mudancas: Partial<DiagramaFuncao> = {}): DiagramaFuncao => ({
   tipo: 'funcao',
@@ -31,6 +31,36 @@ describe('raizes', () => {
   it('do seno, só as do trecho desenhado', () => {
     const achadas = raizes(funcao({ forma: 'seno', a: 1, b: 1, c: 0, xMin: -0.5, xMax: 7 }))
     expect(achadas.map((x) => x.toFixed(2))).toEqual(['0.00', '3.14', '6.28'])
+  })
+})
+
+describe('nula', () => {
+  it.each<[string, Partial<DiagramaFuncao>, boolean]>([
+    ['sen(πx) em -10..10, que só é zero nas amostras', { forma: 'seno', a: 1, b: Math.PI, c: 0, xMin: -10, xMax: 10 }, false],
+    ['seno sem amplitude', { forma: 'seno', a: 0, b: 1, c: 0 }, true],
+    ['seno sem frequência', { forma: 'seno', a: 2, b: 0, c: 0 }, true],
+    ['reta nula', { forma: 'linear', a: 0, b: 0 }, true],
+    ['reta y = x', { forma: 'linear', a: 1, b: 0 }, false],
+    ['quadrática nula', { a: 0, b: 0, c: 0 }, true],
+    ['exponencial que se cancela', { forma: 'exponencial', a: 1, b: 0, c: -1 }, true],
+    ['exponencial sem coeficientes', { forma: 'exponencial', a: 0, b: 3, c: 0 }, true],
+    ['exponencial comum', { forma: 'exponencial', a: 1, b: 1, c: -1 }, false],
+  ])('%s', (_caso, mudancas, esperado) => {
+    expect(nula(funcao(mudancas))).toBe(esperado)
+  })
+})
+
+describe('raizesCortadas', () => {
+  const seno = (periodos: number, mudancas: Partial<DiagramaFuncao> = {}) =>
+    funcao({ forma: 'seno', a: 1, b: 1, c: 0, xMin: 0, xMax: periodos * 2 * Math.PI, ...mudancas })
+
+  it('com 12 períodos exatos há 13 raízes por família, e uma fica de fora', () => {
+    expect(raizesCortadas(seno(12))).toBe(true)
+  })
+
+  it('não diz que cortou quando todas couberam', () => {
+    expect(raizesCortadas(seno(11))).toBe(false)
+    expect(raizesCortadas(seno(12, { xMin: 0.1, xMax: 12 * 2 * Math.PI - 0.1 }))).toBe(false)
   })
 })
 

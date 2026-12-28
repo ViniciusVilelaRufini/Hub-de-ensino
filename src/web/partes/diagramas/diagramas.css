@@ -126,7 +126,8 @@
 .quadro-corpo .lado li.parte.espera { background: none; border: 0; border-top: 1px dashed rgba(30, 34, 39, 0.25); }
 .linha-do-tempo li.parte.espera::after { background: var(--linha); box-shadow: none; }
 .funcao g.parte.espera { transform: none; }
-.funcao g.raizes.parte.espera circle { opacity: 0; }
+/* Antes da curva, nem os pontos nem os rótulos; a frase escrita guarda as raízes. */
+.funcao g.raizes.parte.espera { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .parte.espera { transform: none; }

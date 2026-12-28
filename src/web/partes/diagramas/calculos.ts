@@ -21,7 +21,7 @@ export function valor({ forma, a, b, c }: DiagramaFuncao, x: number): number {
 const reta = (a: number, b: number) => (a === 0 ? [] : [-b / a])
 
 function todasAsRaizes(d: DiagramaFuncao): number[] {
-  const { forma, a, b, c, xMin, xMax } = d
+  const { forma, a, b, c } = d
   if (forma === 'linear') return reta(a, b)
   if (forma === 'quadratica') {
     if (a === 0) return reta(b, c)
@@ -32,24 +32,41 @@ function todasAsRaizes(d: DiagramaFuncao): number[] {
   if (a === 0 || b === 0) return []
   if (forma === 'exponencial') return -c / a > 0 ? [Math.log(-c / a) / b] : []
   // Seno tem infinitas raízes: só as do trecho desenhado, e nunca uma lista sem fim.
-  if (Math.abs(c / a) > 1) return []
+  return familiasDoSeno(d).flatMap(({ primeira, volta, quantas }) =>
+    Array.from({ length: Math.max(0, Math.min(MAXIMO_DO_SENO, quantas) || 0) }, (_, k) => primeira + k * volta),
+  )
+}
+
+const MAXIMO_DO_SENO = 12
+
+/** As raízes do seno vêm em duas famílias, uma por volta cada: a primeira no trecho e quantas há nele. */
+function familiasDoSeno({ a, b, c, xMin, xMax }: DiagramaFuncao) {
+  if (a === 0 || b === 0 || Math.abs(c / a) > 1) return []
   const base = Math.asin(-c / a)
   const volta = (2 * Math.PI) / Math.abs(b)
-  return [base / b, (Math.PI - base) / b].flatMap((r) => {
+  return [base / b, (Math.PI - base) / b].map((r) => {
     const primeira = r + Math.ceil((xMin - r) / volta - 1e-9) * volta
-    const quantas = Math.min(12, Math.floor((xMax - primeira) / volta + 1e-9) + 1)
-    return Array.from({ length: Math.max(0, quantas || 0) }, (_, k) => primeira + k * volta)
+    return { primeira, volta, quantas: Math.floor((xMax - primeira) / volta + 1e-9) + 1 }
   })
 }
 
 /** A função é zero em todo o trecho: listar raízes não faz sentido. */
-export const nula = (d: DiagramaFuncao) =>
-  Array.from({ length: 21 }, (_, i) => d.xMin + ((d.xMax - d.xMin) * i) / 20).every((x) => Math.abs(valor(d, x)) < 1e-12)
+export function nula({ forma, a, b, c }: DiagramaFuncao): boolean {
+  switch (forma) {
+    case 'linear':
+      return a === 0 && b === 0
+    case 'quadratica':
+      return a === 0 && b === 0 && c === 0
+    case 'seno':
+      return c === 0 && (a === 0 || b === 0)
+    case 'exponencial':
+      return (a === 0 && c === 0) || (b === 0 && a + c === 0)
+  }
+}
 
 /** O seno tem mais raízes no trecho do que `raizes` lista. */
-export function raizesCortadas({ forma, a, b, c, xMin, xMax }: DiagramaFuncao): boolean {
-  return forma === 'seno' && a !== 0 && Math.abs(c / a) <= 1 && ((xMax - xMin) * Math.abs(b)) / (2 * Math.PI) > 12
-}
+export const raizesCortadas = (d: DiagramaFuncao) =>
+  d.forma === 'seno' && familiasDoSeno(d).some((f) => f.quantas > MAXIMO_DO_SENO)
 
 export type Rotulo = { x: number; ancora: 'start' | 'end'; linha: number }
 

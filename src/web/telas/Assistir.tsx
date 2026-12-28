@@ -38,7 +38,12 @@ const registroPronto = (): Guardado => ({
 })
 
 export function Assistir({ videoId, busca, Player: Tocador = Player }: { videoId: string; busca: string; Player?: ComponentType<PropsDoPlayer> }) {
-  const [registro] = useState(() => guardados.ler(videoId) ?? (videoId === videoPronto.id ? registroPronto() : null))
+  const [registro] = useState(() => {
+    const guardado = guardados.ler(videoId)
+    // A aula pronta vem sempre do código; do navegador, só o que é da pessoa.
+    if (videoId === videoPronto.id) return { ...(guardado ?? registroPronto()), aula: aulaPronta }
+    return guardado
+  })
   if (registro) return <Sessao registro={registro} busca={busca} Tocador={Tocador} />
   return (
     <main className="nao-encontrada">
@@ -51,7 +56,8 @@ export function Assistir({ videoId, busca, Player: Tocador = Player }: { videoId
 /** `?t=` manda; senão, de onde parou; vídeo que chegou ao fim recomeça. */
 function pontoDePartida(registro: Guardado, busca: string): number {
   const pedido = new URLSearchParams(busca).get('t')
-  if (pedido !== null && Number(pedido) >= 0) return Number(pedido)
+  const segundos = pedido?.trim() ? Number(pedido) : NaN
+  if (Number.isFinite(segundos) && segundos >= 0) return segundos
   const { parouEm, terminou, legenda } = registro
   return terminou && parouEm >= (legenda.duracao ?? Infinity) - 5 ? 0 : parouEm
 }
@@ -72,6 +78,8 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
   /** Só depois que o vídeo começa (ou que mandamos ir a um ponto) o tempo dele vale. */
   const [iniciado, setIniciado] = useState(false)
   const controle = useRef<ControlePlayer | null>(null)
+  /** Ponto pedido antes de o player ficar pronto. */
+  const pendente = useRef<number | null>(null)
   const [duracaoDoPlayer, setDuracaoDoPlayer] = useState(0)
 
   const duracao = duracaoDoPlayer || legenda.duracao || Math.max(1, ...aula.cenas.map((c) => c.fim ?? 0))
@@ -98,7 +106,8 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
   }, [iniciado])
 
   const irPara = (para: number) => {
-    controle.current?.irPara(para)
+    if (controle.current) controle.current.irPara(para)
+    else pendente.current = para
     ultimo.current = para
     setT(para)
     paineis.saltar(para)
@@ -128,11 +137,19 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
   }
 
   const fim = estado === 'fim'
-  const semTempos = aula.cenas.length > 0 && aula.cenas.every((c) => c.inicio === null)
+  const semCenas = aula.cenas.length === 0
+  const semTempos = !semCenas && aula.cenas.every((c) => c.inicio === null)
+  const avisoDoResumo = semCenas
+    ? 'Não há o que acompanhar neste vídeo: a aula não tem cenas. Abaixo, o resumo.'
+    : semTempos
+      ? 'Esta aula não tem tempos: os painéis não acompanham o vídeo. Abaixo, o resumo e o mapa completo.'
+      : undefined
   const aoVivo = momento === 'ao-vivo'
   const status = fim
     ? 'O vídeo terminou. A revisão está pronta.'
-    : !aoVivo
+    : semCenas
+      ? 'Este vídeo não tem cenas para acompanhar.'
+      : !aoVivo
       ? 'Só o vídeo por enquanto. Tudo fica guardado para o final.'
       : semTempos
         ? 'Vídeo sem cenas marcadas no tempo.'
@@ -180,6 +197,10 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
                 inicio={t}
                 aoPronto={(c) => {
                   controle.current = c
+                  if (pendente.current === null) return
+                  c.irPara(pendente.current)
+                  pendente.current = null
+                  setIniciado(true)
                 }}
                 aoEstado={(e) => {
                   setEstado(e)
@@ -232,7 +253,7 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
                 <button type="button" className="botao-leve" onClick={salvarMomento}>
                   Salvar momento
                 </button>
-                {!fim && !semTempos && (
+                {!fim && !semTempos && !semCenas && (
                   <button type="button" className="botao-leve" onClick={() => setRevendo(!revendo)}>
                     {revendo ? 'Voltar aos painéis' : 'Resumo e mapa completo'}
                   </button>
@@ -267,12 +288,8 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
           </footer>
         </div>
 
-        {fim || revendo || semTempos ? (
-          <PainelResumo
-            aula={aula}
-            nivel={nivel}
-            aviso={semTempos ? 'Esta aula não tem tempos: os painéis não acompanham o vídeo. Abaixo, o resumo e o mapa completo.' : undefined}
-          />
+        {fim || revendo || semTempos || semCenas ? (
+          <PainelResumo aula={aula} nivel={nivel} aviso={avisoDoResumo} />
         ) : (
           aoVivo && <Paineis paineis={paineis} aula={aula} nivel={nivel} t={t} />
         )}

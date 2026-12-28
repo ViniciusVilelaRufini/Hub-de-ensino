@@ -75,11 +75,17 @@ export function Momentos({
                     <form
                       onSubmit={(e) => {
                         e.preventDefault()
-                        aoAnotar(momento.id, String(new FormData(e.currentTarget).get('nota')).trim())
                         setEditando(null)
                       }}
                     >
-                      <input name="nota" defaultValue={momento.nota} aria-label="Anotação (opcional)" placeholder="Anotação (opcional)" />
+                      {/* Guarda a cada mudança: sair da página ou salvar outro momento não perde o texto. */}
+                      <input
+                        defaultValue={momento.nota}
+                        aria-label="Anotação (opcional)"
+                        placeholder="Anotação (opcional)"
+                        onChange={(e) => aoAnotar(momento.id, e.target.value)}
+                        onBlur={(e) => aoAnotar(momento.id, e.target.value.trim())}
+                      />
                       <button type="submit" className="botao-leve">
                         Guardar anotação
                       </button>

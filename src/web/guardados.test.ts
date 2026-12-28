@@ -87,6 +87,24 @@ describe('guardados', () => {
     expect(guardados.ler('aircAruvnKk')?.parouEm).toBe(141.5)
   })
 
+  it('antes de gravar por cima de um registro ilegível, guarda o texto cru à parte', () => {
+    localStorage.setItem('hub:v1:aircAruvnKk', '{quebrado')
+    expect(guardados.salvar(guardado())).toBe(true)
+    expect(guardados.ler('aircAruvnKk')).toBeTruthy()
+    const copia = Object.keys(localStorage).find((chave) => chave.startsWith('hub:copia:v1:aircAruvnKk:'))!
+    expect(localStorage.getItem(copia)).toBe('{quebrado')
+    expect(guardados.listar()).toHaveLength(1)
+  })
+
+  it('sem espaço para a cópia, não apaga o registro ilegível', () => {
+    localStorage.setItem('hub:v1:aircAruvnKk', '{quebrado')
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('cheio', 'QuotaExceededError')
+    })
+    expect(guardados.salvar(guardado())).toBe(false)
+    expect(localStorage.getItem('hub:v1:aircAruvnKk')).toBe('{quebrado')
+  })
+
   it('remove só o vídeo pedido', () => {
     guardados.salvar(guardado())
     guardados.salvar(guardado('bbbbbbbbbbb'))

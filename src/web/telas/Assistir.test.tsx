@@ -225,6 +225,7 @@ describe('Assistir', () => {
   it('avisa quando não dá para guardar', () => {
     abrir()
     vi.spyOn(guardados, 'salvar').mockReturnValue(false)
+    noSegundo(70)
     passar(5000)
     expect(screen.getByText(/Não deu para guardar/)).toBeTruthy()
   })
@@ -274,5 +275,76 @@ describe('Assistir', () => {
     expect(screen.getByRole('heading').textContent).toBe('Este vídeo ainda não tem aula')
     expect(screen.getByRole('link').getAttribute('href')).toBe('/demonstracao')
     expect(screen.queryByTestId('player')).toBeNull()
+  })
+
+  it('um pulo antes de o player ficar pronto é aplicado quando ele fica', () => {
+    guardados.salvar(registro())
+    render(<Assistir videoId={ID} busca="" Player={PlayerFalso} />)
+    clicar(/Ir para 2:15/)
+    expect(controle.irPara).not.toHaveBeenCalled()
+    act(() => player.aoPronto(controle))
+    expect(controle.irPara).toHaveBeenCalledExactlyOnceWith(135)
+    passar(5000)
+    expect(salvo().parouEm).toBe(135)
+  })
+
+  it('outra aba não perde o que foi guardado nesta, e vice-versa', () => {
+    const outra = { id: 'x', t: 9, cenaId: null, nota: 'da outra aba', criadoEm: '2026-12-28T10:00:00.000Z' }
+    abrir()
+    guardados.salvar(registro({ momentos: [outra], parouEm: 300, nivel: 'estudante' }))
+    // Aba parada: não escreve nada.
+    passar(10_000)
+    expect(salvo()).toMatchObject({ parouEm: 300, nivel: 'estudante', momentos: [outra] })
+    noSegundo(140)
+    clicar('Salvar momento')
+    expect(salvo().momentos.map((m) => m.t)).toEqual([9, 140])
+    expect(salvo().nivel).toBe('estudante')
+    clicar('Apagar')
+    clicar('Confirmar exclusão')
+    expect(salvo().momentos).toEqual([outra])
+  })
+
+  it('a aula pronta vem do código, não da cópia guardada, e o que é da pessoa fica', () => {
+    guardados.salvar(
+      registro({
+        legenda: { ...registro().legenda, videoId: videoPronto.id },
+        nivel: 'estudante',
+        aula: aulaParada,
+      }),
+    )
+    render(<Assistir videoId={videoPronto.id} busca="" Player={PlayerFalso} />)
+    expect(screen.queryByText('Assunto identificado: Saúde')).toBeNull()
+    expect(botao('Estudante').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('a anotação digitada fica guardada ao salvar outro momento ou sair', () => {
+    const { unmount } = abrir()
+    noSegundo(140)
+    clicar('Salvar momento')
+    const campo = () => screen.getByRole('textbox', { name: 'Anotação (opcional)' })
+    fireEvent.change(campo(), { target: { value: 'primeira' } })
+    noSegundo(150)
+    clicar('Salvar momento')
+    expect(salvo().momentos.map((m) => m.nota)).toEqual(['primeira', ''])
+    fireEvent.change(campo(), { target: { value: ' segunda ' } })
+    fireEvent.blur(campo())
+    expect(salvo().momentos[1]!.nota).toBe('segunda')
+    fireEvent.change(campo(), { target: { value: 'terceira' } })
+    unmount()
+    expect(salvo().momentos[1]!.nota).toBe('terceira')
+  })
+
+  it.each(['', '%20', 'abc', '-3', 'Infinity', '1e999'])('?t=%s não vale: segue de onde parou', (valor) => {
+    abrir({ parouEm: 140 }, `?t=${valor}`)
+    expect(player.inicio).toBe(140)
+  })
+
+  it('aula sem cenas avisa que não há o que acompanhar e mostra o resumo', () => {
+    abrir({ aula: { ...aulaParada, cenas: [] } })
+    noSegundo(10)
+    expect(screen.getByText(/Não há o que acompanhar/)).toBeTruthy()
+    expect(screen.getByText(aulaParada.resumo.curioso)).toBeTruthy()
+    expect(screen.queryByText(/O primeiro assunto aparece/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Resumo e mapa completo' })).toBeNull()
   })
 })
