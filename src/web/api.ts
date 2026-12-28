@@ -1,5 +1,5 @@
 // As chamadas ao servidor do hub. Quando ele não responde como esperado, lançam `SemServidor`.
-import type { Aula, Conexao, ErroAula, ErroLegenda, Etapa, Legenda, LinhaDaAula, Resultado, Uso } from '../shared/tipos'
+import type { Aula, Conexao, ErroAula, ErroIA, ErroLegenda, Etapa, Legenda, LinhaDaAula, Provedor, Resultado, Uso } from '../shared/tipos'
 
 export class SemServidor extends Error {}
 
@@ -65,4 +65,21 @@ export async function gerarNoServidor(l: Legenda, aoAvancar: (etapa: Etapa) => v
       aoAvancar(dados.etapa)
     }
   }
+}
+
+export type MudancaDeConexao = { ok: true; valor: Conexao[] } | { ok: false; erro: string; mensagem?: string }
+
+export async function mudarConexao(
+  acao: 'chave' | 'login' | 'ativar' | 'remover',
+  corpo: { provedor: Provedor; chave?: string },
+): Promise<MudancaDeConexao> {
+  const dados = await json(await pedir(`/api/conexoes/${acao}`, corpo))
+  if (typeof dados?.ok !== 'boolean' || dados.erro === 'falha') throw new SemServidor()
+  return dados
+}
+
+export async function testarConexao(provedor: Provedor): Promise<Resultado<null, ErroIA>> {
+  const dados = await json(await pedir('/api/conexoes/testar', { provedor }))
+  if (typeof dados?.ok !== 'boolean' || dados.erro === 'falha') throw new SemServidor()
+  return dados
 }

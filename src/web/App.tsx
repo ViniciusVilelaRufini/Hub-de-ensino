@@ -4,6 +4,7 @@ import { guardados } from './guardados'
 import { aulaEmMemoria, cancelar, lerPreparo } from './preparo'
 import { interceptarLinks, useEndereco } from './rota'
 import { Assistir } from './telas/Assistir'
+import { ConectarIA } from './telas/ConectarIA'
 import { Demonstracao } from './telas/Demonstracao'
 import { Inicio } from './telas/Inicio'
 import { Preparacao } from './telas/Preparacao'
@@ -42,16 +43,19 @@ export function App() {
       ? tituloDoVideo()
       : emPreparo
         ? 'Preparação'
-        : rota === '/demonstracao'
-          ? 'Demonstração'
-          : rota === '/'
-            ? ''
-            : 'Página não encontrada'
+        : rota === '/conectar'
+          ? 'Conectar IA'
+          : rota === '/demonstracao'
+            ? 'Demonstração'
+            : rota === '/'
+              ? ''
+              : 'Página não encontrada'
     document.title = pagina ? `${pagina} · ${NOME}` : NOME
   }, [rota, video, emPreparo])
 
   if (rota === '/') return <Inicio key={endereco} busca={busca} />
   if (rota === '/demonstracao') return <Demonstracao />
+  if (rota === '/conectar') return <ConectarIA busca={busca} />
   if (video) return <Assistir key={video} videoId={video} busca={busca} />
   if (emPreparo) return <Preparacao key={emPreparo} id={emPreparo} busca={busca} />
 

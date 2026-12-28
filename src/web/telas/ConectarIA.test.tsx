@@ -1,0 +1,179 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Conexao } from '../../shared/tipos'
+import { App } from '../App'
+import { cancelar } from '../preparo'
+
+const CHAVE = 'sk-ant-api03-SEGREDO-de-teste-AAAA'
+const chaveClaude: Conexao = { provedor: 'claude', modo: 'chave', final: 'AAAA', ativa: true }
+const chaveOpenAI: Conexao = { provedor: 'openai', modo: 'chave', final: 'BBBB', ativa: false }
+const login: Conexao = { provedor: 'claude', modo: 'login', final: null, ativa: true }
+
+let lista: Conexao[]
+let pedidos: { caminho: string; corpo: any }[]
+let rotas: Record<string, (corpo: any) => unknown>
+const json = (dados: unknown, status = 200) => new Response(JSON.stringify(dados), { status })
+
+beforeEach(() => {
+  localStorage.clear()
+  lista = []
+  pedidos = []
+  rotas = {
+    '/api/conexoes': () => json(lista),
+    '/api/conexoes/chave': (c) => {
+      lista = [{ provedor: c.provedor, modo: 'chave', final: c.chave.slice(-4), ativa: true }]
+      return json({ ok: true, valor: lista })
+    },
+    '/api/conexoes/login': () => json({ ok: true, valor: (lista = [login]) }),
+    '/api/conexoes/remover': (c) => json({ ok: true, valor: (lista = lista.filter((x) => x.provedor !== c.provedor)) }),
+    '/api/conexoes/ativar': (c) => json({ ok: true, valor: (lista = lista.map((x) => ({ ...x, ativa: x.provedor === c.provedor }))) }),
+    '/api/conexoes/testar': () => json({ ok: true, valor: null }),
+    '/api/legenda': () => new Promise(() => {}),
+  }
+  vi.stubGlobal('fetch', async (caminho: string, opcoes: RequestInit = {}) => {
+    const corpo = opcoes.body ? JSON.parse(String(opcoes.body)) : undefined
+    pedidos.push({ caminho, corpo })
+    return rotas[caminho]!(corpo)
+  })
+})
+afterEach(() => {
+  cleanup()
+  cancelar()
+  vi.unstubAllGlobals()
+})
+
+function abrir(endereco = '/conectar') {
+  window.history.replaceState(null, '', endereco)
+  return render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}
+const cartao = (nome: RegExp) => within(screen.getByRole('region', { name: nome }))
+const LOGIN = /Login do Claude Console/
+const CLAUDE = /Chave da API do Claude/
+const OPENAI = /Chave da API da OpenAI/
+const campo = (nome: RegExp) => cartao(nome).getByLabelText<HTMLInputElement>('Chave')
+function salvar(nome: RegExp, chave: string) {
+  fireEvent.change(campo(nome), { target: { value: chave } })
+  fireEvent.click(cartao(nome).getByRole('button', { name: 'Salvar' }))
+}
+
+describe('Conectar IA', () => {
+  it('login primeiro, depois as chaves, com os passos e os links oficiais em aba nova', async () => {
+    abrir()
+    await waitFor(() => expect(pedidos.length).toBeGreaterThan(0))
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      expect.stringMatching(LOGIN),
+      expect.stringMatching(CLAUDE),
+      expect.stringMatching(OPENAI),
+    ])
+    expect(cartao(LOGIN).getByText('ant auth login')).toBeTruthy()
+    for (const [nome, url] of [[CLAUDE, 'https://platform.claude.com/'], [OPENAI, 'https://platform.openai.com/api-keys']] as const) {
+      const link = cartao(nome).getByRole('link')
+      expect([link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]).toEqual([url, '_blank', 'noopener noreferrer'])
+    }
+    expect(screen.getByText(/cobrado na conta/)).toBeTruthy()
+    expect(screen.getByText(/texto simples neste computador/)).toBeTruthy()
+    expect(document.title).toBe('Conectar IA · Hub de ensino')
+  })
+
+  it('salva a chave, limpa o campo e mostra só os 4 últimos caracteres', async () => {
+    abrir()
+    expect(campo(CLAUDE).type).toBe('password')
+    expect(campo(CLAUDE).autocomplete).toBe('new-password')
+    salvar(CLAUDE, CHAVE)
+    expect(await cartao(CLAUDE).findByText(/termina em AAAA/)).toBeTruthy()
+    expect(campo(CLAUDE).value).toBe('')
+    expect(document.body.innerHTML).not.toContain('SEGREDO')
+    expect(JSON.stringify(localStorage) + window.location.href).not.toContain('SEGREDO')
+    expect(pedidos.find((p) => p.caminho === '/api/conexoes/chave')!.corpo).toEqual({ provedor: 'claude', chave: CHAVE })
+  })
+
+  it('chave recusada mostra o motivo do servidor e não apaga o que foi digitado', async () => {
+    rotas['/api/conexoes/chave'] = () => json({ ok: false, erro: 'chave-invalida', mensagem: 'Essa chave é do Claude. Cole no campo do Claude.' }, 400)
+    abrir()
+    salvar(OPENAI, CHAVE)
+    expect((await cartao(OPENAI).findByRole('alert')).textContent).toBe('Essa chave é do Claude. Cole no campo do Claude.')
+    expect(campo(OPENAI).value).toBe(CHAVE)
+  })
+
+  it('remover pede confirmação', async () => {
+    lista = [chaveClaude]
+    abrir()
+    fireEvent.click(await cartao(CLAUDE).findByRole('button', { name: 'Remover' }))
+    expect(pedidos.some((p) => p.caminho === '/api/conexoes/remover')).toBe(false)
+    fireEvent.click(cartao(CLAUDE).getByRole('button', { name: 'Confirmar remoção' }))
+    await waitFor(() => expect(cartao(CLAUDE).queryByText(/termina em/)).toBeNull())
+  })
+
+  it('escolhe qual das conexões usar', async () => {
+    lista = [chaveClaude, chaveOpenAI]
+    abrir()
+    fireEvent.click(await cartao(OPENAI).findByRole('button', { name: 'Usar esta' }))
+    expect(await cartao(CLAUDE).findByRole('button', { name: 'Usar esta' })).toBeTruthy()
+    expect(cartao(OPENAI).getByText(/em uso/)).toBeTruthy()
+  })
+
+  it.each([
+    ['sem-acesso', /recusou a chave/],
+    ['sem-credito', /sem crédito/],
+    ['limite', /limitou os pedidos/],
+    ['indisponivel', /não respondeu/],
+  ])('teste da chave com "%s"', async (erro, mensagem) => {
+    lista = [chaveClaude]
+    rotas['/api/conexoes/testar'] = () => json({ ok: false, erro })
+    abrir()
+    fireEvent.click(await cartao(CLAUDE).findByRole('button', { name: 'Testar' }))
+    expect((await cartao(CLAUDE).findByRole('alert')).textContent).toMatch(mensagem)
+  })
+
+  it('o login só aparece funcionando depois do teste; sem acesso, manda entrar de novo', async () => {
+    rotas['/api/conexoes/testar'] = () => json({ ok: false, erro: 'sem-acesso' })
+    abrir()
+    fireEvent.click(cartao(LOGIN).getByRole('button', { name: 'Usar o login deste computador' }))
+    expect((await cartao(LOGIN).findByRole('alert')).textContent).toMatch(/ant auth login.*de novo/)
+    expect(cartao(LOGIN).queryByText(/Funcionando/)).toBeNull()
+    rotas['/api/conexoes/testar'] = () => json({ ok: true, valor: null })
+    fireEvent.click(cartao(LOGIN).getByRole('button', { name: 'Testar' }))
+    expect(await cartao(LOGIN).findByText(/Funcionando/)).toBeTruthy()
+  })
+
+  it('a chave do Claude substitui o login, e o aviso do login some', async () => {
+    rotas['/api/conexoes/testar'] = () => json({ ok: false, erro: 'sem-acesso' })
+    abrir()
+    fireEvent.click(cartao(LOGIN).getByRole('button', { name: 'Usar o login deste computador' }))
+    await cartao(LOGIN).findByRole('alert')
+    salvar(CLAUDE, CHAVE)
+    await cartao(CLAUDE).findByText(/termina em AAAA/)
+    expect(cartao(LOGIN).queryByRole('alert')).toBeNull()
+  })
+
+  it('volta ao vídeo escolhido, com as escolhas, depois de conectar', async () => {
+    abrir(`/conectar?voltar=${encodeURIComponent('/preparar/aircAruvnKk?nivel=estudante&momento=no-final')}`)
+    expect(screen.queryByRole('button', { name: 'Preparar o vídeo escolhido' })).toBeNull()
+    salvar(CLAUDE, CHAVE)
+    fireEvent.click(await screen.findByRole('button', { name: 'Preparar o vídeo escolhido' }))
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe('/preparar/aircAruvnKk?nivel=estudante&momento=no-final'))
+    expect(pedidos.filter((p) => p.caminho === '/api/legenda')).toHaveLength(1)
+  })
+
+  it('só volta para endereços do próprio hub', async () => {
+    lista = [chaveClaude]
+    abrir(`/conectar?voltar=${encodeURIComponent('https://exemplo.invalid/preparar/aircAruvnKk?x')}`)
+    await cartao(CLAUDE).findByText(/termina em/)
+    expect(screen.queryByRole('button', { name: 'Preparar o vídeo escolhido' })).toBeNull()
+  })
+
+  it('servidor fora do ar: avisa e deixa tentar de novo', async () => {
+    rotas['/api/conexoes'] = () => Promise.reject(new TypeError('fetch failed'))
+    abrir()
+    expect(await screen.findByText(/falar com o servidor do hub/)).toBeTruthy()
+    rotas['/api/conexoes'] = () => json([chaveClaude])
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await cartao(CLAUDE).findByText(/termina em AAAA/)).toBeTruthy()
+  })
+})

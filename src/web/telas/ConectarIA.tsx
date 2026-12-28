@@ -1,0 +1,272 @@
+// Conectar IA: o login deste computador ou uma chave de API. A chave vai direto
+// do campo para o servidor local, sem passar pelo estado do React nem pelo navegador.
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import type { Conexao, ErroIA, Provedor } from '../../shared/tipos'
+import { lerConexoes, mudarConexao, testarConexao } from '../api'
+import { comecar } from './comecar'
+import { AVISO_DA_CONTA, SEM_SERVIDOR } from './mensagens'
+
+const FALHAS_DO_TESTE: Record<ErroIA, string> = {
+  'sem-acesso': 'O provedor recusou a chave. Confira se ela foi copiada inteira e se ainda vale.',
+  'sem-credito': 'A conta está sem crédito. Adicione crédito no site do provedor e teste de novo.',
+  limite: 'O provedor limitou os pedidos por agora. Espere um pouco e teste de novo.',
+  recusada: 'O provedor recusou o teste.',
+  indisponivel: 'O provedor não respondeu. Confira a internet e teste de novo.',
+  'resposta-invalida': 'O provedor respondeu de um jeito inesperado. Teste de novo.',
+}
+const LOGIN_SEM_ACESSO = 'O login deste computador não deu acesso. Rode “ant auth login” no seu terminal de novo e teste.'
+
+type Resultado = { ok: true } | { ok: false; mensagem: string }
+/** Onde a conexão aparece na tela. */
+type Lugar = 'login' | Provedor
+
+const lugarDe = (c: Conexao): Lugar => (c.modo === 'login' ? 'login' : c.provedor)
+
+/** Só o próprio hub é destino de volta. */
+function destinoDeVolta(busca: string) {
+  const voltar = new URLSearchParams(busca).get('voltar') ?? ''
+  const partes = /^\/preparar\/([A-Za-z0-9_-]{11})\?(.*)$/.exec(voltar)
+  if (!partes) return null
+  const p = new URLSearchParams(partes[2])
+  const t = p.get('t')?.trim() ? Number(p.get('t')) : NaN
+  return {
+    id: partes[1]!,
+    escolhas: {
+      nivel: p.get('nivel') === 'estudante' ? ('estudante' as const) : ('curioso' as const),
+      momento: p.get('momento') === 'no-final' ? ('no-final' as const) : ('ao-vivo' as const),
+      t: Number.isFinite(t) && t >= 0 ? t : null,
+    },
+  }
+}
+
+export function ConectarIA({ busca }: { busca: string }) {
+  const [conexoes, setConexoes] = useState<Conexao[] | null>(null)
+  const [semServidor, setSemServidor] = useState(false)
+  const [resultados, setResultados] = useState<Partial<Record<Lugar, Resultado>>>({})
+  const [ocupado, setOcupado] = useState(false)
+  const [volta] = useState(() => destinoDeVolta(busca))
+
+  const carregar = () => {
+    setSemServidor(false)
+    lerConexoes().then(setConexoes, () => setSemServidor(true))
+  }
+  useEffect(carregar, [])
+
+  const anotar = (lugar: Lugar, r?: Resultado) => setResultados((tudo) => ({ ...tudo, [lugar]: r }))
+
+  async function fazer(tarefa: () => Promise<void>) {
+    setOcupado(true)
+    setSemServidor(false)
+    try {
+      await tarefa()
+    } catch {
+      setSemServidor(true)
+    }
+    setOcupado(false)
+  }
+
+  async function mudar(lugar: Lugar, ...pedido: Parameters<typeof mudarConexao>) {
+    const r = await mudarConexao(...pedido)
+    if (r.ok) {
+      setConexoes(r.valor)
+      // Login e chave do Claude ocupam a mesma conexão: o resultado de um não vale para o outro.
+      if (pedido[0] === 'chave' || pedido[0] === 'login')
+        setResultados((tudo) => (pedido[1].provedor === 'claude' ? { ...tudo, claude: undefined, login: undefined } : { ...tudo, openai: undefined }))
+      else anotar(lugar)
+    } else anotar(lugar, { ok: false, mensagem: r.mensagem ?? 'Não deu para fazer essa mudança.' })
+    return r.ok
+  }
+
+  async function testar(lugar: Lugar, provedor: Provedor) {
+    anotar(lugar)
+    const r = await testarConexao(provedor)
+    anotar(
+      lugar,
+      r.ok ? { ok: true } : { ok: false, mensagem: lugar === 'login' && r.erro === 'sem-acesso' ? LOGIN_SEM_ACESSO : FALHAS_DO_TESTE[r.erro] },
+    )
+  }
+
+  const ativa = conexoes?.find((c) => c.ativa)
+  // O login só vale depois de passar no teste; a chave, assim que é guardada.
+  const prontaParaUsar = ativa && (ativa.modo === 'chave' || resultados.login?.ok)
+
+  const cartao = (lugar: Lugar, titulo: string, corpo: ReactNode) => {
+    const conexao = conexoes?.find((c) => lugarDe(c) === lugar)
+    const r = resultados[lugar]
+    return (
+      <section className="cartao-de-conexao surge" aria-labelledby={`conexao-${lugar}`}>
+        <h2 id={`conexao-${lugar}`}>{titulo}</h2>
+        {corpo}
+        {conexao && (
+          <div className="conexao-guardada">
+            <p>
+              {conexao.modo === 'chave' ? `Chave guardada, termina em ${conexao.final}` : r?.ok ? 'Login escolhido' : 'Login escolhido, ainda não testado'}
+              {conexao.ativa ? ' · em uso' : ''}
+            </p>
+            <div className="botoes">
+              <button type="button" className="botao-leve" disabled={ocupado} onClick={() => fazer(() => testar(lugar, conexao.provedor))}>
+                Testar
+              </button>
+              {!conexao.ativa && (
+                <button type="button" className="botao-leve" disabled={ocupado} onClick={() => fazer(async () => void (await mudar(lugar, 'ativar', { provedor: conexao.provedor })))}>
+                  Usar esta
+                </button>
+              )}
+              <Remover ocupado={ocupado} aoConfirmar={() => fazer(async () => void (await mudar(lugar, 'remover', { provedor: conexao.provedor })))} />
+            </div>
+          </div>
+        )}
+        {r &&
+          (r.ok ? (
+            <p className="teste-certo" role="status">
+              Funcionando: o teste passou.
+            </p>
+          ) : (
+            <p className="erro-do-campo" role="alert">
+              {r.mensagem}
+            </p>
+          ))}
+      </section>
+    )
+  }
+
+  const campoDeChave = (provedor: Provedor, site: string, endereco: string) => (
+    <FormDaChave
+      provedor={provedor}
+      site={site}
+      endereco={endereco}
+      ocupado={ocupado}
+      aoSalvar={async (chave) => {
+        let salvou = false
+        await fazer(async () => void (salvou = await mudar(provedor, 'chave', { provedor, chave })))
+        return salvou
+      }}
+    />
+  )
+
+  return (
+    <div className="tela entrada">
+      <header className="topo-de-entrada">
+        <div>
+          <a className="marca" href="/">
+            <span aria-hidden="true" />
+            Hub de ensino
+          </a>
+          <a className="link-do-topo" href="/">
+            Voltar ao início
+          </a>
+        </div>
+      </header>
+      <main className="conectar">
+        <h1>
+          Conectar <em>IA</em>
+        </h1>
+        <p>
+          O uso é cobrado na conta que você conectar. A chave fica guardada em texto simples neste computador, na sua pasta de
+          usuário, e é enviada só ao provedor.
+        </p>
+        {semServidor && (
+          <div className="erro-do-campo" role="alert">
+            <p>{SEM_SERVIDOR}</p>
+            <button type="button" className="botao-leve" onClick={carregar}>
+              Tentar de novo
+            </button>
+          </div>
+        )}
+        {volta && prontaParaUsar && (
+          <div className="volta-ao-video">
+            <p>{AVISO_DA_CONTA}</p>
+            <button
+              type="button"
+              className="principal"
+              onClick={async () => setSemServidor((await comecar(volta.id, volta.escolhas)) !== null)}
+            >
+              Preparar o vídeo escolhido
+            </button>
+          </div>
+        )}
+
+        {cartao(
+          'login',
+          'Login do Claude Console deste computador',
+          <>
+            <p>
+              Rode <code>ant auth login</code> no seu próprio terminal e depois escolha usar o login.
+            </p>
+            <button
+              type="button"
+              className="secundario"
+              disabled={ocupado}
+              onClick={() =>
+                fazer(async () => {
+                  if (await mudar('login', 'login', { provedor: 'claude' })) await testar('login', 'claude')
+                })
+              }
+            >
+              Usar o login deste computador
+            </button>
+          </>,
+        )}
+        {cartao('claude', 'Chave da API do Claude', campoDeChave('claude', 'platform.claude.com', 'https://platform.claude.com/'))}
+        {cartao('openai', 'Chave da API da OpenAI', campoDeChave('openai', 'platform.openai.com', 'https://platform.openai.com/api-keys'))}
+      </main>
+    </div>
+  )
+}
+
+function Remover({ ocupado, aoConfirmar }: { ocupado: boolean; aoConfirmar: () => void }) {
+  const [confirmando, setConfirmando] = useState(false)
+  return (
+    <button
+      type="button"
+      className={confirmando ? 'botao-leve perigo' : 'botao-leve'}
+      disabled={ocupado}
+      onClick={() => {
+        setConfirmando(!confirmando)
+        if (confirmando) aoConfirmar()
+      }}
+      onBlur={() => setConfirmando(false)}
+    >
+      {confirmando ? 'Confirmar remoção' : 'Remover'}
+    </button>
+  )
+}
+
+function FormDaChave(props: {
+  provedor: Provedor
+  site: string
+  endereco: string
+  ocupado: boolean
+  aoSalvar: (chave: string) => Promise<boolean>
+}) {
+  const campo = useRef<HTMLInputElement>(null)
+  const id = `chave-${props.provedor}`
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault()
+    if (await props.aoSalvar(campo.current!.value)) campo.current!.value = ''
+  }
+  return (
+    <>
+      <ol className="passos-da-chave">
+        <li>
+          Entre em{' '}
+          <a href={props.endereco} target="_blank" rel="noopener noreferrer">
+            {props.site}
+          </a>
+          .
+        </li>
+        <li>Crie uma chave de API e copie.</li>
+        <li>Cole aqui e salve. Depois use “Testar”.</li>
+      </ol>
+      <form onSubmit={salvar}>
+        <label htmlFor={id}>Chave</label>
+        <div>
+          <input ref={campo} id={id} type="password" autoComplete="new-password" spellCheck={false} />
+          <button type="submit" className="principal" disabled={props.ocupado}>
+            Salvar
+          </button>
+        </div>
+      </form>
+    </>
+  )
+}
