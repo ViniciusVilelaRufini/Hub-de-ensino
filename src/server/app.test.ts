@@ -546,7 +546,7 @@ describe('POST /api/pergunta', () => {
     expect(primeira).toMatchObject({ ok: true, valor: { origem: 'ia' } })
     expect(primeira.custo).toBeCloseTo((1000 * 4 + 2000 * 20) / 1e6 + 0.02)
     const segunda = JSON.parse((await pedir('/api/pergunta', { corpo })).texto)
-    expect(segunda.valor.origem).toBe('hub')
+    expect(segunda.valor.reaproveitada).toBe(true)
     expect(segunda.custo).toBeUndefined()
     expect(perguntarFalso).toHaveBeenCalledTimes(1)
   })

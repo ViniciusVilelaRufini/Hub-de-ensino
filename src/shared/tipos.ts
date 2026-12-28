@@ -203,6 +203,8 @@ export const RespostaEstudoSchema = z.object({
   fontes: z.array(FonteDaRespostaSchema),
   origem: z.enum(['hub', 'internet', 'ia']),
   emergencia: z.boolean(),
+  /** Guardada antes e mostrada de novo, sem custo. A origem continua a de quando nasceu. */
+  reaproveitada: z.boolean().optional(),
   /** O vídeo de onde veio a resposta do hub. */
   videoId: z.string().optional(),
 })

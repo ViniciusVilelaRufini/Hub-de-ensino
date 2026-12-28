@@ -17,7 +17,7 @@ import {
 import { conferirDiagrama } from '../shared/validar'
 import type { Acervo, AcervoDeRespostas, Tema } from './acervo'
 import { buscarArtigos, limpo, type Artigo } from './artigos'
-import { radicais, semPergunta } from './etiquetas'
+import { semPergunta } from './etiquetas'
 import { FalhaIA } from './gerar'
 import { blocoDeArtigos, INSTRUCOES, limpar } from './instrucoes'
 
@@ -92,8 +92,20 @@ export type DepsDaResposta = {
   buscar?: typeof buscarArtigos
 }
 
-/** A mesma pergunta escrita de outro jeito (acentos, plurais, pontuação) é a mesma. */
-const chaveDe = (pergunta: string) => radicais(pergunta) || pergunta.trim().toLowerCase()
+/**
+ * Só o que com certeza não muda o sentido: maiúsculas, espaços e a pontuação do fim. Símbolos ficam
+ * (π, C++, 2-2, 5!), e o expoente é marcado antes do NFKC para x² não virar x2.
+ */
+const chaveDe = (pergunta: string) =>
+  pergunta
+    .replace(/[⁰¹²³⁴-⁹⁺-⁾ⁿⁱ]+/g, (e) => `^${e.normalize('NFKC')}`)
+    .replace(/[₀-₎]+/g, (i) => `_${i.normalize('NFKC')}`)
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+    // "!" depois de número, parêntese ou letra solta é fatorial.
+    .replace(/(?:[?.…;,:\s]|(?<=\p{L}{2}[?!]*)!)+$/u, '')
 
 const doHub = (tema: Tema): Omit<RespostaEstudo, 'emergencia'> => ({
   titulo: tema.titulo,
@@ -189,12 +201,13 @@ export async function responder(
 ): Promise<ResultadoDaResposta> {
   const chave = chaveDe(pergunta)
   const videoId = contexto?.videoId ?? null
-  const emergencia = emergenciaNa(pergunta) !== null
+  const aviso = emergenciaNa(pergunta)
+  const emergencia = aviso !== null && aviso !== 'tema'
 
   const temas = await acervo.buscar(pergunta, MAXIMO_DE_TRECHOS)
   if (!deNovo) {
     const guardada = await acervo.respostaGuardada(chave, videoId)
-    if (guardada) return { ok: true, valor: { ...guardada, origem: 'hub', emergencia } }
+    if (guardada) return { ok: true, valor: { ...guardada, emergencia, reaproveitada: true } }
     if (temas[0]) return { ok: true, valor: { ...doHub(temas[0]), emergencia } }
   }
   if (!perguntar) return { ok: false, erro: 'sem-conexao' }

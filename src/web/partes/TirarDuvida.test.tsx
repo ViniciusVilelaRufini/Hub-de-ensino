@@ -154,3 +154,27 @@ describe('Tirar dúvida', () => {
     expect(screen.getByRole('alert').textContent).toMatch(texto)
   })
 })
+
+describe('avisos e resposta reaproveitada', () => {
+  it('resposta guardada sem fonte mantém a origem e o aviso', async () => {
+    abrir()
+    escrever('como rende a poupança hoje')
+    enviar()
+    await chegar({ ok: true, valor: { ...resposta, origem: 'ia', fontes: [], reaproveitada: true } })
+    expect(screen.getByText('Da IA, sem fonte')).toBeTruthy()
+    expect(screen.getByText(/Sem fonte que confirme/)).toBeTruthy()
+    expect(screen.getByText('Guardada no seu hub: sem custo.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Pesquisar de novo/ })).toBeTruthy()
+  })
+
+  it('o tema de suicídio tem uma linha discreta com o 188; risco e tentativa, o aviso inteiro', () => {
+    abrir()
+    escrever('o que leva alguém ao suicídio?')
+    enviar()
+    expect(screen.getByText(/188/).className).toBe('aviso-discreto')
+    expect(screen.queryByRole('alert')).toBeNull()
+    escrever('tentei me matar ontem')
+    enviar()
+    expect(screen.getByRole('alert').textContent).toMatch(/192.*188|188.*192/)
+  })
+})

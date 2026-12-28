@@ -65,7 +65,7 @@ describe('responder', () => {
     const de_novo = await perguntar('como funciona o juro composto', ia())
     const repetida = await perguntar('como funcionam os juros compostos', chamar)
     expect(chamar).toHaveBeenCalledTimes(1)
-    expect(repetida).toMatchObject({ ok: true, valor: { origem: 'hub', titulo: 'Juros compostos' } })
+    expect(repetida).toMatchObject({ ok: true, valor: { origem: 'internet', reaproveitada: true, titulo: 'Juros compostos' } })
     expect(repetida.ok && repetida.valor.fontes).toHaveLength(2)
     expect(repetida).not.toHaveProperty('uso')
     expect(de_novo.ok).toBe(true)
@@ -142,5 +142,44 @@ describe('citações no texto', () => {
   it('o que a IA escreve com os colchetes do hub não vira citação', async () => {
     const r = await perguntar('citar dois', com('Veja ⟦1⟧ isto', 'ok'))
     expect(r.ok && r.valor.explicacao.curioso).toBe('Veja 1 isto')
+  })
+})
+
+describe('a chave da resposta guardada', () => {
+  it.each([
+    ['o que é π?', 'o que é λ?'],
+    ['derive x²', 'derive x³'],
+    ['derive x²', 'derive x2'],
+    ['o que é C++?', 'o que é C#?'],
+    ['quanto é 2+2', 'quanto é 2-2'],
+    ['quanto é 5!', 'quanto é 5'],
+  ])('%s e %s não dividem a resposta', async (uma, outra) => {
+    const chamar = ia()
+    await perguntar(uma, chamar)
+    await perguntar(outra, chamar)
+    expect(chamar).toHaveBeenCalledTimes(2)
+  })
+
+  it('maiúsculas, espaços e a pontuação do fim não mudam a pergunta', async () => {
+    const chamar = ia()
+    await perguntar('O que é   juro composto?', chamar)
+    await perguntar('  o que é juro composto ', chamar)
+    await perguntar('o que é juro composto?!', chamar)
+    expect(chamar).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a resposta reaproveitada', () => {
+  it('mantém a origem com que nasceu e avisa que é reaproveitada', async () => {
+    const chamar = ia({ ...corpo, artigoIds: [], fontesUsadas: [] })
+    const nova = await perguntar('pergunta sem fonte', chamar)
+    expect(nova.ok && nova.valor.reaproveitada).toBeFalsy()
+    const outra = await perguntar('pergunta sem fonte', chamar)
+    expect(outra).toMatchObject({ ok: true, valor: { origem: 'ia', fontes: [], reaproveitada: true } })
+  })
+
+  it('o tema de suicídio não conta como emergência', async () => {
+    const r = await perguntar('o que leva alguém ao suicídio?', ia())
+    expect(r).toMatchObject({ ok: true, valor: { emergencia: false } })
   })
 })

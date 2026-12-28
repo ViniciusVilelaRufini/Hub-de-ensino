@@ -38,8 +38,10 @@ export function TirarDuvida({
     e.preventDefault()
     const q = texto.trim()
     setVazia(!q)
-    if (!q || pergunta.fase.fase === 'enviando') return
+    if (!q) return
+    // O aviso vale mesmo com outra pergunta ainda em andamento.
     setEnviada(q)
+    if (pergunta.fase.fase === 'enviando') return
     pergunta.limpar()
     // As cenas desta aula que já falam disso: sem servidor e sem custo.
     const achados = buscarNasAulas(q, [{ videoId, titulo: '', aula, temTempos, momentos: [] }], 3).filter((a) => a.cena !== null)

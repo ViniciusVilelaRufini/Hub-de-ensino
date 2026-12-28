@@ -66,6 +66,7 @@ export function usePergunta(contexto: Contexto) {
 /** Antes de tudo, e sem esperar a IA. */
 export function AvisoDeEmergencia({ pergunta }: { pergunta: string }) {
   const tipo = emergenciaNa(pergunta)
+  if (tipo === 'tema') return <p className="aviso-discreto">{AVISOS.tema}</p>
   return tipo && (
     <p className="aviso-de-emergencia" role="alert">
       {AVISOS[tipo]}
@@ -141,7 +142,7 @@ function Resposta({ resposta, nivel, custo, aoPedirDeNovo }: { resposta: Respost
         </>
       )}
       {resposta.videoId && <a href={`/assistir/${resposta.videoId}`}>Ver o vídeo</a>}
-      {origem === 'hub' && (
+      {(origem === 'hub' || resposta.reaproveitada) && (
         <>
           <p className="custo-da-resposta">Guardada no seu hub: sem custo.</p>
           <button type="button" className="botao-leve" onClick={aoPedirDeNovo}>
