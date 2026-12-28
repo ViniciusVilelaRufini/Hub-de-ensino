@@ -86,6 +86,40 @@ Resumo, mapa completo, cenas com botão para voltar ao ponto do vídeo e, para E
 ### 7. Vídeos já estudados (proposta)
 Ficam guardados no próprio navegador: material, ponto em que parou, nível e respostas. Limpar os dados do navegador apaga tudo.
 
+### 8. Conexão com a IA (pedido em 28/12/2026)
+A pessoa escolhe quem prepara as aulas, Claude ou OpenAI, em uma tela "Conectar IA". Pode deixar as duas conectadas e trocar.
+
+- **Claude:** chave de API ou login do Claude Console já feito no computador. O login de assinatura do claude.ai não entra: a Anthropic não permite em aplicativos de terceiros.
+- **OpenAI:** chave de API. "Entrar com ChatGPT" entra se a documentação oficial permitir para um site local e pessoal; confirmar antes de construir.
+- A chave é digitada pela pessoa na tela, vai só para o servidor local e fica em arquivo no perfil do usuário do Windows, fora do projeto. A tela mostra apenas os 4 últimos caracteres.
+- "Testar conexão" não gera aula. "Remover" apaga a chave.
+- Sem IA conectada, "Começar" leva a essa tela. Vídeos já estudados continuam abrindo.
+- A aula guarda qual IA a preparou.
+
+### 9. Entender na hora (aprovado em 28/12/2026)
+- **Não entendi:** troca a explicação da cena por outra, mais simples ou com um exemplo. Já vem pronta com a aula. O botão alterna com a explicação original. Usar o botão fixa a cena, para o texto não sumir durante a leitura.
+- **Termos clicáveis:** palavras do glossário da aula ficam sublinhadas nas explicações. Um clique, ou Enter, abre o significado em um cartão pequeno, que nunca cobre o vídeo.
+- **Salvar momento:** guarda o ponto do vídeo e a cena com um clique, sem pausar. Uma anotação de texto é opcional. Os momentos aparecem na revisão, com botões para voltar ao vídeo, editar e apagar.
+
+### 10. Não esquecer (aprovado em 28/12/2026)
+- **Cartões de memória:** vêm prontos com a aula, com pergunta na frente e resposta atrás. Entram na revisão quando o vídeo termina ou quando a pessoa abre a revisão dele.
+- **Revisão do dia:** mostra até 20 cartões vencidos, de todos os vídeos, começando pelos mais atrasados. A pessoa vê a pergunta, vira o cartão e responde "Lembrei" ou "Não lembrei".
+- Intervalos: 1, 3, 7, 14 e 30 dias. "Lembrei" avança um; "Não lembrei" volta para 1 dia.
+- Cada cartão leva de volta à cena de origem.
+- O início mostra quantos cartões há para hoje. Apagar um vídeo apaga seus cartões.
+
+### 11. Biblioteca e refazer a aula (aprovado em 28/12/2026)
+- **Minha biblioteca:** todos os vídeos estudados, com busca por título, filtro por matéria e ordem do mais recente ao mais antigo. O início mostra os 3 mais recentes e o link "Ver todos".
+- **Apagar vídeo:** pede confirmação e apaga também cartões, momentos e anotações.
+- **Refazer a aula:** disponível na revisão e na biblioteca. Avisa que usa a IA paga e pede confirmação. A aula atual só é trocada quando a nova estiver pronta; se falhar, nada muda.
+- Ao refazer, ficam o ponto do vídeo e os momentos com anotações. Respostas e progresso dos cartões daquele vídeo recomeçam, porque o conteúdo mudou.
+
+### Para depois
+Configurações, primeiro uso, busca por assunto, trilhas, prévia da aula, pausa inteligente, ouvir a explicação, pontos fracos, mapa geral, perguntas livres e PDF.
+
+## Padrão visual (reforçado em 28/12/2026)
+Todas as telas seguem o design feito pelo usuário, guardado em `design/`: cores, fontes, fundo pontilhado, separadores tracejados, sombras sólidas deslocadas, botões e cartões. Telas novas sem desenho próprio reutilizam esses mesmos elementos, sem criar outro estilo. Se o usuário desenhar uma delas, vale o desenho dele. Os defeitos de funcionamento já listados não são copiados.
+
 ## Regras de conteúdo
 
 - Painéis sempre em português, mesmo com legenda em outro idioma. **(proposta)**

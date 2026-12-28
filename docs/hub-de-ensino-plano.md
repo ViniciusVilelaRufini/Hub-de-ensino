@@ -20,7 +20,8 @@
 - O servidor escuta só em `127.0.0.1` e recusa pedidos com `Origin` de outro site.
 - A credencial da IA fica só no servidor; nunca é impressa nem gravada no projeto.
 - Legenda é conteúdo não confiável: vai para a IA como dado, sem ferramentas, e nunca é exibida como HTML.
-- Modelo `claude-opus-5-6`. Ele exige retenção de dados por 30 dias no provedor.
+- Toda tela segue o padrão visual de `design/`. Tela nova sem desenho próprio reutiliza as cores, fontes, cartões e botões das existentes, sem criar outro estilo.
+- Duas IAs, à escolha da pessoa: Claude (`claude-opus-5-6`, que exige retenção de dados por 30 dias) e OpenAI (modelo principal da documentação oficial no dia da construção).
 - Testes automáticos nunca chamam a IA nem o YouTube.
 
 ## Review Focus
@@ -105,10 +106,12 @@ type Diagrama =
   | { tipo: 'partes'; todo: string; partes: { nome: string; descricao: string }[] }
   | { tipo: 'linha-do-tempo'; eventos: { quando: string; oque: string }[] }
 type Cena = { id: string; inicio: number | null; fim: number | null; soEstudante: boolean; titulo: Textos; explicacao: Textos
-  naVidaReal: string | null; diagrama: { curioso: Diagrama | null; estudante: Diagrama | null } }
+  outroJeito: Textos; naVidaReal: string | null; diagrama: { curioso: Diagrama | null; estudante: Diagrama | null } }
 type Aula = { materia: 'medicina' | 'matematica' | 'outra'; resumo: Textos; cenas: Cena[]
   mapa: { raiz: string; ramos: { nome: string; itens: { nome: Textos; cenaId: string; soEstudante: boolean }[] }[] }
-  perguntas: { texto: string; opcoes: string[]; certa: number; explicacao: string }[] }
+  perguntas: { texto: string; opcoes: string[]; certa: number; explicacao: string }[]
+  glossario: { termo: string; significado: string }[]
+  cartoes: { id: string; frente: string; verso: string; cenaId: string; soEstudante: boolean }[] }
 const AulaSchema: z.ZodType<Aula>
 function validarAula(aula: Aula, legenda: Pick<Legenda, 'duracao' | 'temTempos'>): Resultado<Aula, string[]>
 const aulaParada: Aula; const aulaParabola: Aula   // conteúdo dos exemplos do design
@@ -122,6 +125,7 @@ Fórmulas: linear `ax+b`; quadrática `ax²+bx+c`; seno `a·sen(bx)+c`; exponenc
   - `fim` além da duração é cortado; `inicio` além da duração é erro;
   - `cenaId` inexistente ou id repetido é erro;
   - `certa` fora das opções é erro;
+  - cartão com `cenaId` inexistente ou id repetido é erro; termo repetido no glossário, sem diferenciar maiúsculas, fica só uma vez;
   - diagrama com `xMin >= xMax`, número não finito ou lista vazia vira `null`, sem invalidar a aula;
   - sem tempos, todo `inicio` e `fim` vira `null`;
   - `cenas: []` é aceito, para vídeo sem nada para ensinar.
@@ -142,8 +146,12 @@ type Etapa = 'assuntos' | 'diagramas'
 type ErroIA = 'sem-acesso' | 'sem-credito' | 'limite' | 'recusada' | 'indisponivel' | 'resposta-invalida'
 type RespostaIA = { stopReason: string | null; texto: string; uso: { entrada: number; saida: number } }
 type ChamarIA = (l: Legenda, aoReceber: (trecho: string) => void) => Promise<RespostaIA>
-function gerarAula(l: Legenda, aoAvancar: (e: Etapa) => void, chamar?: ChamarIA): Promise<Resultado<Aula, ErroIA>>
+function gerarAula(l: Legenda, aoAvancar: (e: Etapa) => void, chamar: ChamarIA): Promise<Resultado<Aula, ErroIA>>
+class FalhaIA extends Error { tipo: ErroIA }   // cada provedor traduz os próprios erros
+const chamarClaude: (chave: string | null) => ChamarIA   // null = login do Console neste computador
+const chamarOpenAI: (chave: string) => ChamarIA
 ```
+`gerarAula` não conhece nenhum provedor. `chamarClaude` fica em `src/server/provedores/claude.ts` e `chamarOpenAI` em `src/server/provedores/openai.ts`, com a biblioteca oficial `openai` e resposta estruturada pela Responses API.
 
 - [ ] **Step 1:** Escrever os testes com `chamar` falso:
   - resposta válida devolve a aula e avança `assuntos` → `diagramas` uma vez cada;
@@ -158,10 +166,32 @@ function gerarAula(l: Legenda, aoAvancar: (e: Etapa) => void, chamar?: ChamarIA)
   - não afirmar o que só poderia ser visto na imagem;
   - "Na vida real" só com informação estabelecida; na dúvida, `null`;
   - escolher um diagrama só quando ele explicar a cena; na dúvida, `null`;
+  - `outroJeito` usa uma comparação ou um exemplo do dia a dia e não repete a explicação;
+  - glossário com os termos técnicos escritos exatamente como nas explicações, cada significado em 1 frase;
+  - 1 ou 2 cartões por cena, cada um sobre um único fato que faça sentido sem o vídeo;
   - 3 a 5 perguntas, com 3 opções cada; vídeo sem assunto para ensinar devolve listas vazias.
 - [ ] **Step 4:** Implementar `chamarClaude` com `client.beta.messages.stream`, `max_tokens: 64000`, `thinking: { type: 'adaptive' }`, `output_config: { effort: 'high', format: zodOutputFormat(AulaSchema) }`, `betas: ['server-side-fallback-2026-07-01']` e `fallbacks: 'default'`. Usar o cliente sem argumentos, que encontra a credencial da máquina. Conferir `stop_reason` antes de ler o último bloco de texto; depois, `JSON.parse`, `AulaSchema.safeParse` e `validarAula`. A etapa `diagramas` começa quando `"cenas"` aparece no texto recebido.
 - [ ] **Step 5:** Rodar `npm test` e `npm run typecheck`. Esperado: tudo passa.
 - [ ] **Step 6:** Commit: `feat: gera a aula a partir da legenda`.
+
+### Task 3B: Conexões com a IA
+
+**Files:** Create: `src/server/conexoes.ts` · Test: `src/server/conexoes.test.ts`
+
+**Interfaces — Produces:**
+```ts
+type Provedor = 'claude' | 'openai'
+type Conexao = { provedor: Provedor; modo: 'chave' | 'login'; final: string | null; ativa: boolean }  // nunca contém a chave
+type Conexoes = { listar(): Promise<Conexao[]>; salvarChave(p: Provedor, chave: string): Promise<void>; usarLogin(p: 'claude'): Promise<void>
+  ativar(p: Provedor): Promise<void>; remover(p: Provedor): Promise<void>; testar(p: Provedor): Promise<Resultado<null, ErroIA>>; chamarAtiva(): Promise<ChamarIA | null> }
+function criarConexoes(pasta?: string): Conexoes   // padrão: pasta .hub-de-ensino no perfil do usuário
+```
+
+- [ ] **Step 1:** Testes em pasta temporária: a lista mostra só os 4 últimos caracteres; a chave não aparece em nenhum retorno nem erro; remover apaga do arquivo; remover a ativa passa para a outra, se houver; arquivo corrompido vira "nenhuma conexão"; a primeira conectada fica ativa.
+- [ ] **Step 2:** Rodar `npm test -- conexoes`. Esperado: falha.
+- [ ] **Step 3:** Implementar. `testar` lista os modelos do provedor, sem gerar texto.
+- [ ] **Step 4:** Rodar `npm test` e `npm run typecheck`. Esperado: tudo passa.
+- [ ] **Step 5:** Commit: `feat: guarda conexões com Claude e OpenAI`.
 
 ### Task 4: Teste de viabilidade (parada obrigatória)
 
@@ -170,7 +200,7 @@ function gerarAula(l: Legenda, aoAvancar: (e: Etapa) => void, chamar?: ChamarIA)
 **Interfaces — Consumes:** `lerLegenda`, `gerarAula`
 
 - [ ] **Step 1:** Criar `npm run provar -- <link>`, que grava `provas/<videoId>.json` e um `.md` legível com cenas, avisos, diagramas, perguntas, duração do processo, tokens e custo a US$ 4 (entrada) e US$ 20 (saída) por milhão.
-- [ ] **Step 2:** Pedir ao usuário 3 vídeos médicos, 2 de matemática e autorização para o gasto. Estimativa: US$ 0,20 a US$ 0,60 por vídeo de 10 minutos.
+- [ ] **Step 2:** Pedir ao usuário 3 vídeos médicos, 2 de matemática e autorização para o gasto. Estimativa no Claude: US$ 0,30 a US$ 0,80 por vídeo de 10 minutos.
 - [ ] **Step 3:** Conferir o acesso à IA com `ant models list`, sem custo. Se falhar, o usuário refaz o login.
 - [ ] **Step 4:** Rodar os 5 vídeos. Esperado: 5 aulas válidas. Se a legenda falhar, repetir com a transcrição colada e registrar.
 - [ ] **Step 5:** Conferir cada afirmação médica e matemática com fontes confiáveis e registrar em `provas/resultado.md`. Esperado: nenhum erro de conteúdo.
@@ -204,7 +234,8 @@ type Situacao = { cena: Cena | null; indice: number; quieto: boolean; proxima: C
 function cenasDoNivel(aula: Aula, nivel: Nivel): Cena[]
 function situacaoEm(aula: Aula, t: number, nivel: Nivel): Situacao
 function cenaVisivel(aula: Aula, t: number, nivel: Nivel, fixadaId: string | null): Cena | null
-type Guardado = { legenda: Legenda; aula: Aula; nivel: Nivel; momento: 'ao-vivo' | 'no-final'; parouEm: number; terminou: boolean; respostas: Record<number, number>; atualizadoEm: string }
+type Guardado = { legenda: Legenda; aula: Aula; nivel: Nivel; momento: 'ao-vivo' | 'no-final'; parouEm: number; terminou: boolean; respostas: Record<number, number>; momentos: Momento[]; provedor: Provedor; atualizadoEm: string }
+type Momento = { id: string; t: number; cenaId: string | null; nota: string; criadoEm: string }
 const guardados: { listar(): Guardado[]; ler(id: string): Guardado | null; salvar(g: Guardado): boolean; remover(id: string): void }
 ```
 
@@ -246,13 +277,28 @@ expect(cenaVisivel(aulaParada, 230, 'curioso', 'massagem')?.id).toBe('fv')
 - [ ] **Step 4:** Rodar `npm test` e abrir `npm run dev`. Esperado: testes passam e as telas correspondem ao design em 1440 px e 1024 px.
 - [ ] **Step 5:** Commit: `feat: adiciona início e preparação`.
 
+### Task 7B: Tela Conectar IA
+
+**Files:** Create: `src/web/telas/ConectarIA.tsx` · Modify: `src/server/app.ts` · Test: `src/web/telas/ConectarIA.test.tsx`, `src/server/app.test.ts`
+
+**Interfaces**
+- Consumes: `Conexoes` da Tarefa 3B
+- Produces: tela `/conectar`; rotas `GET /api/conexoes`, `PUT /api/conexoes/:provedor` com `{ chave }` ou `{ login: true }`, `POST /api/conexoes/:provedor/testar`, `POST /api/conexoes/:provedor/ativar`, `DELETE /api/conexoes/:provedor`
+
+- [ ] **Step 1:** Testes: nenhuma rota devolve a chave; provedor desconhecido devolve 404; `Origin` de outro site devolve 403; a tela limpa o campo depois de salvar, mostra só os 4 últimos caracteres e pede confirmação para remover; "Começar" sem IA abre `/conectar` e depois volta ao vídeo escolhido.
+- [ ] **Step 2:** Rodar `npm test -- ConectarIA app`. Esperado: falha.
+- [ ] **Step 3:** Implementar conforme o design da tela. Campo do tipo senha, sem preenchimento automático.
+- [ ] **Step 4:** Rodar `npm test`. Esperado: tudo passa.
+- [ ] **Step 5:** Commit: `feat: adiciona tela de conectar IA`.
+
 ### Task 8: Explicação, diagramas e mapa mental
 
 **Files:** Create: `src/web/partes/Explicacao.tsx`, `src/web/partes/Mapa.tsx`, `src/web/partes/diagramas/*.tsx`, `src/web/partes/diagramas/calculos.ts` · Test: `src/web/partes/partes.test.tsx`
 
 **Interfaces — Produces:**
 ```ts
-<Explicacao cena={Cena} nivel={Nivel} tamanho="medio" | "grande" />
+<Explicacao cena={Cena} nivel={Nivel} glossario={Aula['glossario']} outroJeito={boolean} aoTrocarJeito={() => void} tamanho="medio" | "grande" />
+function marcarTermos(texto: string, glossario: Aula['glossario']): (string | { termo: string; significado: string })[]
 <DiagramaView diagrama={Diagrama | null} />
 <Mapa aula={Aula} nivel={Nivel} cenaAtualId={string | null} ate={number | null} />  // ate = tempo; null = mapa completo
 function raizes(d: DiagramaFuncao): number[]
@@ -264,7 +310,9 @@ function raizes(d: DiagramaFuncao): number[]
   - diagrama `null` não deixa painel vazio;
   - "Na vida real" aparece com ícone e texto, só quando existe;
   - item do mapa surge quando sua cena começa e some ao voltar o vídeo; itens de Estudante não aparecem no Curioso;
-  - texto com `<img onerror>` aparece como texto.
+  - texto com `<img onerror>` aparece como texto;
+  - `marcarTermos` ignora maiúsculas, prefere o termo mais longo, marca só palavras inteiras (com acentos) e só a primeira ocorrência;
+  - termo abre com clique e Enter e fecha com Esc; "Não entendi" troca o texto e vira "Ver explicação original".
 - [ ] **Step 2:** Rodar `npm test -- partes`. Esperado: falha.
 - [ ] **Step 3:** Implementar em SVG e React, a partir de `Explicacao`, `Diagrama` e `Mapa` do design. Textos longos quebram linha sem sair da caixa.
 - [ ] **Step 4:** Rodar `npm test`. Esperado: tudo passa. Conferir no navegador as aulas geradas na Tarefa 4.
@@ -282,7 +330,7 @@ type ControlePlayer = { tempo(): number; duracao(): number; irPara(s: number): v
 <Player videoId inicio aoPronto={(c: ControlePlayer) => void} aoEstado={(e: 'tocando' | 'pausado' | 'fim') => void} aoErro={(codigo: number) => void} />
 ```
 
-- [ ] **Step 1:** Escrever os testes com player falso: a cena muda conforme o tempo, inclusive ao voltar; marcador de cena chama `irPara`; Fixar segura a cena; trecho quieto mostra o aviso do design; No final esconde os painéis; o fim oferece a revisão; erros 101 e 150 mostram vídeo bloqueado; erro 100, vídeo indisponível; ao sair, `parouEm` é salvo.
+- [ ] **Step 1:** Escrever os testes com player falso: a cena muda conforme o tempo, inclusive ao voltar; marcador de cena chama `irPara`; Fixar segura a cena; trecho quieto mostra o aviso do design; No final esconde os painéis; o fim oferece a revisão; erros 101 e 150 mostram vídeo bloqueado; erro 100, vídeo indisponível; ao sair, `parouEm` é salvo; `?t=` tem prioridade sobre `parouEm`; "Não entendi" fixa a cena; "Salvar momento" guarda tempo e cena sem pausar e permite anotação.
 - [ ] **Step 2:** Rodar `npm test -- Assistir`. Esperado: falha.
 - [ ] **Step 3:** Implementar conforme `design/Assistir.dc.html`. Ler o tempo a cada 250 ms. Informar `origin` ao player. Salvar o ponto a cada 5 segundos e ao sair.
 - [ ] **Step 4:** Rodar `npm test` e testar um vídeo real. Esperado: o painel troca em até 1 segundo ao tocar, pular e voltar.
@@ -294,11 +342,56 @@ type ControlePlayer = { tempo(): number; duracao(): number; irPara(s: number): v
 
 **Interfaces — Consumes:** `guardados`, `cenasDoNivel`, componentes da Tarefa 8
 
-- [ ] **Step 1:** Escrever os testes: título e resumo aparecem; matemática mostra o mapa de matemática; o botão de cada cena abre `/assistir/:id?t=<inicio>`; sem tempos, esse botão não aparece; perguntas só no Estudante; resposta mostra certa, errada e explicação, e continua lá ao reabrir; vídeo não encontrado leva ao início com aviso.
+- [ ] **Step 1:** Escrever os testes: título e resumo aparecem; matemática mostra o mapa de matemática; o botão de cada cena abre `/assistir/:id?t=<inicio>`; sem tempos, esse botão não aparece; perguntas só no Estudante; resposta mostra certa, errada e explicação, e continua lá ao reabrir; vídeo não encontrado leva ao início com aviso; momentos salvos podem ser abertos, editados e apagados.
 - [ ] **Step 2:** Rodar `npm test -- Revisao`. Esperado: falha.
 - [ ] **Step 3:** Implementar conforme `design/Revisao.dc.html`. Não copiar o erro do design: título, resumo, mapa e links pertencem à tela, não às opções das perguntas. Começar sem pergunta respondida.
 - [ ] **Step 4:** Rodar `npm test`. Esperado: tudo passa.
 - [ ] **Step 5:** Commit: `feat: adiciona revisão`.
+
+### Task 10B: Cartões e Revisão do dia
+
+**Files:** Create: `src/web/memoria.ts`, `src/web/telas/RevisaoDoDia.tsx` · Modify: `src/web/telas/Inicio.tsx`, `Revisao.tsx`, `Assistir.tsx` · Test: `src/web/memoria.test.ts`, `src/web/telas/RevisaoDoDia.test.tsx`
+
+**Interfaces — Produces:**
+```ts
+type EstadoCartao = { videoId: string; cartaoId: string; passo: 0 | 1 | 2 | 3 | 4; venceEm: string }  // data local AAAA-MM-DD
+const INTERVALOS = [1, 3, 7, 14, 30]
+function responder(c: EstadoCartao, lembrou: boolean, hoje: string): EstadoCartao
+function paraHoje(todos: EstadoCartao[], hoje: string, limite?: number): EstadoCartao[]   // limite padrão 20
+const memoria: { incluir(videoId: string, aula: Aula, nivel: Nivel, hoje: string): void; listar(): EstadoCartao[]; salvar(c: EstadoCartao): boolean; removerVideo(videoId: string): void }
+```
+
+- [ ] **Step 1:** Escrever os testes:
+```ts
+const c = { videoId: 'v', cartaoId: 'a', passo: 0, venceEm: '2026-12-30' } as const
+expect(responder(c, true, '2026-12-30')).toMatchObject({ passo: 1, venceEm: '2027-01-02' })
+expect(responder({ ...c, passo: 4 }, true, '2026-12-30')).toMatchObject({ passo: 4, venceEm: '2027-01-29' })
+expect(responder({ ...c, passo: 3 }, false, '2026-12-30')).toMatchObject({ passo: 0, venceEm: '2026-12-31' })
+```
+  Também: cartão novo vence no dia seguinte; incluir duas vezes não reinicia o progresso; mais atrasados primeiro; limite de 20; remover vídeo remove os cartões; a tela só mostra a resposta depois de virar; sem cartões, mostra quando será a próxima revisão; ao terminar, mostra o total revisado; tudo funciona pelo teclado.
+- [ ] **Step 2:** Rodar `npm test -- memoria RevisaoDoDia`. Esperado: falha.
+- [ ] **Step 3:** Implementar em `/hoje`, com datas no fuso do computador. Mostrar a quantidade de hoje no início.
+- [ ] **Step 4:** Rodar `npm test`. Esperado: tudo passa.
+- [ ] **Step 5:** Commit: `feat: adiciona revisão do dia`.
+
+### Task 10C: Biblioteca e refazer a aula
+
+**Files:** Create: `src/web/telas/Biblioteca.tsx`, `src/web/refazer.ts` · Modify: `src/web/telas/Inicio.tsx`, `Preparacao.tsx`, `Revisao.tsx` · Test: `src/web/telas/Biblioteca.test.tsx`, `src/web/refazer.test.ts`
+
+**Interfaces**
+- Consumes: `guardados`, `memoria`, `POST /api/aula`
+- Produces:
+```ts
+function filtrar(lista: Guardado[], busca: string, materia: Aula['materia'] | 'todas'): Guardado[]
+function trocarAula(atual: Guardado, nova: Aula, provedor: Provedor): Guardado
+function apagarVideo(videoId: string): void   // guardados e memoria
+```
+
+- [ ] **Step 1:** Testes: a busca ignora acentos e maiúsculas; filtro e busca funcionam juntos; apagar exige confirmação e remove também os cartões; `trocarAula` mantém `parouEm`, tempo e nota dos momentos, passa `cenaId` para a cena daquele tempo (ou `null`) e limpa as respostas; refazer reinicia os cartões do vídeo; falha ou cancelamento deixa a aula antiga intacta; sem resultados, mostra "Nenhum vídeo encontrado." e "Limpar busca".
+- [ ] **Step 2:** Rodar `npm test -- Biblioteca refazer`. Esperado: falha.
+- [ ] **Step 3:** Implementar em `/biblioteca`. Refazer usa a legenda guardada e a tela de Preparação.
+- [ ] **Step 4:** Rodar `npm test`. Esperado: tudo passa.
+- [ ] **Step 5:** Commit: `feat: adiciona biblioteca e refazer aula`.
 
 ### Task 11: Segunda janela
 
