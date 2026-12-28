@@ -1,6 +1,7 @@
 import { criarApp } from './app'
 
-const porta = Number(process.env.PORT) || 3001
+// Nome próprio: PORT costuma vir de outros programas, com a porta do site.
+const porta = Number(process.env.HUB_PORTA) || 3001
 
 // Só este computador: nada de escutar na rede.
 criarApp().listen(porta, '127.0.0.1', (erro) => {
