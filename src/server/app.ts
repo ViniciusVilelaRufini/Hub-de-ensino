@@ -216,6 +216,14 @@ export function criarApp(dep: Dependencias = {}) {
     return q
   }
 
+  /** A pessoa removeu o vídeo da biblioteca: os temas e a aula pronta dele saem daqui também. */
+  app.delete('/api/acervo/:videoId', soDoSite, async (req, res) => {
+    const videoId = String(req.params.videoId)
+    if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return recusar(res, 400, 'pedido-invalido')
+    await acervo.esquecerVideo(videoId)
+    res.json({ ok: true })
+  })
+
   app.get('/api/pesquisa/hub', async (req, res) => {
     const q = pergunta(req, res)
     if (q === null) return

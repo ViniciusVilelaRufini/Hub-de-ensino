@@ -408,6 +408,8 @@ describe('pesquisa', () => {
   const tema = {
     id: 'abc123',
     titulo: 'Fotossíntese',
+    materia: 'biologia' as const,
+    resumo: 'A planta usa a luz.',
     etiquetas: [],
     palavras: [],
     outroJeito: { curioso: 'curto', estudante: 'longo' },
@@ -417,7 +419,7 @@ describe('pesquisa', () => {
     termos: [],
     videoId: 'aaaaaaaaaaa',
   }
-  const acervo = () => ({ buscar: vi.fn(async () => [tema]), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn() })
+  const acervo = () => ({ buscar: vi.fn(async () => [tema]), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn(), esquecerVideo: vi.fn() })
 
   it('a chave do YouTube é guardada e nunca volta', async () => {
     await abrir()
@@ -498,5 +500,19 @@ describe('pesquisa de artigos', () => {
     expect(JSON.parse((await pedir('/api/pesquisa/artigos?q=x')).texto)).toEqual({ ok: false, erro: 'limite' })
     expect((await pedir('/api/pesquisa/artigos?q=x', { cabecalhos: { 'sec-fetch-site': 'cross-site' } })).status).toBe(403)
     expect(buscarArtigos).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('esquecer um vídeo no acervo', () => {
+  const acervo = () => ({ buscar: vi.fn(), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn(), esquecerVideo: vi.fn(async () => {}) })
+
+  it('só o próprio site pede, e só com um id de vídeo', async () => {
+    const a = acervo()
+    await abrir({ acervo: a })
+    expect((await pedir('/api/acervo/abcdefghijk', { metodo: 'DELETE', corpo: {} })).status).toBe(200)
+    expect(a.esquecerVideo).toHaveBeenCalledWith('abcdefghijk')
+    expect((await pedir('/api/acervo/abcdefghijk', { metodo: 'DELETE', corpo: {}, semOrigem: true })).status).toBe(403)
+    expect((await pedir('/api/acervo/..%2F..', { metodo: 'DELETE', corpo: {} })).status).toBe(400)
+    expect(a.esquecerVideo).toHaveBeenCalledTimes(1)
   })
 })

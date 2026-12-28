@@ -129,3 +129,8 @@ export async function pesquisar<T, E = never>(parte: 'hub' | 'videos' | 'artigos
   if (typeof dados?.ok !== 'boolean') throw new SemServidor()
   return dados as Resultado<T[], E | 'indisponivel'>
 }
+
+/** Pede ao servidor para esquecer a aula pronta e os temas de um vídeo removido. */
+export async function esquecerNoServidor(videoId: string): Promise<void> {
+  await pedir(`/api/acervo/${videoId}`, {}, undefined, 'DELETE')
+}

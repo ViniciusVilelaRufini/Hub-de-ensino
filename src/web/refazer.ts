@@ -1,5 +1,6 @@
 // Trocar a aula de um vídeo pela nova, e apagar um vídeo com tudo o que é dele.
 import type { Aula, Nivel, Provedor } from '../shared/tipos'
+import { esquecerNoServidor } from './api'
 import { esquecerDaAba } from './aulasDaAba'
 import { guardados, type Guardado } from './guardados'
 import { cenaNoTempo } from './juntar'
@@ -21,4 +22,6 @@ export function apagarVideo(videoId: string): void {
   guardados.remover(videoId)
   memoria.removerVideo(videoId)
   esquecerDaAba(videoId)
+  // Sem o servidor, a remoção daqui já vale.
+  void esquecerNoServidor(videoId).catch(() => {})
 }

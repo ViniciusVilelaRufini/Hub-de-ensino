@@ -20,6 +20,8 @@ export async function juntarApoio(
   sinal: AbortSignal | undefined,
   aoGastar: (uso: Uso) => void,
   buscar: typeof buscarArtigos,
+  /** A busca não foi até o fim: demorou demais, falhou ou nem chegou a ter assuntos. */
+  aoFalhar: () => void = () => {},
 ): Promise<Artigo[]> {
   const prazo = new AbortController()
   const ate = Date.now() + PRAZO_TOTAL
@@ -33,16 +35,19 @@ export async function juntarApoio(
   const procurar = async () => {
     const assuntos = await tirarAssuntos(l, curto, parar, aoGastar)
     if (parar.aborted) return
+    if (assuntos.length === 0) aoFalhar()
     await Promise.all(
       assuntos.map(async (assunto, i) => {
         const guardar = (artigos: Artigo[]) => (achados[i] = artigos.filter((a) => a.resumo))
         const r = await buscar(assunto, MAXIMO, undefined, parar, { ate, soComResumo: true, aoChegar: guardar }).catch(() => null)
         if (r?.ok) guardar(r.valor)
+        else aoFalhar()
       }),
     )
   }
   await Promise.race([procurar(), acabou])
   clearTimeout(relogio)
+  if (parar.aborted) aoFalhar()
   // `semRepetidos` preserva a ordem entre artigos com resumo.
   return semRepetidos(revezar(achados.filter(Boolean)))
     .slice(0, MAXIMO)

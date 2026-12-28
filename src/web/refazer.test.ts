@@ -171,3 +171,18 @@ describe('Refazer a aula', () => {
     expect(geracoes()).toHaveLength(0)
   })
 })
+
+describe('remover um vídeo', () => {
+  it('avisa o servidor para esquecer a aula e os temas; sem servidor, a remoção local acontece', async () => {
+    const pedir = vi.fn(async () => {
+      throw new Error('sem servidor')
+    })
+    vi.stubGlobal('fetch', pedir)
+    localStorage.setItem('hub:v1:abcdefghijk', 'x')
+    apagarVideo('abcdefghijk')
+    await act(async () => {})
+    expect(pedir).toHaveBeenCalledWith('/api/acervo/abcdefghijk', expect.objectContaining({ method: 'DELETE' }))
+    expect(localStorage.getItem('hub:v1:abcdefghijk')).toBeNull()
+    vi.unstubAllGlobals()
+  })
+})

@@ -2,11 +2,11 @@
 // Um tema é texto que a IA escreveu a partir de uma legenda: é dado não confiável. É conferido
 // ao ler, e nunca vai para o log.
 import { createHash, randomUUID } from 'node:crypto'
-import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { DiagramaSchema, TextosSchema, type Aula, type Legenda, type Provedor } from '../shared/tipos'
+import { AreaSchema, DiagramaSchema, TextosSchema, type Aula, type ErroIA, type Legenda, type Provedor, type Uso } from '../shared/tipos'
 import { AulaPedidaSchema, revalidar } from './conferir'
 import { encontrar, radicais } from './etiquetas'
 import { INSTRUCOES } from './instrucoes'
@@ -19,6 +19,9 @@ const lista = z.array(curto).max(40)
 const TemaSchema = z.object({
   id: z.string().regex(/^[0-9a-f]{6,32}$/),
   titulo: curto.min(1),
+  materia: AreaSchema,
+  /** Para a IA julgar se é o mesmo conceito, no mesmo sentido. */
+  resumo: curto,
   etiquetas: lista,
   palavras: lista,
   outroJeito: TextosSchema,
@@ -31,7 +34,16 @@ const TemaSchema = z.object({
 
 export type Tema = z.infer<typeof TemaSchema>
 
-export type RegistroDeUso = { provedor: Provedor; entrada: number; saida: number; temasEnviados: number; temasUsados: number }
+/** Só números e nomes nossos: nada do vídeo. */
+export type RegistroDeUso = Uso & {
+  provedor: Provedor
+  ok: boolean
+  erro?: ErroIA
+  /** O modelo pequeno, que tem outro preço. */
+  curto?: Uso & { modelo: string }
+  temasEnviados: number
+  temasUsados: number
+}
 
 export type Acervo = {
   buscar(texto: string, limite?: number): Promise<Tema[]>
@@ -39,9 +51,12 @@ export type Acervo = {
   aulaPronta(legenda: Legenda, provedor: Provedor): Promise<Aula | null>
   guardarAula(legenda: Legenda, provedor: Provedor, aula: Aula): Promise<void>
   registrarUso(uso: RegistroDeUso): Promise<void>
+  /** Tira os temas e as aulas prontas de um vídeo. */
+  esquecerVideo(videoId: string): Promise<void>
 }
 
 const MAXIMO_DE_TEMAS = 1000
+const MAXIMO_DE_AULAS = 200
 /** Um tema enorme não é um tema. */
 const MAXIMO_DO_TEMA = 20_000
 const MODELOS: Record<Provedor, string> = { claude: MODELO_CLAUDE, openai: MODELO_OPENAI }
@@ -59,6 +74,8 @@ function temasDaAula(aula: Aula, videoId: string): Tema[] {
     const tema = TemaSchema.safeParse({
       id: hash(`${aula.materia}|${radicais(titulo)}`).slice(0, 12),
       titulo,
+      materia: aula.materia,
+      resumo: cena.explicacao.estudante.slice(0, 200),
       etiquetas: [...new Set(aula.mapa.ramos.flatMap((r) => r.itens.filter((i) => i.cenaId === cena.id).flatMap((i) => [i.nome.curioso, i.nome.estudante])))]
         .filter((n) => n.trim())
         .slice(0, 20),
@@ -76,7 +93,10 @@ function temasDaAula(aula: Aula, videoId: string): Tema[] {
 
 export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'acervo'), versao = versaoDoPedido()): Acervo {
   const caminhoDosTemas = join(pasta, 'temas.json')
-  const caminhoDaAula = (l: Legenda, p: Provedor) => join(pasta, 'aulas', `${hash(`${versao}\n${MODELOS[p]}\n${JSON.stringify(l)}`)}.json`)
+  const pastaDasAulas = join(pasta, 'aulas')
+  // O nome começa pelo vídeo, para dar para esquecer todas as dele.
+  const caminhoDaAula = (l: Legenda, p: Provedor) =>
+    join(pastaDasAulas, `${l.videoId}-${hash(`${versao}\n${MODELOS[p]}\n${JSON.stringify(l)}`)}.json`)
 
   async function lerTexto(caminho: string): Promise<string | null> {
     try {
@@ -88,7 +108,7 @@ export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'a
     }
   }
 
-  /** `estragado`: há um arquivo, mas não dá para ler. */
+  /** `estragado`: o texto do arquivo, quando algo nele não dá para ler e se perderia ao gravar. */
   async function lerTemas(): Promise<{ temas: Tema[]; estragado: string | null }> {
     const texto = await lerTexto(caminhoDosTemas)
     if (texto === null) return { temas: [], estragado: null }
@@ -103,7 +123,33 @@ export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'a
       const lido = TemaSchema.safeParse(d)
       return lido.success && JSON.stringify(lido.data).length <= MAXIMO_DO_TEMA ? [lido.data] : []
     })
-    return { temas, estragado: null }
+    return { temas, estragado: temas.length < dados.length ? texto : null }
+  }
+
+  async function gravarTemas(temas: Tema[], estragado: string | null) {
+    await criarPasta(pasta)
+    if (estragado !== null) await writeFile(`${caminhoDosTemas}.corrompido-${Date.now()}`, estragado, { mode: 0o600 })
+    await gravar(caminhoDosTemas, JSON.stringify(temas.slice(-MAXIMO_DE_TEMAS)))
+  }
+
+  const aulasGuardadas = async () => {
+    try {
+      return (await readdir(pastaDasAulas)).filter((n) => n.endsWith('.json'))
+    } catch (erro) {
+      if ((erro as NodeJS.ErrnoException).code === 'ENOENT') return []
+      throw erro
+    }
+  }
+
+  /** Passou do limite, saem as mais antigas. */
+  async function podarAulas() {
+    const nomes = await aulasGuardadas()
+    if (nomes.length <= MAXIMO_DE_AULAS) return
+    const datadas = await Promise.all(
+      nomes.map(async (nome) => ({ nome, em: (await stat(join(pastaDasAulas, nome))).mtimeMs })),
+    )
+    datadas.sort((a, b) => a.em - b.em)
+    for (const { nome } of datadas.slice(0, nomes.length - MAXIMO_DE_AULAS)) await rm(join(pastaDasAulas, nome), { force: true })
   }
 
   /** Grava num arquivo à parte e troca de uma vez, para nunca ficar pela metade. */
@@ -121,6 +167,11 @@ export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'a
 
   // Uma mudança de cada vez, para duas gerações não apagarem os temas uma da outra.
   let fila: Promise<unknown> = Promise.resolve()
+  const naFila = <T>(acao: () => Promise<T>): Promise<T> => {
+    const feita = fila.then(acao)
+    fila = feita.catch(() => {})
+    return feita
+  }
 
   return {
     async buscar(texto, limite = 12) {
@@ -128,7 +179,7 @@ export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'a
     },
 
     guardar(aula, legenda) {
-      const feita = fila.then(async () => {
+      return naFila(async () => {
         const { temas, estragado } = await lerTemas()
         const ids = new Set(temas.map((t) => t.id))
         // Cena que veio de um tema repete o material dele: não vira outro.
@@ -139,12 +190,18 @@ export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'a
           textos.add(tema.outroJeito.estudante)
           temas.push(tema)
         }
-        await criarPasta(pasta)
-        if (estragado !== null) await writeFile(`${caminhoDosTemas}.corrompido-${Date.now()}`, estragado, { mode: 0o600 })
-        await gravar(caminhoDosTemas, JSON.stringify(temas.slice(-MAXIMO_DE_TEMAS)))
+        await gravarTemas(temas, estragado)
       })
-      fila = feita.catch(() => {})
-      return feita
+    },
+
+    esquecerVideo(videoId) {
+      return naFila(async () => {
+        const { temas, estragado } = await lerTemas()
+        const ficam = temas.filter((t) => t.videoId !== videoId)
+        if (ficam.length < temas.length) await gravarTemas(ficam, estragado)
+        for (const nome of await aulasGuardadas())
+          if (nome.startsWith(`${videoId}-`)) await rm(join(pastaDasAulas, nome), { force: true })
+      })
     },
 
     async aulaPronta(legenda, provedor) {
@@ -158,9 +215,12 @@ export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'a
       }
     },
 
-    async guardarAula(legenda, provedor, aula) {
-      await criarPasta(join(pasta, 'aulas'))
-      await gravar(caminhoDaAula(legenda, provedor), JSON.stringify(aula))
+    guardarAula(legenda, provedor, aula) {
+      return naFila(async () => {
+        await criarPasta(pastaDasAulas)
+        await gravar(caminhoDaAula(legenda, provedor), JSON.stringify(aula))
+        await podarAulas()
+      })
     },
 
     async registrarUso(uso) {

@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -112,8 +112,67 @@ describe('aula pronta', () => {
 describe('uso', () => {
   it('cada aula registra os tokens e quantos temas foram enviados e usados, sem texto do vídeo', async () => {
     const acervo = criarAcervo(pasta)
-    await acervo.registrarUso({ provedor: 'claude', entrada: 10, saida: 20, temasEnviados: 2, temasUsados: 1 })
+    await acervo.registrarUso({ provedor: 'claude', ok: true, entrada: 10, saida: 20, temasEnviados: 2, temasUsados: 1 })
     const linha = JSON.parse((await readFile(join(pasta, 'uso.jsonl'), 'utf8')).trim())
     expect(linha).toMatchObject({ entrada: 10, saida: 20, temasEnviados: 2, temasUsados: 1 })
+  })
+})
+
+describe('acervo: cuidados', () => {
+  const temas = async () => JSON.parse(await readFile(join(pasta, 'temas.json'), 'utf8')) as any[]
+
+  it('o tema guarda a área e um resumo curto', async () => {
+    await criarAcervo(pasta).guardar(aula(), legenda)
+    for (const t of await temas()) {
+      expect(t.materia).toBe('saude')
+      expect(t.resumo.length).toBeGreaterThan(0)
+      expect(t.resumo.length).toBeLessThanOrEqual(200)
+    }
+  })
+
+  it('esquecer um vídeo tira os temas e as aulas prontas dele, e só dele', async () => {
+    const acervo = criarAcervo(pasta)
+    const outra = { ...legenda, videoId: 'zzzzzzzzzzz' }
+    await acervo.guardar(aula(), legenda)
+    await acervo.guardarAula(legenda, 'claude', aula())
+    await acervo.guardarAula(outra, 'claude', aula())
+    await acervo.esquecerVideo(legenda.videoId)
+    expect(await temas()).toEqual([])
+    expect(await acervo.aulaPronta(legenda, 'claude')).toBeNull()
+    expect(await acervo.aulaPronta(outra, 'claude')).not.toBeNull()
+  })
+
+  it('entrada inválida num arquivo legível é copiada antes de gravar', async () => {
+    const acervo = criarAcervo(pasta)
+    await acervo.guardar(aula(), legenda)
+    const texto = JSON.stringify([...(await temas()), { id: 1 }])
+    await writeFile(join(pasta, 'temas.json'), texto)
+    await acervo.guardar(aula(), legenda)
+    const copia = (await readdir(pasta)).find((n) => n.startsWith('temas.json.corrompido'))!
+    expect(await readFile(join(pasta, copia), 'utf8')).toBe(texto)
+  })
+
+  it('gravações ao mesmo tempo não apagam os temas umas das outras', async () => {
+    const acervo = criarAcervo(pasta)
+    const com = (titulo: string, videoId: string) => {
+      const a = aula()
+      const cena = { ...a.cenas[0]!, titulo: { curioso: titulo, estudante: titulo }, outroJeito: { curioso: titulo, estudante: titulo } }
+      return acervo.guardar({ ...a, cenas: [cena] }, { ...legenda, videoId })
+    }
+    await Promise.all(Array.from({ length: 8 }, (_, i) => com(`Conceito ${i}`, `video-${i}aaaa`)))
+    expect(await temas()).toHaveLength(8)
+  })
+
+  it('guarda no máximo 200 aulas prontas; a mais antiga sai', async () => {
+    await mkdir(join(pasta, 'aulas'), { recursive: true })
+    for (let i = 0; i < 200; i++) {
+      const caminho = join(pasta, 'aulas', `aaaaaaaaaaa-${i}.json`)
+      await writeFile(caminho, '{}')
+      await utimes(caminho, new Date(2000, 0, 1, 0, i), new Date(2000, 0, 1, 0, i))
+    }
+    await criarAcervo(pasta).guardarAula(legenda, 'claude', aula())
+    const nomes = await readdir(join(pasta, 'aulas'))
+    expect(nomes).toHaveLength(200)
+    expect(nomes).not.toContain('aaaaaaaaaaa-0.json')
   })
 })
