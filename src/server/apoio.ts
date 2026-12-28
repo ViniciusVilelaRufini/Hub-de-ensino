@@ -1,10 +1,8 @@
 // O material de apoio da aula: os assuntos do vídeo e, para cada um, os resumos de artigos.
 import type { Legenda, Uso } from '../shared/tipos'
-import { buscarArtigos, semRepetidos, type Artigo } from './artigos'
+import { buscarArtigos, PRAZO_TOTAL, semRepetidos, type Artigo } from './artigos'
 import { tirarAssuntos, type ChamarCurto } from './assuntos'
 
-/** A aula não espera mais que isto pelos artigos. */
-const ESPERA = 12_000
 const MAXIMO = 8
 const MAXIMO_DO_RESUMO = 2000
 
@@ -24,7 +22,8 @@ export async function juntarApoio(
   buscar: typeof buscarArtigos,
 ): Promise<Artigo[]> {
   const prazo = new AbortController()
-  const relogio = setTimeout(() => prazo.abort(), ESPERA)
+  const ate = Date.now() + PRAZO_TOTAL
+  const relogio = setTimeout(() => prazo.abort(), PRAZO_TOTAL)
   const parar = sinal ? AbortSignal.any([sinal, prazo.signal]) : prazo.signal
   const achados: Artigo[][] = []
   const acabou = new Promise<void>((pronto) => {
@@ -36,8 +35,9 @@ export async function juntarApoio(
     if (parar.aborted) return
     await Promise.all(
       assuntos.map(async (assunto, i) => {
-        const r = await buscar(assunto, MAXIMO, undefined, parar).catch(() => null)
-        if (r?.ok) achados[i] = r.valor.filter((a) => a.resumo)
+        const guardar = (artigos: Artigo[]) => (achados[i] = artigos.filter((a) => a.resumo))
+        const r = await buscar(assunto, MAXIMO, undefined, parar, { ate, soComResumo: true, aoChegar: guardar }).catch(() => null)
+        if (r?.ok) guardar(r.valor)
       }),
     )
   }

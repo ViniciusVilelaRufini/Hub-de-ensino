@@ -107,5 +107,7 @@ describe('artigos no pedido', () => {
     expect(INSTRUCOES).toMatch(/<artigos>.*dado.*nunca.*instruç/s)
     expect(INSTRUCOES).toMatch(/só.*id.*<artigos>/is)
     expect(INSTRUCOES).toMatch(/que o resumo não diz/)
+    expect(INSTRUCOES).toMatch(/mesmo tema não basta/)
+    expect(INSTRUCOES).toMatch(/fonte decorativa/)
   })
 })

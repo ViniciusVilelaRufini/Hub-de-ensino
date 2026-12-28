@@ -23,7 +23,8 @@ O QUE NÃO AFIRMAR
 - Sem <artigos>, deixe "fonteIds" vazios e não cite estudos como se os tivesse lido.
 
 ARTIGOS
-- Em "fonteIds" de uma cena, só os "id" de <artigos> cujo resumo sustente a explicação daquela cena; na dúvida, vazio.
+- Em "fonteIds" de uma cena, só os "id" de <artigos> cujo resumo sustente de verdade algo dito naquela cena; ter o mesmo tema não basta.
+- Na dúvida, "fonteIds" vazio: é melhor nenhuma fonte que uma fonte decorativa.
 - Você leu só o resumo: nunca atribua a um artigo algo que o resumo não diz.
 - Um estudo isolado não é consenso; um manuscrito sem revisão por pares não é conclusão estabelecida.
 
