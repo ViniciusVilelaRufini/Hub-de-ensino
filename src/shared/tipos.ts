@@ -27,3 +27,99 @@ export type Fala = z.infer<typeof FalaSchema>
 export type Legenda = z.infer<typeof LegendaSchema>
 export type ErroLegenda = z.infer<typeof ErroLegendaSchema>
 export type Resultado<T, E> = { ok: true; valor: T } | { ok: false; erro: E }
+
+// A aula. A IA preenche este formato como saída estruturada, então ele não usa
+// z.record, recursão, transform nem refine, e usa z.union (anyOf, não oneOf).
+// A coerência entre as partes é conferida por validarAula.
+
+export const NivelSchema = z.enum(['curioso', 'estudante'])
+
+export const TextosSchema = z.object({ curioso: z.string(), estudante: z.string() })
+
+const ColunaSchema = z.object({ titulo: z.string(), pontos: z.array(z.string()) })
+
+export const DiagramaSchema = z.union([
+  z.object({ tipo: z.literal('passos'), itens: z.array(z.string()) }),
+  z.object({ tipo: z.literal('comparacao'), esquerda: ColunaSchema, direita: ColunaSchema }),
+  z.object({
+    tipo: z.literal('ecg'),
+    tracados: z.array(
+      z.object({
+        ritmo: z.enum(['normal', 'fibrilacao-ventricular', 'taquicardia-ventricular', 'assistolia']),
+        legenda: z.string(),
+      }),
+    ),
+  }),
+  z.object({
+    tipo: z.literal('funcao'),
+    // linear ax+b · quadrática ax²+bx+c · seno a·sen(bx)+c · exponencial a·e^(bx)+c
+    forma: z.enum(['linear', 'quadratica', 'seno', 'exponencial']),
+    a: z.number(),
+    b: z.number(),
+    c: z.number(),
+    xMin: z.number(),
+    xMax: z.number(),
+    marcarRaizes: z.boolean(),
+  }),
+  z.object({ tipo: z.literal('conta'), linhas: z.array(z.string()), resultado: z.string() }),
+  z.object({
+    tipo: z.literal('partes'),
+    todo: z.string(),
+    partes: z.array(z.object({ nome: z.string(), descricao: z.string() })),
+  }),
+  z.object({
+    tipo: z.literal('linha-do-tempo'),
+    eventos: z.array(z.object({ quando: z.string(), oque: z.string() })),
+  }),
+])
+
+export const CenaSchema = z.object({
+  id: z.string(),
+  inicio: z.number().nullable(),
+  fim: z.number().nullable(),
+  soEstudante: z.boolean(),
+  titulo: TextosSchema,
+  explicacao: TextosSchema,
+  outroJeito: TextosSchema,
+  naVidaReal: z.string().nullable(),
+  diagrama: z.object({ curioso: DiagramaSchema.nullable(), estudante: DiagramaSchema.nullable() }),
+})
+
+export const AulaSchema = z.object({
+  materia: z.enum(['medicina', 'matematica', 'outra']),
+  resumo: TextosSchema,
+  cenas: z.array(CenaSchema),
+  mapa: z.object({
+    raiz: z.string(),
+    ramos: z.array(
+      z.object({
+        nome: z.string(),
+        itens: z.array(z.object({ nome: TextosSchema, cenaId: z.string(), soEstudante: z.boolean() })),
+      }),
+    ),
+  }),
+  perguntas: z.array(
+    z.object({
+      texto: z.string(),
+      opcoes: z.array(z.string()),
+      certa: z.number(),
+      explicacao: z.string(),
+    }),
+  ),
+  glossario: z.array(z.object({ termo: z.string(), significado: z.string() })),
+  cartoes: z.array(
+    z.object({
+      id: z.string(),
+      frente: z.string(),
+      verso: z.string(),
+      cenaId: z.string(),
+      soEstudante: z.boolean(),
+    }),
+  ),
+})
+
+export type Nivel = z.infer<typeof NivelSchema>
+export type Textos = z.infer<typeof TextosSchema>
+export type Diagrama = z.infer<typeof DiagramaSchema>
+export type Cena = z.infer<typeof CenaSchema>
+export type Aula = z.infer<typeof AulaSchema>
