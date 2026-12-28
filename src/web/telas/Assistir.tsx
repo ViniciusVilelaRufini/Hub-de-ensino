@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { aulaPronta, videoPronto } from '../../shared/aulaPronta'
 import type { Nivel } from '../../shared/tipos'
 import { guardados, type Guardado, type Momento } from '../guardados'
+import { aulaEmMemoria } from '../preparo'
+import { registroPronto } from '../registroPronto'
 import { Assunto } from '../partes/Assunto'
 import { Controles } from '../partes/Controles'
 import { Escolha } from '../partes/Escolha'
@@ -23,23 +25,10 @@ const ERROS: Record<number, string> = {
   153: 'O YouTube não informou de onde o player está sendo aberto. Abra o hub pelo endereço local, em um navegador que envie o endereço de origem, e tente de novo.',
 }
 
-/** A aula pronta, enquanto o navegador ainda não tem o seu registro. */
-const registroPronto = (): Guardado => ({
-  legenda: { videoId: videoPronto.id, titulo: videoPronto.titulo, duracao: videoPronto.duracao, idioma: 'pt', temTempos: true, falas: [] },
-  aula: aulaPronta,
-  nivel: 'curioso',
-  momento: 'ao-vivo',
-  parouEm: 0,
-  terminou: false,
-  respostas: {},
-  momentos: [],
-  provedor: 'claude',
-  atualizadoEm: new Date().toISOString(),
-})
-
 export function Assistir({ videoId, busca, Player: Tocador = Player }: { videoId: string; busca: string; Player?: ComponentType<PropsDoPlayer> }) {
   const [registro] = useState(() => {
-    const guardado = guardados.ler(videoId)
+    // Sem espaço no navegador, a aula recém-preparada só existe nesta aba.
+    const guardado = guardados.ler(videoId) ?? aulaEmMemoria(videoId)
     // A aula pronta vem sempre do código; do navegador, só o que é da pessoa.
     if (videoId === videoPronto.id) return { ...(guardado ?? registroPronto()), aula: aulaPronta }
     return guardado
@@ -48,7 +37,7 @@ export function Assistir({ videoId, busca, Player: Tocador = Player }: { videoId
   return (
     <main className="nao-encontrada">
       <h1>Este vídeo ainda não tem aula</h1>
-      <a href="/demonstracao">Voltar à demonstração</a>
+      <a href="/">Voltar ao início</a>
     </main>
   )
 }
@@ -72,7 +61,7 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
   const [terminou, setTerminou] = useState(registro.terminou)
   const [momentos, setMomentos] = useState<Momento[]>(registro.momentos)
   const [novoId, setNovoId] = useState<string | null>(null)
-  const [revendo, setRevendo] = useState(false)
+  const [revendo, setRevendo] = useState(() => new URLSearchParams(busca).has('revisar'))
   const [erro, setErro] = useState<number | null>(null)
   const [tentativa, setTentativa] = useState(0)
   /** Só depois que o vídeo começa (ou que mandamos ir a um ponto) o tempo dele vale. */
@@ -160,7 +149,7 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
   return (
     <div className="tela assistir">
       <header className="topo">
-        <a className="marca" href="/demonstracao">
+        <a className="marca" href="/">
           <span aria-hidden="true" />
           Hub de ensino
         </a>

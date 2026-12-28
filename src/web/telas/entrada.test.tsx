@@ -1,0 +1,299 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { aulaParada } from '../../shared/exemplos'
+import type { Conexao, Legenda } from '../../shared/tipos'
+import { App } from '../App'
+import { guardados, type Guardado } from '../guardados'
+import { cancelar } from '../preparo'
+
+const ID = 'aircAruvnKk'
+const URL_VIDEO = `https://youtu.be/${ID}`
+const legenda: Legenda = {
+  videoId: ID,
+  titulo: 'Parada no pronto-socorro',
+  duracao: 522,
+  idioma: 'pt',
+  temTempos: true,
+  falas: [{ inicio: 48, texto: 'oi' }],
+}
+const ativa: Conexao[] = [{ provedor: 'claude', modo: 'chave', final: 'AAAA', ativa: true }]
+const pronta = { aula: aulaParada, uso: { entrada: 1, saida: 1 }, custo: 0.1234 }
+
+type Pedido = { caminho: string; corpo: any; sinal?: AbortSignal }
+let pedidos: Pedido[]
+let rotas: Record<string, (p: Pedido) => unknown>
+
+const json = (dados: unknown) => new Response(JSON.stringify(dados), { headers: { 'content-type': 'application/json' } })
+
+/** Uma resposta de `/api/aula` que o teste alimenta linha a linha. */
+function fluxo(sinal?: AbortSignal) {
+  let controle!: ReadableStreamDefaultController<Uint8Array>
+  const corpo = new ReadableStream<Uint8Array>({ start: (c) => void (controle = c) })
+  sinal?.addEventListener('abort', () => controle.error(new DOMException('cancelado', 'AbortError')))
+  const enviar = (linha: object) => act(async () => void controle.enqueue(new TextEncoder().encode(`${JSON.stringify(linha)}\n`)))
+  return { resposta: new Response(corpo), enviar }
+}
+const linhas = (...l: object[]) => new Response(l.map((x) => JSON.stringify(x)).join('\n') + '\n')
+
+beforeEach(() => {
+  localStorage.clear()
+  pedidos = []
+  rotas = {
+    '/api/conexoes': () => json(ativa),
+    '/api/legenda': () => json({ ok: true, valor: legenda }),
+    '/api/aula': () => linhas({ etapa: 'assuntos' }, { etapa: 'diagramas' }, pronta),
+  }
+  vi.stubGlobal('fetch', async (caminho: string, opcoes: RequestInit = {}) => {
+    const pedido = { caminho, corpo: opcoes.body ? JSON.parse(String(opcoes.body)) : undefined, sinal: opcoes.signal ?? undefined }
+    pedidos.push(pedido)
+    return rotas[caminho]!(pedido)
+  })
+})
+afterEach(() => {
+  cleanup()
+  cancelar()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function abrir(endereco = '/') {
+  window.history.replaceState(null, '', endereco)
+  return render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}
+const chamadas = (caminho: string) => pedidos.filter((p) => p.caminho === caminho)
+const botao = (nome: string | RegExp) => screen.getByRole('button', { name: nome })
+const clicar = (nome: string | RegExp) => fireEvent.click(botao(nome))
+function colar(texto: string) {
+  fireEvent.change(screen.getByRole('textbox', { name: /Cole o link/ }), { target: { value: texto } })
+  clicar('Começar')
+}
+const onde = () => window.location.pathname + window.location.search
+const registro = (mudancas: Partial<Guardado> = {}): Guardado => ({
+  legenda,
+  aula: aulaParada,
+  nivel: 'curioso',
+  momento: 'ao-vivo',
+  parouEm: 141,
+  terminou: false,
+  respostas: {},
+  momentos: [],
+  provedor: 'claude',
+  atualizadoEm: '2026-12-28T10:00:00.000Z',
+  ...mudancas,
+})
+
+describe('Início', () => {
+  it('link que não é do YouTube mostra o texto do design, sem chamar o servidor', () => {
+    abrir()
+    colar('www.meusvideos.com/aula-12')
+    expect(screen.getByText('Este link não é de um vídeo do YouTube.')).toBeTruthy()
+    expect(pedidos).toEqual([])
+  })
+
+  it('vídeo bloqueado volta ao início com o texto do design, sem gerar', async () => {
+    rotas['/api/legenda'] = () => json({ ok: false, erro: 'video-bloqueado' })
+    abrir()
+    colar(URL_VIDEO)
+    expect(await screen.findByText('Este vídeo só pode ser visto no próprio YouTube.')).toBeTruthy()
+    expect(window.location.pathname).toBe('/')
+    expect(chamadas('/api/aula')).toEqual([])
+  })
+
+  it('sem vídeos, avisa e mostra a aula pronta como exemplo; tem o caminho da demonstração', () => {
+    abrir()
+    expect(screen.getByText('Nenhum vídeo por aqui ainda.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Revolução industrial/ }).getAttribute('href')).toBe('/assistir/neP2J172XDs')
+    expect(screen.getByRole('link', { name: 'Ver uma demonstração' }).getAttribute('href')).toBe('/demonstracao')
+    expect(screen.getByText('Conteúdo educativo, preparado com IA. Confira as fontes.')).toBeTruthy()
+  })
+
+  it('não há escolha de área, e o aviso da conta aparece antes de começar', () => {
+    abrir()
+    expect(screen.getAllByRole('radio').map((r) => (r as HTMLInputElement).name)).toEqual(['nivel', 'nivel', 'momento', 'momento'])
+    expect(screen.getByText(/usa a sua conta de IA/)).toBeTruthy()
+  })
+
+  it('cartões: onde parou, Retomar ou Revisar, e remover com confirmação', () => {
+    guardados.salvar(registro())
+    guardados.salvar(registro({ legenda: { ...legenda, videoId: 'bbbbbbbbbbb', titulo: 'Outro' }, terminou: true, parouEm: 522 }))
+    abrir()
+    expect(screen.getByText('Parou em 2:21 de 8:42')).toBeTruthy()
+    expect(screen.getByText('Assistido até o fim')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Retomar/ }).getAttribute('href')).toBe(`/assistir/${ID}`)
+    expect(screen.getByRole('link', { name: /Revisar/ }).getAttribute('href')).toBe('/assistir/bbbbbbbbbbb?revisar=1')
+    clicar('Remover Outro')
+    expect(guardados.ler('bbbbbbbbbbb')).toBeTruthy()
+    clicar('Confirmar remoção de Outro')
+    expect(guardados.ler('bbbbbbbbbbb')).toBeNull()
+    expect(screen.queryByText('Outro')).toBeNull()
+  })
+
+  it('vídeo já estudado abre direto, com as escolhas, sem chamar a IA', async () => {
+    guardados.salvar(registro())
+    abrir()
+    fireEvent.click(screen.getByRole('radio', { name: /Estudante/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /No final/ }))
+    colar(`  ${URL_VIDEO}?t=90  `)
+    await waitFor(() => expect(onde()).toBe(`/assistir/${ID}?t=90`))
+    expect(guardados.ler(ID)).toMatchObject({ nivel: 'estudante', momento: 'no-final' })
+    expect(pedidos).toEqual([])
+  })
+
+  it('sem IA conectada, leva a Conectar IA guardando o vídeo e as escolhas', async () => {
+    rotas['/api/conexoes'] = () => json([])
+    abrir()
+    fireEvent.click(screen.getByRole('radio', { name: /Estudante/ }))
+    colar(`youtube.com/shorts/${ID}`)
+    await waitFor(() => expect(window.location.pathname).toBe('/conectar'))
+    expect(new URLSearchParams(window.location.search).get('voltar')).toBe(`/preparar/${ID}?nivel=estudante&momento=ao-vivo`)
+    expect(chamadas('/api/legenda')).toEqual([])
+  })
+
+  it.each([
+    ['rede caída', () => Promise.reject(new TypeError('fetch failed'))],
+    ['proxy sem servidor', () => new Response('', { status: 502 })],
+  ])('servidor do hub fora do ar (%s): mensagem clara', async (_, resposta) => {
+    rotas['/api/conexoes'] = resposta
+    abrir()
+    colar(URL_VIDEO)
+    expect(await screen.findByText(/falar com o servidor do hub/)).toBeTruthy()
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it('o título da página e o foco acompanham a navegação, e Voltar funciona', async () => {
+    abrir()
+    expect(document.title).toBe('Hub de ensino')
+    expect(document.activeElement).toBe(document.body)
+    fireEvent.click(screen.getByRole('link', { name: 'Ver uma demonstração' }))
+    await waitFor(() => expect(document.title).toBe('Demonstração · Hub de ensino'))
+    expect(document.activeElement?.tagName).toBe('H1')
+    act(() => {
+      window.history.replaceState(null, '', '/')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(screen.getByRole('textbox', { name: /Cole o link/ })).toBeTruthy()
+    expect(document.title).toBe('Hub de ensino')
+  })
+})
+
+describe('Preparação', () => {
+  it('etapas reais, uma geração só, assunto identificado, custo e aula guardada', async () => {
+    const f = fluxo()
+    rotas['/api/aula'] = () => f.resposta
+    abrir()
+    colar(URL_VIDEO)
+    expect(await screen.findByRole('heading', { name: /Preparando/ })).toBeTruthy()
+    const atual = () => document.querySelector('[aria-current="step"]')?.textContent
+    await waitFor(() => expect(atual()).toContain('Encontrando os assuntos'))
+    await f.enviar({ etapa: 'diagramas' })
+    await waitFor(() => expect(atual()).toContain('Montando os diagramas'))
+    expect(screen.getByText(/Tempo: 0:0\d/)).toBeTruthy()
+    await f.enviar(pronta)
+    expect(await screen.findByText('Assunto identificado: Saúde')).toBeTruthy()
+    expect(screen.getByText('Custo estimado desta aula: US$ 0,12')).toBeTruthy()
+    expect(chamadas('/api/aula')).toHaveLength(1)
+    expect(chamadas('/api/legenda')).toHaveLength(1)
+    expect(chamadas('/api/aula')[0]!.corpo).toEqual({ legenda })
+    expect(guardados.ler(ID)).toMatchObject({ nivel: 'curioso', momento: 'ao-vivo', parouEm: 0, provedor: 'claude' })
+    clicar('Assistir agora')
+    expect(onde()).toBe(`/assistir/${ID}`)
+  })
+
+  it('abrir ou recarregar o endereço não gera nada sozinho', async () => {
+    abrir(`/preparar/${ID}?nivel=estudante&momento=no-final`)
+    expect(botao('Preparar a aula')).toBeTruthy()
+    expect(screen.getByText(/usa a sua conta de IA/)).toBeTruthy()
+    expect(pedidos).toEqual([])
+    clicar('Preparar a aula')
+    expect(await screen.findByText('Assunto identificado: Saúde')).toBeTruthy()
+    expect(guardados.ler(ID)).toMatchObject({ nivel: 'estudante', momento: 'no-final' })
+  })
+
+  it.each([
+    ['Cancelar', () => clicar('Cancelar')],
+    ['sair da página', () => fireEvent.click(screen.getByRole('link', { name: 'Trocar de vídeo' }))],
+  ])('%s interrompe o pedido', async (_, sair) => {
+    rotas['/api/aula'] = (p) => fluxo(p.sinal).resposta
+    abrir()
+    colar(URL_VIDEO)
+    await waitFor(() => expect(chamadas('/api/aula')).toHaveLength(1))
+    act(() => void sair())
+    await waitFor(() => expect(window.location.pathname).toBe('/'))
+    expect(chamadas('/api/aula')[0]!.sinal!.aborted).toBe(true)
+  })
+
+  it('sem legenda, aceita a transcrição; sem tempos, avisa antes de gerar', async () => {
+    rotas['/api/legenda'] = () => json({ ok: false, erro: 'sem-legenda' })
+    rotas['/api/transcricao'] = () => json({ ok: true, valor: { ...legenda, temTempos: false, duracao: null, falas: [{ inicio: null, texto: 'oi' }] } })
+    abrir()
+    colar(URL_VIDEO)
+    const campo = await screen.findByRole('textbox', { name: 'Transcrição do vídeo' })
+    fireEvent.change(campo, { target: { value: 'oi' } })
+    clicar('Usar a transcrição')
+    expect(await screen.findByText('Sem os tempos, o material aparece só na revisão.')).toBeTruthy()
+    expect(chamadas('/api/transcricao')[0]!.corpo).toEqual({ url: `https://www.youtube.com/watch?v=${ID}`, texto: 'oi' })
+    expect(chamadas('/api/aula')).toEqual([])
+    clicar('Preparar mesmo assim')
+    expect(await screen.findByText('Assunto identificado: Saúde')).toBeTruthy()
+  })
+
+  it('vídeo com mais de 60 minutos avisa e espera a confirmação', async () => {
+    rotas['/api/legenda'] = () => json({ ok: true, valor: { ...legenda, duracao: 3700 } })
+    abrir()
+    colar(URL_VIDEO)
+    expect(await screen.findByText(/demorar mais e custar mais/)).toBeTruthy()
+    expect(chamadas('/api/aula')).toEqual([])
+    clicar('Preparar mesmo assim')
+    await waitFor(() => expect(chamadas('/api/aula')).toHaveLength(1))
+  })
+
+  it.each([
+    ['sem-acesso', /confira a chave ou o login/],
+    ['sem-credito', /sem crédito/],
+    ['limite', /limitou os pedidos/],
+    ['recusada', /não quis preparar/],
+    ['indisponivel', /A IA não respondeu/],
+    ['resposta-invalida', /não deu para usar/],
+  ])('falha "%s": mensagem própria e tentar de novo sem reler a legenda', async (erro, mensagem) => {
+    rotas['/api/aula'] = () => linhas({ etapa: 'assuntos' }, { erro })
+    abrir()
+    colar(URL_VIDEO)
+    expect((await screen.findByRole('alert')).textContent).toMatch(mensagem)
+    rotas['/api/aula'] = () => linhas(pronta)
+    clicar('Tentar de novo')
+    expect(await screen.findByText('Assunto identificado: Saúde')).toBeTruthy()
+    expect(chamadas('/api/legenda')).toHaveLength(1)
+    expect(chamadas('/api/aula')).toHaveLength(2)
+  })
+
+  it('resposta que acaba no meio vira aviso sobre o servidor', async () => {
+    rotas['/api/aula'] = () => linhas({ etapa: 'assuntos' })
+    abrir()
+    colar(URL_VIDEO)
+    expect((await screen.findByRole('alert')).textContent).toMatch(/servidor do hub/)
+  })
+
+  it('aula sem cenas avisa e permite assistir', async () => {
+    rotas['/api/aula'] = () => linhas({ ...pronta, aula: { ...aulaParada, cenas: [], mapa: { raiz: '', ramos: [] } } })
+    abrir()
+    colar(URL_VIDEO)
+    expect(await screen.findByText('Não encontramos um assunto para ensinar neste vídeo.')).toBeTruthy()
+    clicar('Assistir ao vídeo')
+    expect(onde()).toBe(`/assistir/${ID}`)
+  })
+
+  it('sem espaço no navegador, a aula ainda abre nesta aba', async () => {
+    vi.spyOn(guardados, 'salvar').mockReturnValue(false)
+    abrir()
+    colar(URL_VIDEO)
+    expect(await screen.findByText(/Não deu para guardar/)).toBeTruthy()
+    clicar('Assistir agora')
+    expect(screen.getByRole('heading', { level: 1, name: legenda.titulo })).toBeTruthy()
+  })
+})

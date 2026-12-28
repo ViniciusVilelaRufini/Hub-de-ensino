@@ -1,0 +1,68 @@
+// As chamadas ao servidor do hub. Quando ele não responde como esperado, lançam `SemServidor`.
+import type { Aula, Conexao, ErroAula, ErroLegenda, Etapa, Legenda, LinhaDaAula, Resultado, Uso } from '../shared/tipos'
+
+export class SemServidor extends Error {}
+
+/** Recusas que a tela sabe explicar, além das do YouTube. */
+export type ErroDaLegenda = ErroLegenda | 'legenda-longa'
+
+export type FimDaAula = { aula: Aula; uso: Uso; custo: number | null } | { erro: ErroAula | 'legenda-longa' | 'servidor' }
+
+async function pedir(caminho: string, corpo?: unknown, sinal?: AbortSignal): Promise<Response> {
+  const envio = corpo === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }
+  try {
+    return await fetch(caminho, { ...envio, signal: sinal })
+  } catch {
+    throw new SemServidor()
+  }
+}
+
+async function json(resposta: Response): Promise<any> {
+  try {
+    return await resposta.json()
+  } catch {
+    throw new SemServidor()
+  }
+}
+
+export async function lerConexoes(): Promise<Conexao[]> {
+  const dados = await json(await pedir('/api/conexoes'))
+  if (!Array.isArray(dados)) throw new SemServidor()
+  return dados
+}
+
+async function legenda(caminho: string, corpo: unknown, sinal: AbortSignal): Promise<Resultado<Legenda, ErroDaLegenda>> {
+  const dados = await json(await pedir(caminho, corpo, sinal))
+  // "falha" é o servidor dizendo que ele mesmo quebrou.
+  if (typeof dados?.ok !== 'boolean' || dados.erro === 'falha') throw new SemServidor()
+  return dados
+}
+
+export const lerLegenda = (url: string, sinal: AbortSignal) => legenda('/api/legenda', { url }, sinal)
+
+export const enviarTranscricao = (url: string, texto: string, sinal: AbortSignal) =>
+  legenda('/api/transcricao', { url, texto }, sinal)
+
+/** Pede a aula e acompanha as etapas, uma linha de JSON por vez. */
+export async function gerarNoServidor(l: Legenda, aoAvancar: (etapa: Etapa) => void, sinal: AbortSignal): Promise<FimDaAula> {
+  const resposta = await pedir('/api/aula', { legenda: l }, sinal)
+  if (!resposta.ok) {
+    const { erro } = await json(resposta)
+    return { erro: erro === 'legenda-longa' ? erro : 'servidor' }
+  }
+  const leitor = resposta.body!.getReader()
+  const texto = new TextDecoder()
+  let sobra = ''
+  for (;;) {
+    const { done, value } = await leitor.read()
+    if (done) throw new SemServidor()
+    const linhas = (sobra + texto.decode(value, { stream: true })).split('\n')
+    sobra = linhas.pop()!
+    for (const linha of linhas) {
+      if (!linha) continue
+      const dados = JSON.parse(linha) as LinhaDaAula
+      if (!('etapa' in dados)) return dados
+      aoAvancar(dados.etapa)
+    }
+  }
+}

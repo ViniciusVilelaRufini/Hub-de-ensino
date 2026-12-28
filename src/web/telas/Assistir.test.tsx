@@ -273,7 +273,7 @@ describe('Assistir', () => {
   it('vídeo sem aula avisa e leva de volta, sem player', () => {
     render(<Assistir videoId="zzzzzzzzzzz" busca="" Player={PlayerFalso} />)
     expect(screen.getByRole('heading').textContent).toBe('Este vídeo ainda não tem aula')
-    expect(screen.getByRole('link').getAttribute('href')).toBe('/demonstracao')
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/')
     expect(screen.queryByTestId('player')).toBeNull()
   })
 

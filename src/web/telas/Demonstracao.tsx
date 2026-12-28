@@ -51,10 +51,10 @@ export function Demonstracao() {
   return (
     <div className="tela">
       <header className="topo">
-        <p className="marca">
+        <a className="marca" href="/">
           <span aria-hidden="true" />
           Hub de ensino
-        </p>
+        </a>
         <h1>{aula.mapa.raiz}</h1>
         <Assunto area={aula.materia} />
         <Escolha<Nivel>

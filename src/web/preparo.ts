@@ -1,0 +1,140 @@
+// A preparação de uma aula. Fica fora do React: montar a tela de novo (StrictMode,
+// voltar a ela) não pode começar uma segunda geração, que é paga.
+import type { Aula, Etapa, Legenda, Nivel } from '../shared/tipos'
+import { enviarTranscricao as mandarTranscricao, gerarNoServidor, lerConexoes, lerLegenda, type ErroDaLegenda, type FimDaAula } from './api'
+import { guardados, type Guardado } from './guardados'
+
+export type Escolhas = { nivel: Nivel; momento: Guardado['momento']; t: number | null }
+
+export type Motivo = 'longo' | 'sem-tempos'
+
+export type Fase =
+  | { fase: 'lendo' }
+  | { fase: 'sem-legenda'; aviso?: 'vazia' | 'longa' | 'servidor'; enviando?: boolean }
+  | { fase: 'confirmar'; motivos: Motivo[] }
+  | { fase: 'gerando'; etapa: Etapa }
+  | { fase: 'falhou'; erro: Extract<FimDaAula, { erro: unknown }>['erro'] }
+  | { fase: 'recusado'; erro: ErroDaLegenda | 'servidor' }
+  | { fase: 'pronta'; aula: Aula; custo: number | null; guardou: boolean }
+
+export type Preparo = Fase & { id: string; escolhas: Escolhas; legenda?: Legenda; desde: number }
+
+let atual: Preparo | null = null
+let pedido = new AbortController()
+const ouvintes = new Set<() => void>()
+/** Aulas desta aba, para quando o navegador não consegue guardar. */
+const emMemoria = new Map<string, Guardado>()
+
+const HORA = 3600
+
+export const urlDoVideo = (id: string) => `https://www.youtube.com/watch?v=${id}`
+export const lerPreparo = () => atual
+export const aulaEmMemoria = (id: string) => emMemoria.get(id) ?? null
+
+export function assinar(ouvinte: () => void) {
+  ouvintes.add(ouvinte)
+  return () => void ouvintes.delete(ouvinte)
+}
+
+function publicar(novo: Preparo | null) {
+  atual = novo
+  ouvintes.forEach((o) => o())
+}
+
+function ir(fase: Fase) {
+  const { id, escolhas, legenda, desde } = atual!
+  publicar({ id, escolhas, legenda, desde, ...fase })
+}
+
+export function cancelar() {
+  pedido.abort()
+  publicar(null)
+}
+
+export function preparar(id: string, escolhas: Escolhas) {
+  if (atual?.id === id && atual.fase !== 'falhou' && atual.fase !== 'recusado') return
+  cancelar()
+  pedido = new AbortController()
+  publicar({ id, escolhas, desde: Date.now(), fase: 'lendo' })
+  void ler()
+}
+
+/** Gera de novo sem reler a legenda, quando ela já foi lida. */
+export function tentarDeNovo() {
+  if (!atual) return
+  publicar({ ...atual, desde: Date.now() })
+  if (atual.legenda) void gerar()
+  else {
+    ir({ fase: 'lendo' })
+    void ler()
+  }
+}
+
+async function ler() {
+  const sinal = pedido.signal
+  try {
+    const r = await lerLegenda(urlDoVideo(atual!.id), sinal)
+    if (sinal.aborted) return
+    if (r.ok) receber(r.valor)
+    else ir(r.erro === 'sem-legenda' ? { fase: 'sem-legenda' } : { fase: 'recusado', erro: r.erro })
+  } catch {
+    if (!sinal.aborted) ir({ fase: 'recusado', erro: 'servidor' })
+  }
+}
+
+export async function enviarTranscricao(texto: string) {
+  const sinal = pedido.signal
+  ir({ fase: 'sem-legenda', enviando: true })
+  try {
+    const r = await mandarTranscricao(urlDoVideo(atual!.id), texto, sinal)
+    if (sinal.aborted) return
+    if (r.ok) receber(r.valor)
+    else if (r.erro === 'sem-legenda') ir({ fase: 'sem-legenda', aviso: 'vazia' })
+    else if (r.erro === 'legenda-longa') ir({ fase: 'sem-legenda', aviso: 'longa' })
+    else ir({ fase: 'recusado', erro: r.erro })
+  } catch {
+    if (!sinal.aborted) ir({ fase: 'sem-legenda', aviso: 'servidor' })
+  }
+}
+
+/** Antes de gastar, avisa do que a pessoa talvez não queira pagar. */
+function receber(legenda: Legenda) {
+  publicar({ ...atual!, legenda })
+  const duracao = legenda.duracao ?? Math.max(0, ...legenda.falas.map((f) => f.inicio ?? 0))
+  const motivos: Motivo[] = []
+  if (duracao > HORA) motivos.push('longo')
+  if (!legenda.temTempos) motivos.push('sem-tempos')
+  if (motivos.length) ir({ fase: 'confirmar', motivos })
+  else void gerar()
+}
+
+export async function gerar() {
+  const sinal = pedido.signal
+  const legenda = atual!.legenda!
+  ir({ fase: 'gerando', etapa: 'assuntos' })
+  try {
+    const provedor = (await lerConexoes()).find((c) => c.ativa)?.provedor ?? 'claude'
+    if (sinal.aborted) return
+    const fim = await gerarNoServidor(legenda, (etapa) => !sinal.aborted && ir({ fase: 'gerando', etapa }), sinal)
+    if (sinal.aborted) return
+    if ('erro' in fim) return ir({ fase: 'falhou', erro: fim.erro })
+    const { nivel, momento } = atual!.escolhas
+    const registro: Guardado = {
+      legenda,
+      aula: fim.aula,
+      nivel,
+      momento,
+      parouEm: 0,
+      terminou: false,
+      respostas: {},
+      momentos: [],
+      provedor,
+      atualizadoEm: new Date().toISOString(),
+    }
+    const guardou = guardados.salvar(registro)
+    if (!guardou) emMemoria.set(legenda.videoId, registro)
+    ir({ fase: 'pronta', aula: fim.aula, custo: fim.custo, guardou })
+  } catch {
+    if (!sinal.aborted) ir({ fase: 'falhou', erro: 'servidor' })
+  }
+}

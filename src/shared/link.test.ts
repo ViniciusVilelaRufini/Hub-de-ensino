@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extrairVideoId } from './link'
+import { extrairTempo, extrairVideoId } from './link'
 
 const ID = 'aircAruvnKk'
 
@@ -36,5 +36,20 @@ describe('extrairVideoId', () => {
     `https://youtu.be/${ID}/outra`,
   ])('recusa %s', (url) => {
     expect(extrairVideoId(url)).toBeNull()
+  })
+})
+
+describe('extrairTempo', () => {
+  it.each([
+    ['https://youtu.be/aircAruvnKk?t=90', 90],
+    ['https://www.youtube.com/watch?v=aircAruvnKk&t=90s', 90],
+    ['youtube.com/watch?v=aircAruvnKk&t=1h2m3s', 3723],
+    ['https://youtu.be/aircAruvnKk?t=2m5s', 125],
+    ['https://www.youtube.com/embed/aircAruvnKk?start=12', 12],
+    ['https://youtu.be/aircAruvnKk', null],
+    ['https://youtu.be/aircAruvnKk?t=abc', null],
+    ['não é link', null],
+  ])('%s', (url, esperado) => {
+    expect(extrairTempo(url)).toBe(esperado)
   })
 })

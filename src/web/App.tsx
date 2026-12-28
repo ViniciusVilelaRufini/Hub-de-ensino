@@ -1,18 +1,64 @@
+import { useEffect, useRef } from 'react'
+import { videoPronto } from '../shared/aulaPronta'
+import { guardados } from './guardados'
+import { aulaEmMemoria, cancelar, lerPreparo } from './preparo'
+import { interceptarLinks, useEndereco } from './rota'
 import { Assistir } from './telas/Assistir'
 import { Demonstracao } from './telas/Demonstracao'
+import { Inicio } from './telas/Inicio'
+import { Preparacao } from './telas/Preparacao'
+
+const NOME = 'Hub de ensino'
 
 export function App() {
-  const caminho = window.location.pathname.replace(/(?<=.)\/$/, '')
-  // Enquanto não há tela de início, "/" abre a demonstração.
-  if (caminho === '/' || caminho === '/demonstracao') return <Demonstracao />
+  const endereco = useEndereco()
+  const [caminho = '/', consulta] = endereco.split('?')
+  const rota = caminho.replace(/(?<=.)\/$/, '')
+  const busca = consulta ? `?${consulta}` : ''
+  const video = /^\/assistir\/([A-Za-z0-9_-]{11})$/.exec(rota)?.[1]
+  const emPreparo = /^\/preparar\/([A-Za-z0-9_-]{11})$/.exec(rota)?.[1]
 
-  const video = /^\/assistir\/([A-Za-z0-9_-]{11})$/.exec(caminho)?.[1]
-  if (video) return <Assistir videoId={video} busca={window.location.search} />
+  useEffect(() => {
+    document.addEventListener('click', interceptarLinks)
+    return () => document.removeEventListener('click', interceptarLinks)
+  }, [])
+
+  const anterior = useRef(rota)
+  useEffect(() => {
+    if (anterior.current === rota) return
+    // Sair da preparação interrompe a geração.
+    const de = lerPreparo()?.id
+    if (de && anterior.current === `/preparar/${de}`) cancelar()
+    anterior.current = rota
+    const titulo = document.querySelector('h1')
+    titulo?.setAttribute('tabindex', '-1')
+    titulo?.focus()
+  }, [rota])
+
+  useEffect(() => {
+    const tituloDoVideo = () =>
+      (guardados.ler(video!) ?? aulaEmMemoria(video!))?.legenda.titulo ?? (video === videoPronto.id ? videoPronto.titulo : 'Vídeo')
+    const pagina = video
+      ? tituloDoVideo()
+      : emPreparo
+        ? 'Preparação'
+        : rota === '/demonstracao'
+          ? 'Demonstração'
+          : rota === '/'
+            ? ''
+            : 'Página não encontrada'
+    document.title = pagina ? `${pagina} · ${NOME}` : NOME
+  }, [rota, video, emPreparo])
+
+  if (rota === '/') return <Inicio key={endereco} busca={busca} />
+  if (rota === '/demonstracao') return <Demonstracao />
+  if (video) return <Assistir key={video} videoId={video} busca={busca} />
+  if (emPreparo) return <Preparacao key={emPreparo} id={emPreparo} busca={busca} />
 
   return (
     <main className="nao-encontrada">
       <h1>Página não encontrada</h1>
-      <a href="/demonstracao">Abrir a demonstração</a>
+      <a href="/">Ir para o início</a>
     </main>
   )
 }

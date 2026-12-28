@@ -1,0 +1,275 @@
+// Preparação: as etapas reais do servidor, os avisos antes de gastar e as falhas.
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { videoPronto } from '../../shared/aulaPronta'
+import { guardados } from '../guardados'
+import { aulaEmMemoria, assinar, cancelar, enviarTranscricao, gerar, lerPreparo, tentarDeNovo, urlDoVideo, type Escolhas, type Preparo } from '../preparo'
+import { Assunto } from '../partes/Assunto'
+import { emMinutos } from '../partes/tempo'
+import { navegar } from '../rota'
+import { comecar } from './comecar'
+import { AVISO_DA_CONTA, SEM_SERVIDOR } from './mensagens'
+
+const PASSOS = ['Lendo a legenda', 'Encontrando os assuntos', 'Montando os diagramas']
+const ABRIR_EM_MS = 2500
+
+const FALHAS: Record<Extract<Preparo, { fase: 'falhou' }>['erro'], string> = {
+  'sem-acesso': 'A sua conta de IA não deu acesso. Abra Conectar IA e confira a chave ou o login.',
+  'sem-credito': 'A sua conta de IA está sem crédito. Adicione crédito no site do provedor e tente de novo.',
+  limite: 'O provedor de IA limitou os pedidos por agora. Espere um pouco e tente de novo.',
+  recusada: 'A IA não quis preparar esta aula.',
+  indisponivel: 'A IA não respondeu. Confira a internet e tente de novo.',
+  'resposta-invalida': 'A IA respondeu de um jeito que não deu para usar. Tente de novo.',
+  'sem-conexao': 'Nenhuma IA conectada. Abra Conectar IA.',
+  'legenda-longa': 'Esta legenda é grande demais para virar uma aula.',
+  servidor: SEM_SERVIDOR,
+}
+
+const AVISOS_DA_TRANSCRICAO = {
+  vazia: 'Não achamos falas nesse texto. Cole a transcrição e tente de novo.',
+  longa: 'Este texto é grande demais para virar uma aula.',
+  servidor: SEM_SERVIDOR,
+}
+
+function escolhasDoEndereco(busca: string): Escolhas {
+  const p = new URLSearchParams(busca)
+  const t = p.get('t')?.trim() ? Number(p.get('t')) : NaN
+  return {
+    nivel: p.get('nivel') === 'estudante' ? 'estudante' : 'curioso',
+    momento: p.get('momento') === 'no-final' ? 'no-final' : 'ao-vivo',
+    t: Number.isFinite(t) && t >= 0 ? t : null,
+  }
+}
+
+const assistir = (id: string, t: number | null, substituir = false) =>
+  navegar(`/assistir/${id}${t === null ? '' : `?t=${t}`}`, { substituir })
+
+function Moldura({ children }: { children: ReactNode }) {
+  return (
+    <div className="tela entrada">
+      <header className="topo-de-entrada">
+        <div>
+          <a className="marca" href="/">
+            <span aria-hidden="true" />
+            Hub de ensino
+          </a>
+          <a className="link-do-topo" href="/">
+            Trocar de vídeo
+          </a>
+        </div>
+      </header>
+      <main className="preparacao">{children}</main>
+    </div>
+  )
+}
+
+function Relogio({ desde }: { desde: number }) {
+  const [agora, setAgora] = useState(Date.now)
+  useEffect(() => {
+    const id = setInterval(() => setAgora(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  return <p className="tempo-de-preparo">Tempo: {emMinutos(Math.max(0, agora - desde) / 1000)}</p>
+}
+
+export function Preparacao({ id, busca }: { id: string; busca: string }) {
+  const atual = useSyncExternalStore(assinar, lerPreparo)
+  const preparo = atual?.id === id ? atual : null
+  const jaTemAula = !preparo && (id === videoPronto.id || (guardados.ler(id) ?? aulaEmMemoria(id)) !== null)
+  const [semServidor, setSemServidor] = useState(false)
+
+  useEffect(() => {
+    if (jaTemAula) navegar(`/assistir/${id}`, { substituir: true })
+  }, [jaTemAula, id])
+
+  useEffect(() => {
+    if (preparo?.fase === 'recusado')
+      navegar(`/?erro=${preparo.erro}&link=${encodeURIComponent(urlDoVideo(id))}`, { substituir: true })
+    if (preparo?.fase === 'pronta' && preparo.guardou && preparo.aula.cenas.length > 0) {
+      const espera = setTimeout(() => assistir(id, preparo.escolhas.t, true), ABRIR_EM_MS)
+      return () => clearTimeout(espera)
+    }
+  }, [preparo, id])
+
+  if (jaTemAula || preparo?.fase === 'recusado') return null
+
+  // Recarregar ou abrir o endereço direto nunca gasta sozinho.
+  if (!preparo)
+    return (
+      <Moldura>
+        <div className="lado-do-preparo">
+          <h1>
+            Preparar <em>a aula</em>
+          </h1>
+          <p>{AVISO_DA_CONTA}</p>
+          <button
+            type="button"
+            className="principal"
+            onClick={async () => setSemServidor((await comecar(id, escolhasDoEndereco(busca))) !== null)}
+          >
+            Preparar a aula
+          </button>
+          {semServidor && (
+            <p className="erro-do-campo" role="alert">
+              {SEM_SERVIDOR}
+            </p>
+          )}
+        </div>
+      </Moldura>
+    )
+
+  const { legenda, escolhas } = preparo
+  const passo = preparo.fase === 'gerando' ? (preparo.etapa === 'diagramas' ? 2 : 1) : 0
+  const sair = () => {
+    cancelar()
+    navegar('/')
+  }
+  const cancelarPreparo = (
+    <button type="button" className="botao-leve" onClick={sair}>
+      Cancelar
+    </button>
+  )
+
+  return (
+    <Moldura>
+      <div className="video-em-preparo">
+        <div className={preparo.fase === 'lendo' || preparo.fase === 'gerando' ? 'capa lendo' : 'capa'}>
+          <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" />
+        </div>
+        <div>
+          {legenda && <h2>{legenda.titulo}</h2>}
+          <p>
+            {legenda?.duracao ? `${emMinutos(legenda.duracao)} · ` : ''}
+            {escolhas.nivel === 'curioso' ? 'Curioso' : 'Estudante'} · {escolhas.momento === 'ao-vivo' ? 'Ao vivo' : 'No final'}
+          </p>
+        </div>
+      </div>
+
+      <div className="lado-do-preparo">
+        {(preparo.fase === 'lendo' || preparo.fase === 'gerando') && (
+          <>
+            <h1>
+              Preparando <em>sua aula</em>
+            </h1>
+            <ol className="etapas" aria-live="polite">
+              {PASSOS.map((nome, i) => (
+                <li key={nome} aria-current={i === passo ? 'step' : undefined} className={i < passo ? 'feita' : ''}>
+                  <span aria-hidden="true">{i < passo ? '✓' : i + 1}</span>
+                  <span>{nome}</span>
+                  {i < passo && <span>pronto</span>}
+                </li>
+              ))}
+            </ol>
+            <Relogio desde={preparo.desde} />
+            <div className="rodape-do-preparo">
+              <p>O vídeo abre sozinho quando tudo estiver pronto.</p>
+              {cancelarPreparo}
+            </div>
+          </>
+        )}
+
+        {preparo.fase === 'sem-legenda' && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void enviarTranscricao(String(new FormData(e.currentTarget).get('transcricao')))
+            }}
+          >
+            <h1>
+              Este vídeo está <em>sem legenda</em>
+            </h1>
+            <p>É pela legenda que encontramos os assuntos. Se você tiver a transcrição, cole aqui e seguimos do mesmo jeito.</p>
+            <div className="cartao-da-transcricao">
+              <label htmlFor="transcricao">Transcrição do vídeo</label>
+              <textarea
+                id="transcricao"
+                name="transcricao"
+                rows={7}
+                required
+                placeholder={'0:48  Ele não responde!\n2:15  Ele está em fibrilação! Afasta!'}
+              />
+              <p>Com os tempos de cada fala, os painéis acompanham melhor o vídeo.</p>
+              {preparo.aviso && (
+                <p className="erro-do-campo" role="alert">
+                  {AVISOS_DA_TRANSCRICAO[preparo.aviso]}
+                </p>
+              )}
+              <div className="botoes">
+                <button type="submit" className="principal" disabled={preparo.enviando}>
+                  Usar a transcrição
+                </button>
+                <button type="button" className="secundario" onClick={tentarDeNovo}>
+                  Tentar ler de novo
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+
+        {preparo.fase === 'confirmar' && (
+          <>
+            <h1>
+              Antes de <em>preparar</em>
+            </h1>
+            {preparo.motivos.includes('longo') && <p>Este vídeo passa de 60 minutos: a aula vai demorar mais e custar mais.</p>}
+            {preparo.motivos.includes('sem-tempos') && <p>Sem os tempos, o material aparece só na revisão.</p>}
+            <p>{AVISO_DA_CONTA}</p>
+            <div className="botoes">
+              <button type="button" className="principal" onClick={() => void gerar()}>
+                Preparar mesmo assim
+              </button>
+              {cancelarPreparo}
+            </div>
+          </>
+        )}
+
+        {preparo.fase === 'falhou' && (
+          <>
+            <h1>
+              Não deu <em>desta vez</em>
+            </h1>
+            <p className="erro-do-campo" role="alert">
+              {FALHAS[preparo.erro]}
+            </p>
+            <div className="botoes">
+              <button type="button" className="principal" onClick={tentarDeNovo}>
+                Tentar de novo
+              </button>
+              {(preparo.erro === 'sem-acesso' || preparo.erro === 'sem-conexao') && (
+                <a className="secundario" href={`/conectar?voltar=${encodeURIComponent(`/preparar/${id}${busca}`)}`}>
+                  Conectar IA
+                </a>
+              )}
+              {cancelarPreparo}
+            </div>
+          </>
+        )}
+
+        {preparo.fase === 'pronta' && (
+          <>
+            <h1>
+              Aula <em>pronta</em>
+            </h1>
+            {preparo.aula.cenas.length > 0 ? (
+              <Assunto area={preparo.aula.materia} />
+            ) : (
+              <p>Não encontramos um assunto para ensinar neste vídeo.</p>
+            )}
+            {preparo.custo !== null && (
+              <p className="custo">Custo estimado desta aula: US$ {preparo.custo.toFixed(2).replace('.', ',')}</p>
+            )}
+            {!preparo.guardou && (
+              <p className="erro-do-campo" role="alert">
+                Não deu para guardar neste navegador. A aula vale só enquanto esta aba estiver aberta.
+              </p>
+            )}
+            <div className="botoes">
+              <button type="button" className="principal" onClick={() => assistir(id, escolhas.t)}>
+                {preparo.aula.cenas.length > 0 ? 'Assistir agora' : 'Assistir ao vídeo'}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </Moldura>
+  )
+}
