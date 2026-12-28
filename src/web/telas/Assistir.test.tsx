@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { videoPronto } from '../../shared/aulaPronta'
 import { aulaParada } from '../../shared/exemplos'
 import { guardados, type Guardado } from '../guardados'
+import { memoria } from '../memoria'
 import type { PropsDoPlayer } from '../partes/Player'
 import { Assistir } from './Assistir'
 
@@ -212,6 +213,16 @@ describe('Assistir', () => {
     estado('fim')
     expect(window.location.pathname).toBe(`/revisao/${ID}`)
     expect(salvo()).toMatchObject({ terminou: true, parouEm: 522 })
+  })
+
+  it('chegar ao fim põe os cartões do vídeo na memória; assistir sem chegar, não', () => {
+    abrir()
+    estado('tocando')
+    estado('pausado')
+    expect(memoria.listar()).toEqual([])
+    estado('fim')
+    expect(memoria.listar().length).toBeGreaterThan(0)
+    expect(memoria.listar().every((c) => c.videoId === ID)).toBe(true)
   })
 
   it('a revisão pode ser aberta antes do fim', () => {

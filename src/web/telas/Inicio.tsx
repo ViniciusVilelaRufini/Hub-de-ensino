@@ -4,6 +4,8 @@ import { videoPronto } from '../../shared/aulaPronta'
 import { extrairTempo, extrairVideoId } from '../../shared/link'
 import type { Nivel } from '../../shared/tipos'
 import { guardados, type Guardado } from '../guardados'
+import { memoria, revisaoDeHoje } from '../memoria'
+import { Cabecalho } from '../partes/Cabecalho'
 import { emMinutos } from '../partes/tempo'
 import { comecar } from './comecar'
 import { AVISO_DA_CONTA, RODAPE_GERAL, SEM_SERVIDOR } from './mensagens'
@@ -97,8 +99,12 @@ export function Inicio({ busca }: { busca: string }) {
   const [conferindo, setConferindo] = useState(false)
   const [videos, setVideos] = useState(guardados.listar)
   const [ilegiveis] = useState(guardados.contarIlegiveis)
+  const [paraRevisar, setParaRevisar] = useState(() => revisaoDeHoje().length)
   // A tela anterior grava ao sair, o que só acontece depois desta aparecer.
-  useEffect(() => setVideos(guardados.listar()), [])
+  useEffect(() => {
+    setVideos(guardados.listar())
+    setParaRevisar(revisaoDeHoje().length)
+  }, [])
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault()
@@ -113,17 +119,7 @@ export function Inicio({ busca }: { busca: string }) {
 
   return (
     <div className="tela entrada">
-      <header className="topo-de-entrada">
-        <div>
-          <a className="marca" href="/">
-            <span aria-hidden="true" />
-            Hub de ensino
-          </a>
-          <a className="link-do-topo" href="/conectar">
-            Conectar IA
-          </a>
-        </div>
-      </header>
+      <Cabecalho atual="/" />
       <main className="inicio">
         <div className="chamada">
           <h1 className="surge">
@@ -133,6 +129,12 @@ export function Inicio({ busca }: { busca: string }) {
           </h1>
           <p className="surge">O vídeo toca. Ao lado, a explicação, o desenho e o mapa do assunto.</p>
         </div>
+
+        {paraRevisar > 0 && (
+          <a className="aviso-do-dia" href="/hoje">
+            Revisão do dia: {paraRevisar} {paraRevisar === 1 ? 'cartão' : 'cartões'} para hoje
+          </a>
+        )}
 
         <form className="novo-video surge" aria-label="Novo vídeo" noValidate onSubmit={enviar}>
           <div className="campo-do-link">
@@ -217,7 +219,9 @@ export function Inicio({ busca }: { busca: string }) {
                   registro={v}
                   aoRemover={() => {
                     guardados.remover(v.legenda.videoId)
+                    memoria.removerVideo(v.legenda.videoId)
                     setVideos(guardados.listar())
+                    setParaRevisar(revisaoDeHoje().length)
                   }}
                 />
               ))}

@@ -151,6 +151,37 @@ describe('Revisão', () => {
     expect(screen.getByText(new RegExp(videoPronto.canal))).toBeTruthy()
   })
 
+  it('os diagramas só começam a se desenhar quando entram na vista', () => {
+    const vigiados: { avisar: (visivel: boolean) => void; alvo?: Element }[] = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        item: (typeof vigiados)[number]
+        constructor(avisar: (e: { isIntersecting: boolean }[]) => void) {
+          this.item = { avisar: (v) => avisar([{ isIntersecting: v }]) }
+        }
+        observe(alvo: Element) {
+          this.item.alvo = alvo
+          vigiados.push(this.item)
+        }
+        disconnect() {
+          const i = vigiados.indexOf(this.item)
+          if (i >= 0) vigiados.splice(i, 1)
+        }
+      },
+    )
+    abrir()
+    const desenhos = () => [...document.querySelectorAll('.cena-desenho .quadro')]
+    expect(desenhos().length).toBeGreaterThan(1)
+    expect(desenhos().every((q) => q.classList.contains('parado'))).toBe(true)
+    const primeiro = desenhos()[0]!
+    act(() => vigiados.find((v) => v.alvo?.contains(primeiro))!.avisar(false))
+    expect(primeiro.classList.contains('parado')).toBe(true)
+    act(() => vigiados.find((v) => v.alvo?.contains(primeiro))!.avisar(true))
+    expect(primeiro.classList.contains('parado')).toBe(false)
+    expect(desenhos()[1]!.classList.contains('parado')).toBe(true)
+  })
+
   it('o endereço antigo leva à revisão', async () => {
     abrir({}, `/assistir/${ID}?revisar=1`)
     await waitFor(() => expect(window.location.pathname).toBe(`/revisao/${ID}`))

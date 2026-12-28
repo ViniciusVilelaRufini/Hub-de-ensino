@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { videoPronto } from '../../shared/aulaPronta'
 import type { Nivel } from '../../shared/tipos'
 import type { Guardado, Momento } from '../guardados'
+import { hojeLocal, memoria } from '../memoria'
 import { registroDoVideo } from '../registroPronto'
 import { navegar } from '../rota'
 import { Assunto } from '../partes/Assunto'
@@ -190,6 +191,7 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
                   setIniciado(true)
                   if (e === 'fim') {
                     setTerminou(true)
+                    memoria.incluir(legenda.videoId, aula, nivel, hojeLocal())
                     setT(duracao)
                     ultimo.current = duracao
                   }

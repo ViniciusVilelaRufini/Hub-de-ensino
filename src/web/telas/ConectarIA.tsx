@@ -1,5 +1,6 @@
 // Conectar IA: o login deste computador ou uma chave de API. A chave vai direto
 // do campo para o servidor local, sem passar pelo estado do React nem pelo navegador.
+import { Cabecalho } from '../partes/Cabecalho'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Conexao, ErroIA, Provedor } from '../../shared/tipos'
 import { lerConexoes, mudarConexao, testarConexao } from '../api'
@@ -161,17 +162,11 @@ export function ConectarIA({ busca }: { busca: string }) {
 
   return (
     <div className="tela entrada">
-      <header className="topo-de-entrada">
-        <div>
-          <a className="marca" href="/">
-            <span aria-hidden="true" />
-            Hub de ensino
-          </a>
-          <a className="link-do-topo" href="/">
-            Voltar ao início
-          </a>
-        </div>
-      </header>
+      <Cabecalho atual="/conectar">
+        <a className="link-do-topo" href="/">
+          Voltar ao início
+        </a>
+      </Cabecalho>
       <main className="conectar">
         <h1>
           Conectar <em>IA</em>

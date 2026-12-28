@@ -9,6 +9,7 @@ import { Demonstracao } from './telas/Demonstracao'
 import { Inicio } from './telas/Inicio'
 import { Preparacao } from './telas/Preparacao'
 import { Revisao } from './telas/Revisao'
+import { RevisaoDoDia } from './telas/RevisaoDoDia'
 
 const NOME = 'Hub de ensino'
 
@@ -56,6 +57,8 @@ export function App() {
           ? 'Conectar IA'
           : rota === '/demonstracao'
             ? 'Demonstração'
+            : rota === '/hoje'
+              ? 'Revisão do dia'
             : rota === '/'
               ? ''
               : 'Página não encontrada'
@@ -64,6 +67,7 @@ export function App() {
 
   if (rota === '/') return <Inicio key={endereco} busca={busca} />
   if (rota === '/demonstracao') return <Demonstracao />
+  if (rota === '/hoje') return <RevisaoDoDia />
   if (rota === '/conectar') return <ConectarIA busca={busca} />
   if (revisaoAntiga) return null
   if (emRevisao) return <Revisao key={emRevisao} videoId={emRevisao} />

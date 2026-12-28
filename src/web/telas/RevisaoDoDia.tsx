@@ -1,0 +1,136 @@
+// A revisão do dia: até 20 cartões vencidos, um de cada vez. Nada aqui chama a IA.
+import { useEffect, useRef, useState } from 'react'
+import { cartoesDisponiveis, hojeLocal, memoria, responder, revisaoDeHoje } from '../memoria'
+import { Cabecalho } from '../partes/Cabecalho'
+import { emMinutos } from '../partes/tempo'
+import { RODAPE_GERAL } from './mensagens'
+
+function porExtenso(dia: string): string {
+  const [a, m, d] = dia.split('-').map(Number)
+  return new Date(a!, m! - 1, d!).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })
+}
+
+export function RevisaoDoDia() {
+  const [hoje] = useState(() => hojeLocal())
+  const [fila] = useState(() => revisaoDeHoje(cartoesDisponiveis(), hoje))
+  const [posicao, setPosicao] = useState(0)
+  const [virado, setVirado] = useState(false)
+  /** Só depois do primeiro virar o cartão se move e recebe o foco. */
+  const [mexido, setMexido] = useState(false)
+  const [falhou, setFalhou] = useState(false)
+  const cartaoNaTela = useRef<HTMLDivElement>(null)
+  const atual = fila[posicao]
+
+  const virar = () => {
+    setVirado(!virado)
+    setMexido(true)
+  }
+  const responderAtual = (lembrou: boolean) => {
+    if (!atual || !virado) return
+    // Outra aba pode ter respondido ou apagado este cartão.
+    const agora = memoria.ler(atual.estado.videoId, atual.estado.cartaoId)
+    if (agora && agora.venceEm <= hoje) setFalhou(!memoria.salvar(responder(agora, lembrou, hoje)))
+    setVirado(false)
+    setMexido(true)
+    setPosicao(posicao + 1)
+  }
+
+  useEffect(() => {
+    if (mexido) cartaoNaTela.current?.focus()
+  }, [virado, posicao, mexido])
+
+  const teclas = useRef((_: KeyboardEvent) => {})
+  teclas.current = (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !atual) return
+    if (e.key === '1') responderAtual(true)
+    else if (e.key === '2') responderAtual(false)
+    else if (e.code === 'Space') {
+      // Num botão ou link, o espaço já é deles.
+      if (e.target instanceof Element && e.target.closest('button, a, input, textarea, summary')) return
+      e.preventDefault()
+      virar()
+    }
+  }
+  useEffect(() => {
+    const ouvir = (e: KeyboardEvent) => teclas.current(e)
+    window.addEventListener('keydown', ouvir)
+    return () => window.removeEventListener('keydown', ouvir)
+  }, [])
+
+  const proxima = atual
+    ? null
+    : (cartoesDisponiveis()
+        .map((c) => c.estado.venceEm)
+        .filter((dia) => dia > hoje)
+        .sort()[0] ?? null)
+
+  return (
+    <div className="tela entrada dia">
+      <Cabecalho atual="/hoje" />
+      <main>
+        <h1 className="surge">
+          Revisão <em>do dia</em>
+        </h1>
+        {falhou && (
+          <p className="erro-do-campo" role="alert">
+            Não deu para guardar a resposta neste navegador.
+          </p>
+        )}
+        {atual ? (
+          <>
+            <p className="dia-conta">
+              Cartão {posicao + 1} de {fila.length}
+            </p>
+            <div
+              key={`${posicao}-${virado}`}
+              ref={cartaoNaTela}
+              tabIndex={-1}
+              className={`cartao-de-memoria${mexido ? ' vira' : ''}`}
+              aria-live="polite"
+            >
+              <p className="dia-origem">{atual.titulo}</p>
+              <p className="dia-frente">{atual.cartao.frente}</p>
+              {virado && <p className="dia-verso">{atual.cartao.verso}</p>}
+            </div>
+            <div className="dia-acoes">
+              {virado ? (
+                <>
+                  <button type="button" className="principal" onClick={() => responderAtual(true)}>
+                    Lembrei <kbd>1</kbd>
+                  </button>
+                  <button type="button" className="secundario" onClick={() => responderAtual(false)}>
+                    Não lembrei <kbd>2</kbd>
+                  </button>
+                  <a className="botao-leve" href={`/assistir/${atual.estado.videoId}${atual.inicio === null ? '' : `?t=${Math.floor(atual.inicio)}`}`}>
+                    {atual.inicio === null ? 'Ver a cena no vídeo' : `Ver a cena em ${emMinutos(atual.inicio)}`}
+                  </a>
+                </>
+              ) : (
+                <button type="button" className="principal" onClick={virar}>
+                  Virar o cartão <kbd>Espaço</kbd>
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="dia-fim">
+            <p className="dia-frente">
+              {fila.length > 0 ? `Você revisou ${fila.length} ${fila.length === 1 ? 'cartão' : 'cartões'}.` : proxima ? 'Nada para revisar hoje.' : 'Ainda não há cartões para revisar.'}
+            </p>
+            {proxima ? (
+              <p>A próxima revisão é em {porExtenso(proxima)}.</p>
+            ) : (
+              fila.length === 0 && <p>Os cartões aparecem quando você chega ao fim de um vídeo ou abre a revisão dele.</p>
+            )}
+            <a className="principal" href="/">
+              Ir para o início
+            </a>
+          </div>
+        )}
+        <footer>
+          <p>{RODAPE_GERAL}</p>
+        </footer>
+      </main>
+    </div>
+  )
+}

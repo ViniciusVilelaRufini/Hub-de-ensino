@@ -1,0 +1,162 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { aulaPronta, videoPronto } from '../../shared/aulaPronta'
+import { App } from '../App'
+import { guardados } from '../guardados'
+import { memoria } from '../memoria'
+import { registroPronto } from '../registroPronto'
+
+const ID = 'rrrrrrrrrrr'
+const [c1, c2] = aulaPronta.cartoes
+
+function estudado() {
+  const base = registroPronto()
+  guardados.salvar({ ...base, aula: aulaPronta, legenda: { ...base.legenda, videoId: ID, titulo: 'Revoluções' } })
+}
+/** Cartões incluídos neste dia vencem no dia seguinte. */
+const incluir = (em = '2027-01-01') => memoria.incluir(ID, aulaPronta, 'curioso', em)
+
+const pedir = vi.fn(() => new Promise<Response>(() => {}))
+
+beforeEach(() => {
+  localStorage.clear()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2027, 0, 10, 12))
+  vi.stubGlobal('fetch', pedir)
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+})
+
+function abrir(endereco = '/hoje') {
+  window.history.replaceState(null, '', endereco)
+  return render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}
+const tecla = (key: string, code = key) => fireEvent.keyDown(document.body, { key, code })
+const espaco = () => tecla(' ', 'Space')
+const botao = (nome: RegExp) => screen.getByRole('button', { name: nome })
+
+describe('Revisão do dia', () => {
+  it('mostra a pergunta, e a resposta só depois de virar', () => {
+    estudado()
+    incluir()
+    abrir()
+    expect(document.title).toBe('Revisão do dia · Hub de ensino')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Revisão do dia')
+    expect(screen.getByText('Cartão 1 de 4')).toBeTruthy()
+    expect(screen.getByText(c1!.frente)).toBeTruthy()
+    expect(screen.queryByText(c1!.verso)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Lembrei/ })).toBeNull()
+    fireEvent.click(botao(/Virar o cartão/))
+    expect(screen.getByText(c1!.verso)).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Ver a cena/ }).getAttribute('href')).toMatch(new RegExp(`^/assistir/${ID}\\?t=\\d+$`))
+    expect(pedir).not.toHaveBeenCalled()
+  })
+
+  it('tudo pelo teclado, com os atalhos escritos na tela; ao terminar, o total revisado', () => {
+    estudado()
+    incluir()
+    abrir()
+    expect(botao(/Virar o cartão/).textContent).toContain('Espaço')
+    tecla('1')
+    expect(memoria.ler(ID, c1!.id)!.passo).toBe(0)
+    espaco()
+    expect(botao(/^Lembrei/).textContent).toContain('1')
+    expect(botao(/Não lembrei/).textContent).toContain('2')
+    tecla('1')
+    expect(memoria.ler(ID, c1!.id)).toMatchObject({ passo: 1, venceEm: '2027-01-13' })
+    expect(screen.getByText(c2!.frente)).toBeTruthy()
+    expect(screen.queryByText(c2!.verso)).toBeNull()
+    espaco()
+    tecla('2')
+    expect(memoria.ler(ID, c2!.id)).toMatchObject({ passo: 0, venceEm: '2027-01-11' })
+    for (let i = 0; i < 2; i++) {
+      espaco()
+      tecla('1')
+    }
+    expect(screen.getByText('Você revisou 4 cartões.')).toBeTruthy()
+    expect(screen.getByText('A próxima revisão é em 11 de janeiro.')).toBeTruthy()
+  })
+
+  it('outra aba já respondeu o cartão: não avança duas vezes', () => {
+    estudado()
+    incluir()
+    abrir()
+    memoria.salvar({ videoId: ID, cartaoId: c1!.id, passo: 1, venceEm: '2027-01-13' })
+    espaco()
+    tecla('1')
+    expect(memoria.ler(ID, c1!.id)).toMatchObject({ passo: 1, venceEm: '2027-01-13' })
+  })
+
+  it('nada vencido: diz quando é a próxima; sem cartão nenhum: diz como eles aparecem', () => {
+    estudado()
+    incluir('2027-01-10')
+    abrir()
+    expect(screen.getByText('Nada para revisar hoje.')).toBeTruthy()
+    expect(screen.getByText('A próxima revisão é em 11 de janeiro.')).toBeTruthy()
+    cleanup()
+    localStorage.clear()
+    abrir()
+    expect(screen.getByText(/aparecem quando você chega ao fim de um vídeo/)).toBeTruthy()
+  })
+
+  it('cartões de um vídeo que não está mais guardado não aparecem', () => {
+    incluir()
+    abrir()
+    expect(screen.queryByText(c1!.frente)).toBeNull()
+  })
+
+  it('o cabeçalho marca a página atual', () => {
+    abrir()
+    const menu = () => within(screen.getByRole('navigation', { name: 'Principal' }))
+    expect(menu().getByRole('link', { name: 'Revisão do dia' }).getAttribute('aria-current')).toBe('page')
+    expect(menu().getByRole('link', { name: 'Início' }).getAttribute('aria-current')).toBeNull()
+    fireEvent.click(menu().getByRole('link', { name: 'Início' }))
+    expect(menu().getByRole('link', { name: 'Início' }).getAttribute('aria-current')).toBe('page')
+  })
+})
+
+describe('Os cartões no resto do site', () => {
+  it('o início mostra quantos há para hoje, só quando há', () => {
+    estudado()
+    incluir('2027-01-10')
+    abrir('/')
+    expect(screen.queryByRole('link', { name: /para hoje/ })).toBeNull()
+    cleanup()
+    localStorage.clear()
+    estudado()
+    incluir()
+    abrir('/')
+    expect(screen.getByRole('link', { name: /4 cartões para hoje/ }).getAttribute('href')).toBe('/hoje')
+  })
+
+  it('remover o vídeo no início apaga os cartões dele', () => {
+    estudado()
+    incluir()
+    abrir('/')
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Revoluções' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar remoção de Revoluções' }))
+    expect(memoria.listar()).toEqual([])
+    expect(screen.queryByRole('link', { name: /para hoje/ })).toBeNull()
+  })
+
+  it('abrir a revisão do vídeo põe os cartões na memória; o início, não', () => {
+    abrir('/')
+    expect(memoria.listar()).toEqual([])
+    cleanup()
+    abrir(`/revisao/${videoPronto.id}`)
+    expect(memoria.listar()).toHaveLength(4)
+    expect(memoria.listar()[0]!.venceEm).toBe('2027-01-11')
+    fireEvent.click(screen.getByRole('button', { name: 'Estudante' }))
+    expect(memoria.listar()).toHaveLength(5)
+  })
+})

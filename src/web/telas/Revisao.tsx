@@ -3,11 +3,14 @@ import { useEffect, useState } from 'react'
 import { videoPronto } from '../../shared/aulaPronta'
 import type { Aula, Cena, Nivel } from '../../shared/tipos'
 import type { Guardado, Momento } from '../guardados'
+import { hojeLocal, memoria } from '../memoria'
 import { Assunto } from '../partes/Assunto'
+import { Cabecalho } from '../partes/Cabecalho'
 import { DiagramaView } from '../partes/diagramas/DiagramaView'
 import { Escolha } from '../partes/Escolha'
 import { Explicacao, Fontes } from '../partes/Explicacao'
 import { Mapa } from '../partes/Mapa'
+import { useNaTela } from '../partes/naTela'
 import { rodape } from '../partes/rodape'
 import { emMinutos } from '../partes/tempo'
 import { registroDoVideo } from '../registroPronto'
@@ -16,8 +19,6 @@ import { cenasDoNivel } from '../sincronia'
 import { Momentos } from './Momentos'
 import { useGravacao } from './useGravacao'
 
-/** Aqui não há vídeo tocando: tudo se desenha ao abrir (e já pronto, com movimento reduzido). */
-const DESENHAR = { tocando: true, pular: false }
 
 export function Revisao({ videoId }: { videoId: string }) {
   const [registro] = useState(() => registroDoVideo(videoId))
@@ -29,6 +30,8 @@ export function Revisao({ videoId }: { videoId: string }) {
 
 function CenaRevista({ cena, aula, nivel, videoId }: { cena: Cena; aula: Aula; nivel: Nivel; videoId: string }) {
   const [outroJeito, setOutroJeito] = useState(false)
+  // Sem vídeo tocando: o desenho começa quando entra na vista (e já vem pronto com movimento reduzido).
+  const { ref, visto } = useNaTela()
   return (
     <article>
       {cena.inicio !== null && (
@@ -55,8 +58,8 @@ function CenaRevista({ cena, aula, nivel, videoId }: { cena: Cena; aula: Aula; n
         />
       </div>
       {cena.diagrama[nivel] && (
-        <div className="cena-desenho">
-          <DiagramaView diagrama={cena.diagrama[nivel]} movimento={DESENHAR} />
+        <div className="cena-desenho" ref={ref}>
+          <DiagramaView diagrama={cena.diagrama[nivel]} movimento={{ tocando: visto, pular: false }} />
         </div>
       )}
     </article>
@@ -125,6 +128,10 @@ function Conteudo({ registro }: { registro: Guardado }) {
   const [respostas, setRespostas] = useState(registro.respostas)
   const [momentos, setMomentos] = useState<Momento[]>(registro.momentos)
   const falhouAoGravar = useGravacao(registro, { nivel, respostas, momentos })
+  const mapa = useNaTela()
+  const [semCartoes, setSemCartoes] = useState(false)
+  // Abrir a revisão põe os cartões do vídeo na memória.
+  useEffect(() => setSemCartoes(!memoria.incluir(id, aula, nivel, hojeLocal())), [id, aula, nivel])
   const cenas = cenasDoNivel(aula, nivel)
   // As duas últimas palavras em destaque, como no design.
   const palavras = legenda.titulo.split(' ')
@@ -132,27 +139,21 @@ function Conteudo({ registro }: { registro: Guardado }) {
 
   return (
     <div className="tela entrada revisao">
-      <header className="topo-de-entrada">
-        <div>
-          <a className="marca" href="/">
-            <span aria-hidden="true" />
-            Hub de ensino
-          </a>
-          <a className="link-do-topo" href={`/assistir/${id}`}>
-            Voltar ao vídeo
-          </a>
-          <Escolha<Nivel>
-            rotulo="Nível"
-            opcoes={[['curioso', 'Curioso'], ['estudante', 'Estudante']]}
-            valor={nivel}
-            aoEscolher={setNivel}
-          />
-        </div>
-      </header>
+      <Cabecalho>
+        <a className="link-do-topo" href={`/assistir/${id}`}>
+          Voltar ao vídeo
+        </a>
+        <Escolha<Nivel>
+          rotulo="Nível"
+          opcoes={[['curioso', 'Curioso'], ['estudante', 'Estudante']]}
+          valor={nivel}
+          aoEscolher={setNivel}
+        />
+      </Cabecalho>
       <main>
-        {falhouAoGravar && (
+        {(falhouAoGravar || semCartoes) && (
           <p className="erro-do-campo" role="alert">
-            Não deu para guardar neste navegador. As respostas e os momentos podem se perder ao sair.
+            Não deu para guardar neste navegador. As respostas, os momentos e os cartões podem se perder ao sair.
           </p>
         )}
         <section className="revisao-abertura">
@@ -173,9 +174,9 @@ function Conteudo({ registro }: { registro: Guardado }) {
               Assistir de novo
             </a>
           </div>
-          <section className="cartao-do-mapa" aria-labelledby="titulo-do-mapa">
+          <section className="cartao-do-mapa" aria-labelledby="titulo-do-mapa" ref={mapa.ref}>
             <h2 id="titulo-do-mapa">Mapa mental completo</h2>
-            <Mapa aula={aula} nivel={nivel} cenaAtualId={null} ate={null} movimento={DESENHAR} />
+            <Mapa aula={aula} nivel={nivel} cenaAtualId={null} ate={null} movimento={{ tocando: mapa.visto, pular: false }} />
           </section>
         </section>
 
