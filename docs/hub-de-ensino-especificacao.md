@@ -114,6 +114,17 @@ A pessoa escolhe quem prepara as aulas, Claude ou OpenAI, em uma tela "Conectar 
 - **Refazer a aula:** disponível na revisão e na biblioteca. Avisa que usa a IA paga e pede confirmação. A aula atual só é trocada quando a nova estiver pronta; se falhar, nada muda.
 - Ao refazer, ficam o ponto do vídeo e os momentos com anotações. Respostas e progresso dos cartões daquele vídeo recomeçam, porque o conteúdo mudou.
 
+### 12. Acervo por etiquetas (pedido em 28/12/2026)
+Usa o mecanismo do repositório Rag-With-Tag, do próprio usuário: a etiqueta decide o que vai para a IA.
+
+- Cada cena de uma aula pronta vira um tema do acervo, com título, etiquetas e palavras relacionadas. O acervo fica no servidor local.
+- Antes de gerar outra aula, uma busca local, sem IA, compara a legenda com o acervo. Só os títulos dos temas encontrados, no máximo 12, vão no pedido.
+- Quando uma cena trata do mesmo conceito, a IA aponta o tema em vez de reescrever. O servidor completa "outro jeito", "na vida real", diagrama e cartões com o material guardado. A explicação ligada à cena continua sendo escrita para aquele vídeo.
+- Só vale tema que estava na lista enviada. Sem correspondência, a geração segue como hoje. Na dúvida, a IA escreve de novo.
+- A mesma legenda, com a mesma IA, nunca é paga duas vezes, exceto em "Refazer a aula", que também ignora o acervo.
+- A legenda vai inteira na geração: cortar trechos esconderia assuntos do vídeo, e a maior parte do custo está no texto que a IA escreve.
+- A tela mostra a economia só com números medidos, nunca estimados.
+
 ### Para depois
 Configurações, primeiro uso, busca por assunto, trilhas, prévia da aula, pausa inteligente, ouvir a explicação, pontos fracos, mapa geral, perguntas livres e PDF.
 

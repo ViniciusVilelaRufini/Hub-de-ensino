@@ -395,6 +395,29 @@ function apagarVideo(videoId: string): void   // guardados e memoria
 - [ ] **Step 4:** Rodar `npm test`. Esperado: tudo passa.
 - [ ] **Step 5:** Commit: `feat: adiciona biblioteca e refazer aula`.
 
+### Task 10D: Acervo por etiquetas
+
+**Files:** Create: `src/server/acervo.ts`, `src/server/etiquetas.ts` · Modify: `src/server/gerar.ts`, `src/server/instrucoes.ts`, `src/server/app.ts` · Test: `src/server/acervo.test.ts`, `src/server/etiquetas.test.ts`, `src/server/gerar.test.ts`
+
+Adaptado de `programa/recorte.py` do repositório Rag-With-Tag (MIT, do usuário); citar a origem no arquivo.
+
+**Interfaces — Produces:**
+```ts
+function radicais(texto: string): string          // minúsculas, sem acento, pontuação nem plural
+type Tema = { id: string; titulo: string; etiquetas: string[]; palavras: string[]; outroJeito: Textos; naVidaReal: string | null
+  diagrama: Cena['diagrama']; cartoes: { frente: string; verso: string; soEstudante: boolean }[] }
+type Acervo = { buscar(texto: string, limite?: number): Promise<Tema[]>; guardar(aula: Aula, legenda: Legenda): Promise<void>
+  aulaPronta(legenda: Legenda, provedor: Provedor): Promise<Aula | null>; guardarAula(legenda: Legenda, provedor: Provedor, aula: Aula): Promise<void> }
+function criarAcervo(pasta?: string): Acervo       // padrão: pasta .hub-de-ensino/acervo no perfil do usuário
+```
+O formato pedido à IA ganha `temaId: string | null` por cena, só no servidor. `Aula` não muda.
+
+- [ ] **Step 1:** Testes: `radicais` trata acento, maiúscula e plural como iguais; palavra só casa inteira; legenda sem tema conhecido devolve lista vazia; limite de 12, mais casados primeiro; `temaId` fora da lista enviada é ignorado e a cena usa o que a IA escreveu; `temaId` válido completa os quatro campos; mesma legenda e mesmo provedor devolve a aula pronta sem chamar a IA; "refazer" ignora aula pronta e acervo; arquivo corrompido vira acervo vazio; o pedido leva só id e título dos temas.
+- [ ] **Step 2:** Rodar `npm test -- acervo etiquetas gerar`. Esperado: falha.
+- [ ] **Step 3:** Implementar. Registrar o uso de tokens de cada aula para comparar com e sem acervo.
+- [ ] **Step 4:** Rodar `npm test` e `npm run typecheck`. Esperado: tudo passa.
+- [ ] **Step 5:** Commit: `feat: reaproveita temas por etiqueta`.
+
 ### Task 11: Segunda janela
 
 **Files:** Create: `src/web/canal.ts`, `src/web/telas/Paineis.tsx` · Modify: `src/web/telas/Assistir.tsx` · Test: `src/web/canal.test.ts`
