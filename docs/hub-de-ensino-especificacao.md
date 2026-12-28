@@ -90,7 +90,7 @@ Ficam guardados no próprio navegador: material, ponto em que parou, nível e re
 A pessoa escolhe quem prepara as aulas, Claude ou OpenAI, em uma tela "Conectar IA". Pode deixar as duas conectadas e trocar.
 
 - **Claude:** chave de API ou login do Claude Console já feito no computador. O login de assinatura do claude.ai não entra: a Anthropic não permite em aplicativos de terceiros.
-- **OpenAI:** chave de API. "Entrar com ChatGPT" entra se a documentação oficial permitir para um site local e pessoal; confirmar antes de construir.
+- **OpenAI:** chave de API. Também "Continuar com ChatGPT", que usa o plano da própria pessoa: a documentação oficial permite para aplicativos locais ou de código aberto (conferido em 28/12/2026). Se o hub virar um site pago ou hospedado, precisa antes de aprovação da OpenAI.
 - A chave é digitada pela pessoa na tela, vai só para o servidor local e fica em arquivo no perfil do usuário do Windows, fora do projeto. A tela mostra apenas os 4 últimos caracteres.
 - "Testar conexão" não gera aula. "Remover" apaga a chave.
 - Sem IA conectada, "Começar" leva a essa tela. Vídeos já estudados continuam abrindo.
