@@ -260,6 +260,12 @@ describe('Assistir', () => {
     expect(guardados.ler(videoPronto.id)).toBeTruthy()
   })
 
+  it('mostra o assunto identificado, sem seletor de área', () => {
+    abrir()
+    expect(screen.getByText('Assunto identificado: Saúde')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Saúde/ })).toBeNull()
+  })
+
   it('vídeo sem aula avisa e leva de volta, sem player', () => {
     render(<Assistir videoId="zzzzzzzzzzz" busca="" Player={PlayerFalso} />)
     expect(screen.getByRole('heading').textContent).toBe('Este vídeo ainda não tem aula')

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { aulaPronta, videoPronto } from '../../shared/aulaPronta'
 import type { Nivel } from '../../shared/tipos'
 import { guardados, type Guardado, type Momento } from '../guardados'
+import { Assunto } from '../partes/Assunto'
 import { Controles } from '../partes/Controles'
 import { Escolha } from '../partes/Escolha'
 import { Paineis, PainelResumo } from '../partes/Paineis'
@@ -147,6 +148,7 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
           Hub de ensino
         </a>
         <h1>{legenda.titulo}</h1>
+        <Assunto area={aula.materia} />
         <Escolha<Nivel>
           rotulo="Nível"
           opcoes={[['curioso', 'Curioso'], ['estudante', 'Estudante']]}

@@ -2,7 +2,8 @@
 import { useState } from 'react'
 import { videoPronto } from '../../shared/aulaPronta'
 import { aulaParabola, aulaParada, aulaRevolucao, legendaParabola, legendaParada, legendaRevolucao } from '../../shared/exemplos'
-import { NOMES_AREAS, type Aula, type Cena, type Nivel } from '../../shared/tipos'
+import { type Aula, type Cena, type Nivel } from '../../shared/tipos'
+import { Assunto } from '../partes/Assunto'
 import { Controles } from '../partes/Controles'
 import { Escolha } from '../partes/Escolha'
 import { Paineis } from '../partes/Paineis'
@@ -12,9 +13,9 @@ import { usePaineis } from '../partes/usePaineis'
 import { useRelogio } from './relogio'
 
 const AULAS = [
-  { aula: aulaParada, duracao: legendaParada.duracao!, tema: 'Parada cardíaca' },
-  { aula: aulaParabola, duracao: legendaParabola.duracao!, tema: 'Parábola' },
-  { aula: aulaRevolucao, duracao: legendaRevolucao.duracao!, tema: 'Revolução Industrial' },
+  { aula: aulaParada, duracao: legendaParada.duracao! },
+  { aula: aulaParabola, duracao: legendaParabola.duracao! },
+  { aula: aulaRevolucao, duracao: legendaRevolucao.duracao! },
 ]
 
 /** A aula abre pouco antes da primeira cena, para o play mostrar logo a animação. */
@@ -55,12 +56,7 @@ export function Demonstracao() {
           Hub de ensino
         </p>
         <h1>{aula.mapa.raiz}</h1>
-        <Escolha
-          rotulo="Aula de exemplo"
-          opcoes={AULAS.map((a, i): [number, string] => [i, `${NOMES_AREAS[a.aula.materia]} · ${a.tema}`])}
-          valor={indiceDaAula}
-          aoEscolher={trocarAula}
-        />
+        <Assunto area={aula.materia} />
         <Escolha<Nivel>
           rotulo="Nível"
           opcoes={[['curioso', 'Curioso'], ['estudante', 'Estudante']]}
@@ -81,7 +77,12 @@ export function Demonstracao() {
             </span>
           </p>
           <section className="palco" aria-label="Vídeo simulado">
-            <TelaDoVideo cena={cena} nivel={nivel} tempo={relogio.t} />
+            <TelaDoVideo
+              cena={cena}
+              nivel={nivel}
+              tempo={relogio.t}
+              aoVerOutro={() => trocarAula((indiceDaAula + 1) % AULAS.length)}
+            />
             <Controles
               tocando={relogio.tocando}
               t={relogio.t}
@@ -111,10 +112,15 @@ export function Demonstracao() {
 }
 
 /** O lugar do vídeo, com o mesmo formato, dizendo que não há vídeo. */
-function TelaDoVideo({ cena, nivel, tempo }: { cena: Cena | null; nivel: Nivel; tempo: number }) {
+function TelaDoVideo({ cena, nivel, tempo, aoVerOutro }: { cena: Cena | null; nivel: Nivel; tempo: number; aoVerOutro: () => void }) {
   return (
     <div className="quadro-do-video">
-      <p className="sem-video">Demonstração, sem vídeo</p>
+      <div className="aviso-de-exemplo">
+        <p className="sem-video">Demonstração, sem vídeo</p>
+        <button type="button" className="outro-exemplo" onClick={aoVerOutro}>
+          Ver outro exemplo
+        </button>
+      </div>
       <p className="relogio-grande">{emMinutos(tempo)}</p>
       <p className="assunto">{cena?.titulo[nivel] ?? 'O assunto aparece aqui'}</p>
     </div>

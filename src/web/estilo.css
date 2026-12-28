@@ -68,6 +68,11 @@ button:disabled { cursor: default; opacity: 0.5; }
 .marca span { width: 9px; height: 9px; border-radius: 50%; background: var(--laranja); box-shadow: 0 0 0 3px var(--laranja-claro); }
 .topo h1 { flex: 1 1 140px; font-family: var(--serifa); font-weight: 400; font-size: 27px; line-height: 1.1; }
 
+.assunto-identificado { font-family: var(--mono); font-size: 13px; color: var(--cinza); }
+.aviso-de-exemplo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; }
+.outro-exemplo { min-height: 36px; padding: 0 6px; border: 0; background: none; color: #c9ccd1; font-family: var(--mono); font-size: 13px; text-decoration: underline; }
+.outro-exemplo:hover { color: var(--cartao); }
+
 .escolha { display: flex; flex-wrap: wrap; padding: 3px; border: 1.5px solid var(--tinta); border-radius: 8px; background: var(--cartao); }
 .escolha button { min-height: 40px; padding: 0 11px; border: 0; border-radius: 5px; background: transparent; font-family: var(--mono); font-weight: 600; font-size: 13px; }
 .escolha button[aria-pressed='true'] { background: var(--azul); color: #fff; }

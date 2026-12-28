@@ -89,11 +89,23 @@ describe('Demonstracao', () => {
     expect(botao('Não entendi')).toBeTruthy()
   })
 
-  it('troca de aula, com o rodapé da área', () => {
+  it('mostra o assunto identificado, sem a pessoa escolher a área', () => {
+    render(<Demonstracao />)
+    expect(screen.getByText('Assunto identificado: Saúde')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Saúde|Matemática|História/ })).toBeNull()
+    clicar('Ver outro exemplo')
+    expect(screen.getByText('Assunto identificado: Matemática')).toBeTruthy()
+    clicar('Ver outro exemplo')
+    clicar('Ver outro exemplo')
+    expect(screen.getByText('Assunto identificado: Saúde')).toBeTruthy()
+  })
+
+  it('troca de exemplo, com o rodapé da área', () => {
     render(<Demonstracao />)
     expect(screen.getByRole('contentinfo').textContent).toBe('Conteúdo educativo. Não substitui orientação médica.')
     ir(140)
-    clicar(/Revolução Industrial/)
+    clicar('Ver outro exemplo')
+    clicar('Ver outro exemplo')
     expect(tempo()).toBe('27')
     expect(screen.getByRole('contentinfo').textContent).toBe('Conteúdo educativo, preparado com IA. Confira as fontes.')
     ir(130)
