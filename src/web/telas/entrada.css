@@ -123,7 +123,7 @@
 .cartao-de-conexao form .principal { flex: 1 1 140px; }
 .conexao-guardada { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding-top: 12px; border-top: 1px dashed var(--linha); }
 .conexao-guardada .botoes .botao-leve { min-height: 40px; padding: 0 14px; }
-.botao-leve.perigo { border-color: var(--erro); background: var(--erro-claro); color: var(--erro); }
+.botao-leve.perigo, .secundario.perigo { border-color: var(--erro); background: var(--erro-claro); color: var(--erro); }
 .teste-certo { align-self: stretch; padding: 12px 16px; border: 1.5px dashed var(--azul); border-radius: 8px; background: var(--azul-claro); }
 .cartao-de-conexao .erro-do-campo { align-self: stretch; }
 .volta-ao-video { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px 20px; border: 1.5px dashed var(--azul); border-radius: 10px; background: var(--azul-claro); }

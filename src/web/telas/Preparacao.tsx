@@ -77,6 +77,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
   const preparo = atual?.id === id ? atual : null
   const jaTemAula = !preparo && (id === videoPronto.id || (guardados.ler(id) ?? aulaEmMemoria(id)) !== null)
   const [semServidor, setSemServidor] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
 
   useEffect(() => {
     if (jaTemAula) navegar(`/assistir/${id}`, { substituir: true })
@@ -106,7 +107,12 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
           <button
             type="button"
             className="principal"
-            onClick={async () => setSemServidor((await comecar(id, escolhasDoEndereco(busca))) !== null)}
+            disabled={ocupado}
+            onClick={async () => {
+              setOcupado(true)
+              setSemServidor((await comecar(id, escolhasDoEndereco(busca))) !== null)
+              setOcupado(false)
+            }}
           >
             Preparar a aula
           </button>
@@ -199,7 +205,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
                 <button type="submit" className="principal" disabled={preparo.enviando}>
                   Usar a transcrição
                 </button>
-                <button type="button" className="secundario" onClick={tentarDeNovo}>
+                <button type="button" className="secundario" disabled={preparo.enviando} onClick={tentarDeNovo}>
                   Tentar ler de novo
                 </button>
               </div>
@@ -214,6 +220,12 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
             </h1>
             {preparo.motivos.includes('longo') && <p>Este vídeo passa de 60 minutos: a aula vai demorar mais e custar mais.</p>}
             {preparo.motivos.includes('sem-tempos') && <p>Sem os tempos, o material aparece só na revisão.</p>}
+            {preparo.motivos.includes('ilegivel') && (
+              <p>
+                Já existe uma aula guardada deste vídeo que não conseguimos ler. Preparar de novo usa a sua conta de IA outra vez; a
+                antiga fica guardada à parte.
+              </p>
+            )}
             <p>{AVISO_DA_CONTA}</p>
             <div className="botoes">
               <button type="button" className="principal" onClick={() => void gerar()}>

@@ -15,11 +15,14 @@ type CriarCliente = (opcoes: ClientOptions) => Pick<Anthropic, 'beta' | 'models'
 const criarCliente: CriarCliente = (opcoes) => new Anthropic(opcoes)
 
 /**
- * Sem log, para `ANTHROPIC_LOG` não registrar a legenda. Com chave salva, o endereço é o oficial,
- * para uma variável de ambiente não a mandar a outro lugar.
+ * Sem log, para `ANTHROPIC_LOG` não registrar a legenda. O endereço é sempre o oficial, para uma
+ * variável de ambiente não mandar a chave nem o login a outro lugar.
  */
-const opcoesDoCliente = (chave: string | null): ClientOptions =>
-  chave === null ? { logLevel: 'off' } : { apiKey: chave, baseURL: 'https://api.anthropic.com', logLevel: 'off' }
+const opcoesDoCliente = (chave: string | null): ClientOptions => ({
+  ...(chave === null ? {} : { apiKey: chave }),
+  baseURL: 'https://api.anthropic.com',
+  logLevel: 'off',
+})
 
 /** Confere o acesso sem gerar texto (e sem custo). */
 export async function testarClaude(chave: string | null, criar: CriarCliente = criarCliente): Promise<void> {

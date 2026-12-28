@@ -6,7 +6,7 @@ import { guardados, type Guardado } from './guardados'
 
 export type Escolhas = { nivel: Nivel; momento: Guardado['momento']; t: number | null }
 
-export type Motivo = 'longo' | 'sem-tempos'
+export type Motivo = 'longo' | 'sem-tempos' | 'ilegivel'
 
 export type Fase =
   | { fase: 'lendo' }
@@ -24,6 +24,10 @@ let pedido = new AbortController()
 const ouvintes = new Set<() => void>()
 /** Aulas desta aba, para quando o navegador não consegue guardar. */
 const emMemoria = new Map<string, Guardado>()
+
+/** Transcrições coladas: valem enquanto a aba estiver aberta, mesmo saindo da preparação. */
+const transcricoes = new Map<string, Legenda>()
+export const esquecerTranscricoes = () => transcricoes.clear()
 
 const HORA = 3600
 
@@ -46,6 +50,13 @@ function ir(fase: Fase) {
   publicar({ id, escolhas, legenda, desde, ...fase })
 }
 
+/** Interrompe o pedido anterior: a resposta dele, se ainda chegar, é ignorada. */
+function novoPedido() {
+  pedido.abort()
+  pedido = new AbortController()
+  return pedido.signal
+}
+
 export function cancelar() {
   pedido.abort()
   publicar(null)
@@ -56,12 +67,14 @@ export function preparar(id: string, escolhas: Escolhas) {
   cancelar()
   pedido = new AbortController()
   publicar({ id, escolhas, desde: Date.now(), fase: 'lendo' })
-  void ler()
+  const colada = transcricoes.get(id)
+  if (colada) receber(colada)
+  else void ler()
 }
 
 /** Gera de novo sem reler a legenda, quando ela já foi lida. */
 export function tentarDeNovo() {
-  if (!atual) return
+  if (!atual || (atual.fase === 'sem-legenda' && atual.enviando)) return
   publicar({ ...atual, desde: Date.now() })
   if (atual.legenda) void gerar()
   else {
@@ -71,7 +84,7 @@ export function tentarDeNovo() {
 }
 
 async function ler() {
-  const sinal = pedido.signal
+  const sinal = novoPedido()
   try {
     const r = await lerLegenda(urlDoVideo(atual!.id), sinal)
     if (sinal.aborted) return
@@ -83,13 +96,16 @@ async function ler() {
 }
 
 export async function enviarTranscricao(texto: string) {
-  const sinal = pedido.signal
+  if (atual?.fase !== 'sem-legenda' || atual.enviando) return
+  const sinal = novoPedido()
   ir({ fase: 'sem-legenda', enviando: true })
   try {
     const r = await mandarTranscricao(urlDoVideo(atual!.id), texto, sinal)
     if (sinal.aborted) return
-    if (r.ok) receber(r.valor)
-    else if (r.erro === 'sem-legenda') ir({ fase: 'sem-legenda', aviso: 'vazia' })
+    if (r.ok) {
+      transcricoes.set(atual!.id, r.valor)
+      receber(r.valor)
+    } else if (r.erro === 'sem-legenda') ir({ fase: 'sem-legenda', aviso: 'vazia' })
     else if (r.erro === 'legenda-longa') ir({ fase: 'sem-legenda', aviso: 'longa' })
     else ir({ fase: 'recusado', erro: r.erro })
   } catch {
@@ -104,6 +120,7 @@ function receber(legenda: Legenda) {
   const motivos: Motivo[] = []
   if (duracao > HORA) motivos.push('longo')
   if (!legenda.temTempos) motivos.push('sem-tempos')
+  if (guardados.ilegivel(legenda.videoId)) motivos.push('ilegivel')
   if (motivos.length) ir({ fase: 'confirmar', motivos })
   else void gerar()
 }
@@ -133,6 +150,7 @@ export async function gerar() {
     }
     const guardou = guardados.salvar(registro)
     if (!guardou) emMemoria.set(legenda.videoId, registro)
+    transcricoes.delete(legenda.videoId)
     ir({ fase: 'pronta', aula: fim.aula, custo: fim.custo, guardou, semArtigos: fim.semArtigos })
   } catch {
     if (!sinal.aborted) ir({ fase: 'falhou', erro: 'servidor' })

@@ -31,7 +31,9 @@ const ERROS: Record<string, ReactNode> = {
     </>
   ),
   servidor: SEM_SERVIDOR,
+  'legenda-longa': 'Esta legenda é grande demais para virar uma aula.',
 }
+const ERRO_DESCONHECIDO = 'Não deu para ler este vídeo. Tente de novo ou escolha outro.'
 
 type Opcao<T> = [valor: T, nome: string, texto: string]
 
@@ -93,6 +95,7 @@ export function Inicio({ busca }: { busca: string }) {
   const [momento, setMomento] = useState<Guardado['momento']>('ao-vivo')
   const [conferindo, setConferindo] = useState(false)
   const [videos, setVideos] = useState(guardados.listar)
+  const [ilegiveis] = useState(guardados.contarIlegiveis)
   // A tela anterior grava ao sair, o que só acontece depois desta aparecer.
   useEffect(() => setVideos(guardados.listar()), [])
 
@@ -154,7 +157,7 @@ export function Inicio({ busca }: { busca: string }) {
               </button>
             </div>
             <div id="erro-link" aria-live="polite">
-              {erro && ERROS[erro] && <p className="erro-do-campo">{ERROS[erro]}</p>}
+              {erro && <p className="erro-do-campo">{ERROS[erro] ?? ERRO_DESCONHECIDO}</p>}
             </div>
           </div>
           <div className="escolhas-de-entrada">
@@ -199,6 +202,12 @@ export function Inicio({ busca }: { busca: string }) {
           <h2 className="surge">
             Vídeos já <em>estudados</em>
           </h2>
+          {ilegiveis > 0 && (
+            <p className="erro-do-campo">
+              {ilegiveis === 1 ? '1 aula guardada neste navegador não pôde ser lida' : `${ilegiveis} aulas guardadas neste navegador não puderam ser lidas`}
+              . Nada foi apagado. Preparar o vídeo de novo usa a sua conta de IA outra vez.
+            </p>
+          )}
           {videos.length > 0 ? (
             <ul>
               {videos.map((v) => (

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Conexao } from '../../shared/tipos'
@@ -181,5 +181,48 @@ describe('Conectar IA', () => {
     rotas['/api/conexoes'] = () => json([chaveClaude])
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     expect(await cartao(CLAUDE).findByText(/termina em AAAA/)).toBeTruthy()
+  })
+})
+
+describe('Conectar IA: cuidados', () => {
+  it('com chave do Claude guardada, usar o login pede confirmação e avisa que a chave será apagada', async () => {
+    lista = [chaveClaude]
+    abrir()
+    await cartao(CLAUDE).findByText(/termina em AAAA/)
+    fireEvent.click(cartao(LOGIN).getByRole('button', { name: 'Usar o login deste computador' }))
+    expect(pedidos.some((p) => p.caminho === '/api/conexoes/login')).toBe(false)
+    fireEvent.click(cartao(LOGIN).getByRole('button', { name: /apagar a chave guardada/ }))
+    await waitFor(() => expect(pedidos.some((p) => p.caminho === '/api/conexoes/login')).toBe(true))
+  })
+
+  it('erro de teste desconhecido tem um texto', async () => {
+    lista = [chaveClaude]
+    rotas['/api/conexoes/testar'] = () => json({ ok: false, erro: 'outra-coisa' })
+    abrir()
+    fireEvent.click(await cartao(CLAUDE).findByRole('button', { name: 'Testar' }))
+    expect((await cartao(CLAUDE).findByRole('alert')).textContent).toBe('O teste não passou. Tente de novo.')
+  })
+
+  it('vindo de "Começar", diz por que se chegou aqui; sem vídeo escolhido, não', async () => {
+    const aviso = /preparar o vídeo escolhido é preciso/
+    abrir(`/conectar?voltar=${encodeURIComponent('/preparar/aircAruvnKk?nivel=curioso&momento=ao-vivo')}`)
+    expect(screen.getByText(aviso)).toBeTruthy()
+    cleanup()
+    abrir()
+    expect(screen.queryByText(aviso)).toBeNull()
+  })
+
+  it('o botão de preparar fica ocupado, e uma resposta atrasada não puxa a pessoa de volta', async () => {
+    lista = [chaveClaude]
+    abrir(`/conectar?voltar=${encodeURIComponent('/preparar/aircAruvnKk?nivel=curioso&momento=ao-vivo')}`)
+    const preparar = await screen.findByRole<HTMLButtonElement>('button', { name: 'Preparar o vídeo escolhido' })
+    let responder!: (r: Response) => void
+    rotas['/api/conexoes'] = () => new Promise<Response>((r) => (responder = r))
+    fireEvent.click(preparar)
+    expect(preparar.disabled).toBe(true)
+    fireEvent.click(screen.getByRole('link', { name: 'Voltar ao início' }))
+    await act(async () => responder(json(lista)))
+    expect(window.location.pathname).toBe('/')
+    expect(pedidos.some((p) => p.caminho === '/api/legenda')).toBe(false)
   })
 })

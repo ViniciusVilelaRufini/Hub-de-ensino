@@ -14,6 +14,7 @@ const FALHAS_DO_TESTE: Record<ErroIA, string> = {
   indisponivel: 'O provedor não respondeu. Confira a internet e teste de novo.',
   'resposta-invalida': 'O provedor respondeu de um jeito inesperado. Teste de novo.',
 }
+const FALHA_DESCONHECIDA = 'O teste não passou. Tente de novo.'
 const LOGIN_SEM_ACESSO = 'O login deste computador não deu acesso. Rode “ant auth login” no seu terminal de novo e teste.'
 
 type Resultado = { ok: true } | { ok: false; mensagem: string }
@@ -45,6 +46,7 @@ export function ConectarIA({ busca }: { busca: string }) {
   const [resultados, setResultados] = useState<Partial<Record<Lugar, Resultado>>>({})
   const [ocupado, setOcupado] = useState(false)
   const [volta] = useState(() => destinoDeVolta(busca))
+  const [voltando, setVoltando] = useState(false)
 
   const carregar = () => {
     setSemServidor(false)
@@ -82,7 +84,7 @@ export function ConectarIA({ busca }: { busca: string }) {
     const r = await testarConexao(provedor)
     anotar(
       lugar,
-      r.ok ? { ok: true } : { ok: false, mensagem: lugar === 'login' && r.erro === 'sem-acesso' ? LOGIN_SEM_ACESSO : FALHAS_DO_TESTE[r.erro] },
+      r.ok ? { ok: true } : { ok: false, mensagem: lugar === 'login' && r.erro === 'sem-acesso' ? LOGIN_SEM_ACESSO : (FALHAS_DO_TESTE[r.erro] ?? FALHA_DESCONHECIDA) },
     )
   }
 
@@ -118,7 +120,14 @@ export function ConectarIA({ busca }: { busca: string }) {
                   Usar esta
                 </button>
               )}
-              <Remover ocupado={ocupado} aoConfirmar={() => fazer(async () => void (await mudar(lugar, 'remover', { provedor: conexao.provedor })))} />
+              <EmDoisPassos
+                className="botao-leve"
+                confirmacao="Confirmar remoção"
+                ocupado={ocupado}
+                aoConfirmar={() => fazer(async () => void (await mudar(lugar, 'remover', { provedor: conexao.provedor })))}
+              >
+                Remover
+              </EmDoisPassos>
             </div>
           </div>
         )}
@@ -179,13 +188,21 @@ export function ConectarIA({ busca }: { busca: string }) {
             </button>
           </div>
         )}
+        {volta && !prontaParaUsar && (
+          <p>Para preparar o vídeo escolhido é preciso uma IA conectada. Conecte abaixo e depois você volta a ele.</p>
+        )}
         {volta && prontaParaUsar && (
           <div className="volta-ao-video">
             <p>{AVISO_DA_CONTA}</p>
             <button
               type="button"
               className="principal"
-              onClick={async () => setSemServidor((await comecar(volta.id, volta.escolhas)) !== null)}
+              disabled={voltando}
+              onClick={async () => {
+                setVoltando(true)
+                setSemServidor((await comecar(volta.id, volta.escolhas)) !== null)
+                setVoltando(false)
+              }}
             >
               Preparar o vídeo escolhido
             </button>
@@ -199,18 +216,19 @@ export function ConectarIA({ busca }: { busca: string }) {
             <p>
               Rode <code>ant auth login</code> no seu próprio terminal e depois escolha usar o login.
             </p>
-            <button
-              type="button"
+            <EmDoisPassos
               className="secundario"
-              disabled={ocupado}
-              onClick={() =>
+              // Entrar pelo login apaga a chave do Claude guardada: só com a pessoa sabendo.
+              confirmacao={conexoes?.some((c) => c.provedor === 'claude' && c.modo === 'chave') ? 'Confirmar: apagar a chave guardada do Claude' : null}
+              ocupado={ocupado}
+              aoConfirmar={() =>
                 fazer(async () => {
                   if (await mudar('login', 'login', { provedor: 'claude' })) await testar('login', 'claude')
                 })
               }
             >
               Usar o login deste computador
-            </button>
+            </EmDoisPassos>
           </>,
         )}
         {cartao('claude', 'Chave da API do Claude', campoDeChave('claude', 'platform.claude.com', 'https://platform.claude.com/'))}
@@ -220,20 +238,30 @@ export function ConectarIA({ busca }: { busca: string }) {
   )
 }
 
-function Remover({ ocupado, aoConfirmar }: { ocupado: boolean; aoConfirmar: () => void }) {
+/** Botão que pede um segundo clique quando há o que perder. */
+function EmDoisPassos(props: {
+  className: string
+  /** Texto do segundo clique; nulo quando um só basta. */
+  confirmacao: string | null
+  ocupado: boolean
+  aoConfirmar: () => void
+  children: ReactNode
+}) {
   const [confirmando, setConfirmando] = useState(false)
+  const pedindo = confirmando && props.confirmacao !== null
   return (
     <button
       type="button"
-      className={confirmando ? 'botao-leve perigo' : 'botao-leve'}
-      disabled={ocupado}
+      className={pedindo ? `${props.className} perigo` : props.className}
+      disabled={props.ocupado}
       onClick={() => {
-        setConfirmando(!confirmando)
-        if (confirmando) aoConfirmar()
+        const direto = props.confirmacao === null || confirmando
+        setConfirmando(!direto)
+        if (direto) props.aoConfirmar()
       }}
       onBlur={() => setConfirmando(false)}
     >
-      {confirmando ? 'Confirmar remoção' : 'Remover'}
+      {pedindo ? props.confirmacao : props.children}
     </button>
   )
 }

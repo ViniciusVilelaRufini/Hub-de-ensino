@@ -96,7 +96,7 @@ describe('chamarClaude', () => {
   it('sem chave, deixa o SDK achar a credencial, sem log', async () => {
     const { criar, opcoes } = falso()
     await chamarClaude(null, criar)(legenda, () => {})
-    expect(opcoes).toEqual([[{ logLevel: 'off' }]])
+    expect(opcoes).toEqual([[{ baseURL: 'https://api.anthropic.com', logLevel: 'off' }]])
   })
 
   it('junta só os blocos de texto: na troca de modelo, o segundo continua o que o primeiro escreveu', async () => {
@@ -188,8 +188,8 @@ describe('testarClaude', () => {
     const criar = (...a: unknown[]) => (opcoes.push(a), { models: { list } }) as never
     await testarClaude('sk-ant-teste', criar)
     await testarClaude(null, criar)
-    const semLog = { logLevel: 'off' }
-    expect(opcoes).toEqual([[{ apiKey: 'sk-ant-teste', baseURL: 'https://api.anthropic.com', ...semLog }], [semLog]])
+    const semLog = { baseURL: 'https://api.anthropic.com', logLevel: 'off' }
+    expect(opcoes).toEqual([[{ apiKey: 'sk-ant-teste', ...semLog }], [semLog]])
     expect(list).toHaveBeenCalledWith({ limit: 1 }, { timeout: 10_000, maxRetries: 0 })
   })
 

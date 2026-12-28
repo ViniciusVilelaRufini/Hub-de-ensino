@@ -10,7 +10,12 @@ export function enderecoDePreparo(id: string, { nivel, momento, t }: Escolhas): 
   return `/preparar/${id}?${busca}`
 }
 
-/** Leva ao vídeo já estudado, a Conectar IA ou à preparação. Devolve 'servidor' se ele não respondeu. */
+const endereco = () => window.location.pathname + window.location.search
+
+/**
+ * Leva ao vídeo já estudado, a Conectar IA ou à preparação. Devolve 'servidor' se ele não respondeu.
+ * Se a pessoa saiu da tela enquanto esperava, não faz nada: nem a puxa de volta, nem gasta.
+ */
 export async function comecar(id: string, escolhas: Escolhas): Promise<'servidor' | null> {
   const guardado = guardados.ler(id) ?? aulaEmMemoria(id)
   if (guardado || id === videoPronto.id) {
@@ -19,12 +24,14 @@ export async function comecar(id: string, escolhas: Escolhas): Promise<'servidor
     navegar(`/assistir/${id}${t === null ? '' : `?t=${t}`}`)
     return null
   }
+  const antes = endereco()
   let conectada: boolean
   try {
     conectada = (await lerConexoes()).some((c) => c.ativa)
   } catch {
     return 'servidor'
   }
+  if (endereco() !== antes) return null
   const destino = enderecoDePreparo(id, escolhas)
   if (!conectada) navegar(`/conectar?voltar=${encodeURIComponent(destino)}`)
   else {

@@ -42,8 +42,27 @@ function ler(id: string): Guardado | null {
   }
 }
 
+/** Há um registro deste vídeo, mas não dá para ler. */
+function ilegivel(id: string): boolean {
+  try {
+    return localStorage.getItem(PREFIXO + id) !== null && ler(id) === null
+  } catch {
+    return false
+  }
+}
+
 export const guardados = {
   ler,
+  ilegivel,
+
+  contarIlegiveis(): number {
+    try {
+      return Object.keys(localStorage).filter((chave) => chave.startsWith(PREFIXO) && ilegivel(chave.slice(PREFIXO.length))).length
+    } catch {
+      return 0
+    }
+  },
+
 
   /** Do mais recente ao mais antigo. Registro ilegível fica onde está, fora da lista. */
   listar(): Guardado[] {

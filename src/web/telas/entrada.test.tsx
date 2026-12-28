@@ -6,7 +6,7 @@ import { aulaParada } from '../../shared/exemplos'
 import type { Conexao, Legenda } from '../../shared/tipos'
 import { App } from '../App'
 import { guardados, type Guardado } from '../guardados'
-import { cancelar } from '../preparo'
+import { cancelar, esquecerTranscricoes } from '../preparo'
 
 const ID = 'aircAruvnKk'
 const URL_VIDEO = `https://youtu.be/${ID}`
@@ -54,6 +54,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   cancelar()
+  esquecerTranscricoes()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -310,5 +311,85 @@ describe('Preparação', () => {
     expect(await screen.findByText(/Não deu para guardar/)).toBeTruthy()
     clicar('Assistir agora')
     expect(screen.getByRole('heading', { level: 1, name: legenda.titulo })).toBeTruthy()
+  })
+})
+
+// Um vídeo que os testes acima não deixaram guardado em memória.
+const OUTRO = 'ccccccccccc'
+const OUTRO_URL = `https://youtu.be/${OUTRO}`
+const outra: Legenda = { ...legenda, videoId: OUTRO }
+
+describe('cuidados da entrada', () => {
+  const semLegenda = () => json({ ok: false, erro: 'sem-legenda' })
+  const transcricao = () => json({ ok: true, valor: outra })
+  async function colarTranscricao() {
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Transcrição do vídeo' }), { target: { value: '0:48 oi' } })
+    clicar('Usar a transcrição')
+  }
+
+  it('enquanto a transcrição vai, não dá para ler de novo', async () => {
+    rotas['/api/legenda'] = semLegenda
+    rotas['/api/transcricao'] = () => new Promise(() => {})
+    abrir()
+    colar(OUTRO_URL)
+    await colarTranscricao()
+    expect((botao('Tentar ler de novo') as HTMLButtonElement).disabled).toBe(true)
+    expect((botao('Usar a transcrição') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('a transcrição colada vale ao voltar de Conectar IA', async () => {
+    // Cada teste usa a sua: a aula desta fica em memória.
+    rotas['/api/legenda'] = semLegenda
+    rotas['/api/transcricao'] = transcricao
+    rotas['/api/aula'] = () => linhas({ erro: 'sem-acesso', uso: { entrada: 0, saida: 0 }, custo: 0 })
+    abrir()
+    colar(OUTRO_URL)
+    await colarTranscricao()
+    fireEvent.click(await screen.findByRole('link', { name: 'Conectar IA' }))
+    rotas['/api/aula'] = () => linhas(pronta)
+    fireEvent.click(await screen.findByRole('button', { name: 'Preparar o vídeo escolhido' }))
+    expect(await screen.findByRole('heading', { name: /Aula/ })).toBeTruthy()
+    expect(chamadas('/api/legenda')).toHaveLength(1)
+    expect(chamadas('/api/aula')[1]!.corpo.legenda).toEqual(outra)
+  })
+
+  it('resposta atrasada de "Começar" não puxa de volta nem gera', async () => {
+    let responder!: (r: Response) => void
+    rotas['/api/conexoes'] = () => new Promise<Response>((r) => (responder = r))
+    abrir()
+    colar(OUTRO_URL)
+    fireEvent.click(screen.getByRole('link', { name: 'Ver uma demonstração' }))
+    await act(async () => responder(json(ativa)))
+    expect(window.location.pathname).toBe('/demonstracao')
+    expect(chamadas('/api/legenda')).toEqual([])
+  })
+
+  it('o botão "Preparar a aula" fica ocupado enquanto confere a conexão', async () => {
+    rotas['/api/conexoes'] = () => new Promise(() => {})
+    abrir(`/preparar/${OUTRO}`)
+    clicar('Preparar a aula')
+    expect((botao('Preparar a aula') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it.each([
+    ['legenda-longa', /grande demais/],
+    ['uma-recusa-nova', /Não deu para ler este vídeo/],
+  ])('recusa %s aparece no Início', async (erro, texto) => {
+    rotas['/api/legenda'] = () => json({ ok: false, erro })
+    abrir()
+    colar(OUTRO_URL)
+    expect(await screen.findByText(texto)).toBeTruthy()
+  })
+
+  it('aula guardada ilegível: avisa no Início e antes de cobrar de novo', async () => {
+    rotas['/api/legenda'] = () => json({ ok: true, valor: outra })
+    localStorage.setItem(`hub:v1:${OUTRO}`, '{"quebrado"')
+    abrir()
+    expect(screen.getByText(/1 aula guardada neste navegador não pôde ser lida/)).toBeTruthy()
+    colar(OUTRO_URL)
+    expect(await screen.findByText(/aula guardada deste vídeo que não conseguimos ler/)).toBeTruthy()
+    expect(chamadas('/api/aula')).toEqual([])
+    clicar('Preparar mesmo assim')
+    await waitFor(() => expect(chamadas('/api/aula')).toHaveLength(1))
   })
 })
