@@ -142,7 +142,7 @@ export async function gerar() {
   try {
     const provedor = (await lerConexoes()).find((c) => c.ativa)?.provedor ?? 'claude'
     if (sinal.aborted) return
-    const fim = await gerarNoServidor(legenda, (etapa) => !sinal.aborted && ir({ fase: 'gerando', etapa }), sinal)
+    const fim = await gerarNoServidor(legenda, (etapa) => !sinal.aborted && ir({ fase: 'gerando', etapa }), sinal, atual!.refazendo)
     if (sinal.aborted) return
     if ('erro' in fim) return ir({ fase: 'falhou', erro: fim.erro })
     const { nivel, momento } = atual!.escolhas

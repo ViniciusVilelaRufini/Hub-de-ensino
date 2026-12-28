@@ -204,6 +204,20 @@ describe('/api/aula', () => {
     expect(gerar.gerarAula).not.toHaveBeenCalled()
   })
 
+  it('leva ao gerador o acervo e se é para refazer', async () => {
+    const recebidos: unknown[] = []
+    await abrir({
+      gerarAula: async (...args) => {
+        recebidos.push(args[5])
+        return pronta
+      },
+    })
+    await pedir('/api/aula', { corpo: { legenda } })
+    await pedir('/api/aula', { corpo: { legenda, refazer: true } })
+    expect(recebidos).toMatchObject([{ refazer: false }, { refazer: true }])
+    expect(recebidos[0]).toHaveProperty('acervo')
+  })
+
   it('sem conexão ativa não chama nada', async () => {
     const gerar = gerarControlado()
     vi.mocked(conexoes.chamarAtiva).mockResolvedValue(null)

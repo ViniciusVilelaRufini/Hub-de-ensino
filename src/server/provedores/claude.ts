@@ -2,7 +2,7 @@ import Anthropic, { type ClientOptions } from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 // O SDK não exporta este erro na raiz.
 import { WorkloadIdentityError } from '@anthropic-ai/sdk/lib/credentials/types'
-import { AulaSchema } from '../../shared/tipos'
+import { AulaPedidaSchema } from '../conferir'
 import type { z } from 'zod'
 import type { ChamarCurto } from '../assuntos'
 import { FalhaIA, type ChamarIA, type ErroIA } from '../gerar'
@@ -38,13 +38,13 @@ export async function testarClaude(chave: string | null, criar: CriarCliente = c
 /** `chave` nula: o SDK procura a credencial deste computador (login do Console ou ambiente). */
 export const chamarClaude =
   (chave: string | null, criar: CriarCliente = criarCliente): ChamarIA =>
-  async (l, aoReceber, correcao, sinal, artigos) => {
+  async (l, aoReceber, correcao, sinal, artigos, temas) => {
     /** O uso já informado, para não sumir se o fluxo falhar no meio. */
     let parcial: UsoDoClaude | undefined
     try {
       const cliente = criar(opcoesDoCliente(chave))
       // Sem o `parse` do SDK: ele interpretaria o texto antes de conferirmos o `stop_reason`.
-      const { type, schema } = zodOutputFormat(AulaSchema)
+      const { type, schema } = zodOutputFormat(AulaPedidaSchema)
       const fluxo = cliente.beta.messages.stream(
         {
           model: MODELO_CLAUDE,
@@ -54,7 +54,7 @@ export const chamarClaude =
           betas: ['server-side-fallback-2026-07-01'],
           fallbacks: 'default',
           system: INSTRUCOES,
-          messages: [{ role: 'user', content: pedidoDaAula(l, correcao, artigos) }],
+          messages: [{ role: 'user', content: pedidoDaAula(l, correcao, artigos, temas) }],
         },
         { signal: sinal },
       )

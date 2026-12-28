@@ -1,7 +1,7 @@
 import OpenAI, { type ClientOptions } from 'openai'
 import { zodTextFormat } from 'openai/helpers/zod'
 import type { z } from 'zod'
-import { AulaSchema } from '../../shared/tipos'
+import { AulaPedidaSchema } from '../conferir'
 import type { ChamarCurto } from '../assuntos'
 import { FalhaIA, type ChamarIA, type ErroIA, type Uso } from '../gerar'
 import { INSTRUCOES, pedidoDaAula } from '../instrucoes'
@@ -23,7 +23,7 @@ const opcoesDoCliente = (apiKey: string): ClientOptions => ({ apiKey, baseURL: '
 
 /** O formato da aula sem o interpretador do SDK: quem confere a resposta é `gerarAula`. */
 export function formatoDaAula() {
-  const { type, name, strict, schema } = zodTextFormat(AulaSchema, 'aula')
+  const { type, name, strict, schema } = zodTextFormat(AulaPedidaSchema, 'aula')
   return { type, name, strict, schema }
 }
 
@@ -39,14 +39,14 @@ export async function testarOpenAI(chave: string, criar: CriarCliente = criarCli
 
 export const chamarOpenAI =
   (chave: string, opcoes: OpcoesOpenAI = {}, criar: CriarCliente = criarCliente): ChamarIA =>
-  async (l, aoReceber, correcao, sinal, artigos) => {
+  async (l, aoReceber, correcao, sinal, artigos, temas) => {
     const { modelo = MODELO_OPENAI, limiteDeSaida = 64000 } = opcoes
     try {
       const eventos = await criar(opcoesDoCliente(chave)).responses.create(
         {
           model: modelo,
           instructions: INSTRUCOES,
-          input: pedidoDaAula(l, correcao, artigos),
+          input: pedidoDaAula(l, correcao, artigos, temas),
           text: { format: formatoDaAula() },
           reasoning: { effort: 'high' },
           ...(limiteDeSaida === null ? {} : { max_output_tokens: limiteDeSaida }),

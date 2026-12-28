@@ -105,6 +105,7 @@ describe('Refazer a aula', () => {
     confirmar()
     await screen.findByRole('button', { name: 'Assistir agora' })
     expect(geracoes()).toHaveLength(1)
+    expect(geracoes()[0]!.corpo.refazer).toBe(true)
     expect(pedidos.some((p) => p.caminho === '/api/legenda')).toBe(false)
     expect(guardados.ler(ID)).toMatchObject({ aula: aulaParada, parouEm: 100, respostas: {} })
     expect(guardados.ler(ID)!.momentos.map((m) => m.nota)).toEqual(registro().momentos.map((m) => m.nota))

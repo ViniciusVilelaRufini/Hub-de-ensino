@@ -54,8 +54,14 @@ export const enviarTranscricao = (url: string, texto: string, sinal: AbortSignal
   legenda('/api/transcricao', { url, texto }, sinal)
 
 /** Pede a aula e acompanha as etapas, uma linha de JSON por vez. */
-export async function gerarNoServidor(l: Legenda, aoAvancar: (etapa: Etapa) => void, sinal: AbortSignal): Promise<FimDaAula> {
-  const resposta = await pedir('/api/aula', { legenda: l }, sinal)
+export async function gerarNoServidor(
+  l: Legenda,
+  aoAvancar: (etapa: Etapa) => void,
+  sinal: AbortSignal,
+  /** Uma aula nova, sem usar a pronta nem o acervo. */
+  refazer?: boolean,
+): Promise<FimDaAula> {
+  const resposta = await pedir('/api/aula', { legenda: l, ...(refazer ? { refazer } : {}) }, sinal)
   if (!resposta.ok) {
     const { erro } = await json(resposta)
     return { erro: erro === 'legenda-longa' ? erro : 'servidor' }

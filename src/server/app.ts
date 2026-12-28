@@ -11,6 +11,7 @@ import {
   type Legenda,
   type LinhaDaAula,
 } from '../shared/tipos'
+import { criarAcervo, type Acervo } from './acervo'
 import { ChaveInvalida, criarConexoes, SemConexao, type Chamador, type Conexoes } from './conexoes'
 import { gerarAula as gerarComIA } from './gerar'
 import { conferirVideo as conferirNoYoutube, lerLegenda as lerNoYoutube } from './legenda'
@@ -22,6 +23,7 @@ export type Dependencias = {
   lerLegenda?: typeof lerNoYoutube
   conferirVideo?: typeof conferirNoYoutube
   gerarAula?: typeof gerarComIA
+  acervo?: Acervo
   /** Pasta do site construído; nulo serve só a API. */
   site?: string | null
 }
@@ -54,11 +56,12 @@ export function criarApp(dep: Dependencias = {}) {
     lerLegenda = lerNoYoutube,
     conferirVideo = conferirNoYoutube,
     gerarAula = gerarComIA,
+    acervo = criarAcervo(),
     site = siteConstruido(),
   } = dep
   const emAndamento = new Map<string, Geracao>()
 
-  function iniciar(chave: string, legenda: Legenda, chamar: Chamador): Geracao {
+  function iniciar(chave: string, legenda: Legenda, chamar: Chamador, refazer: boolean): Geracao {
     const geracao: Geracao = { linhas: [], ouvintes: new Set(), parar: new AbortController(), terminou: false }
     emAndamento.set(chave, geracao)
     const emitir = (linha: LinhaDaAula) => {
@@ -81,7 +84,8 @@ export function criarApp(dep: Dependencias = {}) {
       }
     }
 
-    gerarAula(legenda, (etapa) => emitir({ etapa }), chamar, geracao.parar.signal).then(
+    const reuso = { acervo, provedor: chamar.provedor, refazer }
+    gerarAula(legenda, (etapa) => emitir({ etapa }), chamar, geracao.parar.signal, undefined, reuso).then(
       (r) =>
         terminar(
           r.ok
@@ -166,8 +170,9 @@ export function criarApp(dep: Dependencias = {}) {
     }
     if (!chamar) return enviar({ erro: 'sem-conexao' })
 
-    const chave = createHash('sha256').update(`${chamar.modelo}\n${JSON.stringify(lida.data)}`).digest('hex')
-    const geracao = emAndamento.get(chave) ?? iniciar(chave, lida.data, chamar)
+    const refazer = campos(req).refazer === true
+    const chave = createHash('sha256').update(`${chamar.modelo}\n${refazer}\n${JSON.stringify(lida.data)}`).digest('hex')
+    const geracao = emAndamento.get(chave) ?? iniciar(chave, lida.data, chamar, refazer)
     geracao.linhas.forEach(enviar)
     geracao.ouvintes.add(enviar)
     sair = () => {

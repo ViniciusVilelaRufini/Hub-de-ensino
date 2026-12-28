@@ -12,7 +12,7 @@ import { MODELO_CLAUDE, MODELO_OPENAI } from './provedores/modelos'
 import { chamarOpenAI, curtoOpenAI, testarOpenAI } from './provedores/openai'
 
 /** A chamada da conexão ativa, com o modelo que ela usa (para estimar o custo). */
-export type Chamador = ChamarIA & { modelo: string }
+export type Chamador = ChamarIA & { modelo: string; provedor: Provedor }
 
 export type Conexoes = {
   listar(): Promise<Conexao[]>
@@ -167,10 +167,10 @@ export function criarConexoes(
       if (!guardada) return null
       if (dados.ativa === 'claude') {
         const chave = guardada.modo === 'chave' ? guardada.chave : null
-        return Object.assign(chamarClaude(chave), { modelo: MODELO_CLAUDE, curto: curtoClaude(chave) })
+        return Object.assign(chamarClaude(chave), { modelo: MODELO_CLAUDE, provedor: 'claude' as const, curto: curtoClaude(chave) })
       }
       return guardada.modo === 'chave'
-        ? Object.assign(chamarOpenAI(guardada.chave), { modelo: MODELO_OPENAI, curto: curtoOpenAI(guardada.chave) })
+        ? Object.assign(chamarOpenAI(guardada.chave), { modelo: MODELO_OPENAI, provedor: 'openai' as const, curto: curtoOpenAI(guardada.chave) })
         : null
     },
   }
