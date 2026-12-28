@@ -72,7 +72,9 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
 
   // Depois de gravar: a revisão lê o que ficou guardado.
   useEffect(() => {
-    if (estado === 'fim') navegar(`/revisao/${legenda.videoId}`)
+    // Quem está escrevendo uma anotação não é levado embora; o link da revisão continua na tela.
+    const escrevendo = document.activeElement?.matches('textarea, input[type="text"], input:not([type])')
+    if (estado === 'fim' && !escrevendo) navegar(`/revisao/${legenda.videoId}`)
   }, [estado, legenda.videoId])
 
   const ultimo = useRef(t)

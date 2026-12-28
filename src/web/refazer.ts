@@ -1,5 +1,6 @@
 // Trocar a aula de um vídeo pela nova, e apagar um vídeo com tudo o que é dele.
 import type { Aula, Nivel, Provedor } from '../shared/tipos'
+import { esquecerDaAba } from './aulasDaAba'
 import { guardados, type Guardado } from './guardados'
 import { memoria } from './memoria'
 import { cenasDoNivel } from './sincronia'
@@ -24,4 +25,5 @@ export function trocarAula(atual: Guardado, nova: Aula, provedor: Provedor): Gua
 export function apagarVideo(videoId: string): void {
   guardados.remover(videoId)
   memoria.removerVideo(videoId)
+  esquecerDaAba(videoId)
 }

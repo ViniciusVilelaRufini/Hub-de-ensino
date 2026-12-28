@@ -44,10 +44,16 @@ const urlDoDoi = (doi: string) => `https://doi.org/${encodeURI(doi)}`
 const doiLimpo = (bruto: unknown) =>
   typeof bruto === 'string' && bruto ? bruto.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').toLowerCase() : null
 
-/** Só o título que se apresenta como diretriz; estudos sobre segui-la ou implantá-la não são uma. */
+const REVISAO_SISTEMATICA = /systematic review|meta-analysis|revis[ãa]o sistem[áa]tica|meta-?an[áa]lise/i
+/** Palavras de quem estuda o que veio depois de uma diretriz, ou o que se faz com ela. */
+const SOBRE_DIRETRIZES =
+  /\b(after|impact|since|outcomes?|awareness|knowledge|survey|evaluation|audit)\b|adheren|complian|implement|ader[êe]ncia|ades[ãa]o/i
+/** Começa com "[ano] guideline(s)" ou "Guidelines for", ou termina em "guideline(s)". */
+const TITULO_DE_DIRETRIZ =
+  /^((19|20)\d\d\s+)?(guidelines for|diretri(z|zes) para)\b|^(19|20)\d\d\s+(guidelines?|diretri(z|zes))\b|(guidelines?|diretri(z|zes))\W*$/i
+
 function pareceDiretriz(titulo: string) {
-  if (/adheren|complian|implement|ader[êe]ncia|ades[ãa]o/i.test(titulo)) return false
-  return /\bguidelines? (for|on)\b|\bdiretri(z|zes) (para|sobre)\b|\b(19|20)\d\d\b.*\b(guidelines?|diretri(z|zes))\b/i.test(titulo)
+  return TITULO_DE_DIRETRIZ.test(titulo) && !SOBRE_DIRETRIZES.test(titulo)
 }
 
 /** O tipo pelo que a base informa. */
@@ -58,12 +64,13 @@ function tipoInformado(tipos: string): FonteArtigo['tipo'] {
   return /\breview\b/i.test(tipos) ? 'revisao' : 'estudo'
 }
 
-/** Para as bases que não distinguem diretriz nem revisão sistemática: o título ajuda. */
+/** Vale o tipo que a base informa; quando ela só diz "artigo", o título ajuda. */
 function tipoPelosNomes(titulo: string, tipos: string): FonteArtigo['tipo'] {
   const informado = tipoInformado(tipos)
-  if (informado === 'sem-revisao-por-pares') return informado
-  if (pareceDiretriz(titulo)) return 'diretriz'
-  return /systematic review|meta-analysis/i.test(titulo) ? 'revisao-sistematica' : informado
+  if (informado === 'sem-revisao-por-pares' || informado === 'diretriz') return informado
+  if (REVISAO_SISTEMATICA.test(titulo)) return 'revisao-sistematica'
+  if (informado !== 'estudo') return informado
+  return pareceDiretriz(titulo) ? 'diretriz' : 'estudo'
 }
 
 function anoDe(bruto: unknown): number | null {
@@ -273,12 +280,21 @@ async function consultar(
 const simples = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const VAZIAS = new Set(['and', 'the', 'of', 'in', 'on', 'for', 'to', 'an', 'with'])
 
+/** A palavra no singular e no plural. Curta, só inteira: "war" não é "warming". */
+function formasDe(termo: string) {
+  const inicio = '(?<![\\p{L}\\p{N}])'
+  const comY = /^(..+[^aeiou])(y|ies)$/.exec(termo)
+  if (comY) return new RegExp(`${inicio}${comY[1]}(y|ies)`, 'u')
+  const raiz = termo.length > 3 ? termo.replace(/s$/, '') : termo
+  return new RegExp(`${inicio}${raiz}${raiz.length > 3 ? '' : '(e?s)?(?![\\p{L}\\p{N}])'}`, 'u')
+}
+
 /** Os termos principais do assunto, procurados no singular ou no plural. */
 function termosDe(termo: string) {
   const termos = simples(termo)
     .split(/[\s'-]+/)
     .filter((t) => t.length > 1 && !VAZIAS.has(t))
-    .map((t) => new RegExp(`(?<![\\p{L}\\p{N}])${t.length > 3 ? t.replace(/s$/, '') : t}`, 'u'))
+    .map(formasDe)
   return {
     /** O título e o resumo, juntos, precisam trazer cada um. */
     cobre(a: Artigo) {

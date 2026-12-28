@@ -1,5 +1,6 @@
 // O registro do vídeo no navegador: grava quando muda, a cada 5 segundos e ao sair.
 import { useEffect, useRef, useState } from 'react'
+import { aulaEmMemoria, guardarOuManter } from '../aulasDaAba'
 import { guardados, type Guardado, type Momento } from '../guardados'
 
 type Mudancas = Partial<Pick<Guardado, 'nivel' | 'momento' | 'parouEm' | 'terminou' | 'momentos' | 'respostas'>>
@@ -30,22 +31,25 @@ export function useGravacao(base: Guardado, atual: Mudancas): boolean {
   const gravado = useRef<Mudancas>(base)
 
   const gravar = useRef(() => {
-    const guardado = guardados.ler(base.legenda.videoId)
+    const naAba = aulaEmMemoria(base.legenda.videoId)
+    const guardado = naAba ?? guardados.ler(base.legenda.videoId)
     const antes = gravado.current
     const agora = dados.current
     const mudancas: Mudancas = Object.fromEntries(
       Object.entries(agora).filter(([campo, valor]) => antes[campo as keyof Mudancas] !== valor),
     )
-    if (guardado && Object.keys(mudancas).length === 0) return
+    // O que só está na aba continua tentando ir para o navegador.
+    if (guardado && !naAba && Object.keys(mudancas).length === 0) return
     if (mudancas.momentos && guardado)
       mudancas.momentos = juntar(guardado.momentos, antes.momentos ?? [], mudancas.momentos)
 
-    const salvou = guardados.salvar({
+    const salvou = guardarOuManter({
       ...(guardado ?? { ...base, ...agora }),
       ...mudancas,
       atualizadoEm: new Date().toISOString(),
     })
-    if (salvou) gravado.current = { ...antes, ...agora }
+    // Guardado ou mantido na aba, o que mudou já está lá.
+    gravado.current = { ...antes, ...agora }
     setFalhou(!salvou)
   }).current
 

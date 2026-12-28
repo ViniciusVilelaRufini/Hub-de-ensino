@@ -2,6 +2,7 @@
 // voltar a ela) não pode começar uma segunda geração, que é paga.
 import type { Aula, Etapa, Legenda, Nivel } from '../shared/tipos'
 import { enviarTranscricao as mandarTranscricao, gerarNoServidor, lerConexoes, lerLegenda, type ErroDaLegenda, type FimDaAula } from './api'
+import { aulaEmMemoria, guardarOuManter } from './aulasDaAba'
 import { guardados, type Guardado } from './guardados'
 import { memoria } from './memoria'
 import { trocarAula } from './refazer'
@@ -24,8 +25,6 @@ export type Preparo = Fase & { id: string; escolhas: Escolhas; legenda?: Legenda
 let atual: Preparo | null = null
 let pedido = new AbortController()
 const ouvintes = new Set<() => void>()
-/** Aulas desta aba, para quando o navegador não consegue guardar. */
-const emMemoria = new Map<string, Guardado>()
 
 /** Transcrições coladas: valem enquanto a aba estiver aberta, mesmo saindo da preparação. */
 const transcricoes = new Map<string, Legenda>()
@@ -35,7 +34,7 @@ const HORA = 3600
 
 export const urlDoVideo = (id: string) => `https://www.youtube.com/watch?v=${id}`
 export const lerPreparo = () => atual
-export const aulaEmMemoria = (id: string) => emMemoria.get(id) ?? null
+export { aulaEmMemoria }
 
 export function assinar(ouvinte: () => void) {
   ouvintes.add(ouvinte)
@@ -148,7 +147,7 @@ export async function gerar() {
     if ('erro' in fim) return ir({ fase: 'falhou', erro: fim.erro })
     const { nivel, momento } = atual!.escolhas
     // Ao refazer, parte do que está guardado agora: outra aba pode ter salvado um momento.
-    const antigo = atual!.refazendo ? (emMemoria.get(legenda.videoId) ?? guardados.ler(legenda.videoId)) : null
+    const antigo = atual!.refazendo ? (aulaEmMemoria(legenda.videoId) ?? guardados.ler(legenda.videoId)) : null
     const registro: Guardado = antigo ? trocarAula(antigo, fim.aula, provedor) : {
       legenda,
       aula: fim.aula,
@@ -161,9 +160,7 @@ export async function gerar() {
       provedor,
       atualizadoEm: new Date().toISOString(),
     }
-    const guardou = guardados.salvar(registro)
-    if (guardou) emMemoria.delete(legenda.videoId)
-    else emMemoria.set(legenda.videoId, registro)
+    const guardou = guardarOuManter(registro)
     // O conteúdo mudou: os cartões daquele vídeo recomeçam.
     if (guardou && antigo) memoria.removerVideo(legenda.videoId)
     transcricoes.delete(legenda.videoId)

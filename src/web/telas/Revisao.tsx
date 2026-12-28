@@ -14,6 +14,7 @@ import { useNaTela } from '../partes/naTela'
 import { rodape } from '../partes/rodape'
 import { emMinutos } from '../partes/tempo'
 import { registroDoVideo } from '../registroPronto'
+import { urlDoVideo } from '../preparo'
 import { navegar } from '../rota'
 import { cenasDoNivel } from '../sincronia'
 import { Momentos } from './Momentos'
@@ -23,8 +24,8 @@ import { useGravacao } from './useGravacao'
 export function Revisao({ videoId }: { videoId: string }) {
   const [registro] = useState(() => registroDoVideo(videoId))
   useEffect(() => {
-    if (!registro) navegar('/?erro=sem-aula', { substituir: true })
-  }, [registro])
+    if (!registro) navegar(`/?erro=sem-aula&link=${encodeURIComponent(urlDoVideo(videoId))}`, { substituir: true })
+  }, [registro, videoId])
   return registro && <Conteudo registro={registro} />
 }
 

@@ -114,7 +114,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
 
   useEffect(() => {
     if (jaTemAula || (semOQueRefazer && temAula)) navegar(`/assistir/${id}`, { substituir: true })
-    else if (semOQueRefazer) navegar('/?erro=sem-aula', { substituir: true })
+    else if (semOQueRefazer) navegar(`/?erro=sem-aula&link=${encodeURIComponent(urlDoVideo(id))}`, { substituir: true })
   }, [jaTemAula, semOQueRefazer, temAula, id])
 
   useEffect(() => {

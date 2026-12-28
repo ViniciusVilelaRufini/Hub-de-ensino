@@ -120,7 +120,7 @@ export function Inicio({ busca }: { busca: string }) {
                 value={link}
                 placeholder="https://www.youtube.com/watch?v=…"
                 aria-describedby="erro-link"
-                aria-invalid={erro !== null && erro !== 'servidor'}
+                aria-invalid={erro !== null && erro !== 'servidor' && erro !== 'sem-aula'}
                 onChange={(e) => {
                   setLink(e.target.value)
                   setErro(null)

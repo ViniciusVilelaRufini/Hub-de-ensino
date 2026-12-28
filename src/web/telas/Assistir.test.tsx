@@ -6,6 +6,7 @@ import { aulaParada } from '../../shared/exemplos'
 import { guardados, type Guardado } from '../guardados'
 import { memoria } from '../memoria'
 import type { PropsDoPlayer } from '../partes/Player'
+import { registroDoVideo } from '../registroPronto'
 import { Assistir } from './Assistir'
 
 const ID = 'abcdefghijk'
@@ -223,6 +224,34 @@ describe('Assistir', () => {
     estado('fim')
     expect(memoria.listar().length).toBeGreaterThan(0)
     expect(memoria.listar().every((c) => c.videoId === ID)).toBe(true)
+  })
+
+  it('no fim do vídeo, quem está escrevendo uma anotação não é levado embora', () => {
+    window.history.replaceState(null, '', `/assistir/${ID}`)
+    abrir()
+    noSegundo(140)
+    clicar('Salvar momento')
+    act(() => screen.getByRole('textbox', { name: 'Anotação (opcional)' }).focus())
+    estado('fim')
+    expect(window.location.pathname).toBe(`/assistir/${ID}`)
+    expect(screen.getByRole('link', { name: 'Resumo e mapa completo' })).toBeTruthy()
+  })
+
+  it('sem espaço no navegador, o momento salvo continua na aba para a revisão', () => {
+    const { unmount } = abrir()
+    noSegundo(140)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('cheio', 'QuotaExceededError')
+    })
+    clicar('Salvar momento')
+    unmount()
+    expect(registroDoVideo(ID)!.momentos).toHaveLength(1)
+    expect(salvo().momentos).toHaveLength(0)
+    vi.mocked(Storage.prototype.setItem).mockRestore()
+    // Liberado o espaço, a próxima gravação leva tudo para o navegador.
+    render(<Assistir videoId={ID} busca="" Player={PlayerFalso} />).unmount()
+    expect(salvo().momentos).toHaveLength(1)
+    expect(registroDoVideo(ID)).toEqual(salvo())
   })
 
   it('a revisão pode ser aberta antes do fim', () => {

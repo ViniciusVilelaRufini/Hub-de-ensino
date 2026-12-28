@@ -1,5 +1,6 @@
 import { videoPronto } from '../../shared/aulaPronta'
 import { lerConexoes } from '../api'
+import { guardarOuManter } from '../aulasDaAba'
 import { guardados, type Guardado } from '../guardados'
 import { aulaEmMemoria, preparar, refazer, type Escolhas } from '../preparo'
 import { registroPronto } from '../registroPronto'
@@ -17,10 +18,10 @@ const endereco = () => window.location.pathname + window.location.search
  * Se a pessoa saiu da tela enquanto esperava, não faz nada: nem a puxa de volta, nem gasta.
  */
 export async function comecar(id: string, escolhas: Escolhas): Promise<'servidor' | null> {
-  const guardado = guardados.ler(id) ?? aulaEmMemoria(id)
+  const guardado = aulaEmMemoria(id) ?? guardados.ler(id)
   if (guardado || id === videoPronto.id) {
     const { nivel, momento, t } = escolhas
-    guardados.salvar({ ...(guardado ?? registroPronto()), nivel, momento, atualizadoEm: new Date().toISOString() })
+    guardarOuManter({ ...(guardado ?? registroPronto()), nivel, momento, atualizadoEm: new Date().toISOString() })
     navegar(`/assistir/${id}${t === null ? '' : `?t=${t}`}`)
     return null
   }

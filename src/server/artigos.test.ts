@@ -265,6 +265,48 @@ describe('buscarArtigos: aula, tipos e dados estranhos', () => {
     })
   })
 
+  it('falar sobre diretrizes não faz do título uma diretriz', async () => {
+    const titulos = [
+      'Survival after the 2015 resuscitation guidelines',
+      'Impact of the 2020 AHA guidelines on cardiac arrest',
+      "Nurses' awareness of guidelines for cardiac arrest",
+      'A systematic review of guidelines for cardiac arrest',
+      'Cardiac arrest survey of 2020 guidelines',
+      'Cardiac arrest outcomes since the new guidelines',
+      'Audit of cardiac arrest guidelines',
+      'How nurses read cardiac arrest guidelines for the first time',
+    ]
+    expect(Object.values(await tipos(...titulos)).filter((t) => t === 'diretriz')).toEqual([])
+    expect((await tipos('A systematic review of cardiac arrest guidelines'))['A systematic review of cardiac arrest guidelines']).toBe(
+      'revisao-sistematica',
+    )
+    expect(Object.values(await tipos('2025 Guidelines on cardiac arrest', 'Cardiac arrest: European Resuscitation Council Guidelines.'))).toEqual([
+      'diretriz',
+      'diretriz',
+    ])
+  })
+
+  it('a diretriz AHA 2025 achada ao vivo continua marcada, pelo tipo que a base informa', async () => {
+    const titulo =
+      'Part 11: Post-Cardiac Arrest Care: 2025 American Heart Association Guidelines for Cardiopulmonary Resuscitation and Emergency Cardiovascular Care.'
+    const epmc = JSON.stringify({
+      resultList: { result: [{ id: '1', source: 'MED', title: titulo, pubTypeList: { pubType: ['Practice Guideline', 'Journal Article'] } }] },
+    })
+    expect((await achar(assunto('saude'), 8, bases({ epmc }).pedir))[0]!.tipo).toBe('diretriz')
+  })
+
+  it.each([
+    ['chaos theory', 'Chaos theories in practice', 'Chaos and the theoretic turn'],
+    ['case studies', 'A case study', 'A case of stubbornness'],
+    ['cold war', 'The cold wars of the century', 'Cold weather and global warming'],
+    ['war', 'The war at sea', 'Warming oceans'],
+  ])('"%s": acha o plural e não pega palavra maior', async (en, serve, naoServe) => {
+    esquecerBuscas()
+    const corpo = openalex({ display_name: serve }, { display_name: naoServe })
+    const artigos = await achar(assunto('historia', en), 8, bases({ openalex: corpo }).pedir)
+    expect(artigos.map((a) => a.titulo)).toEqual([serve])
+  })
+
   it('quando a base informa o tipo, o título não muda', async () => {
     const epmc = JSON.stringify({
       resultList: {
