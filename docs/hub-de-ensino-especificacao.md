@@ -141,6 +141,19 @@ Os resultados vêm em três partes, da gratuita para a paga:
 - A busca de vídeos usa uma chave gratuita do Google, com até 100 buscas por dia, guardada como as chaves de IA. Sem chave ou com o limite atingido, o botão "Buscar no YouTube" abre a pesquisa em outra aba, para colar o link.
 - Cada parte falha sozinha: sem internet ou sem IA, as outras continuam.
 
+### 14. Artigos científicos (pedido em 28/12/2026)
+As aulas e as respostas se baseiam em artigos, e a pessoa também pode pesquisá-los.
+
+- **Bases, sem chave e sem custo:** Europe PMC para saúde e arXiv para matemática. OpenAlex completa a busca em português e em outras áreas, dentro do limite gratuito diário; esgotado, as outras continuam.
+- **Ordem:** diretrizes, revisões sistemáticas e meta-análises, revisões e depois os demais. Entre iguais, os mais recentes; número de citações só desempata, porque favorece artigo antigo. Retratados nunca aparecem. Artigo ainda sem revisão por pares leva esse aviso.
+- **Na aula:** uma chamada curta à IA tira os assuntos da legenda; a busca de artigos é gratuita; os resumos, no máximo 8, vão como material de apoio. Cada cena aponta os artigos que sustentam a explicação.
+- Só pode ser citado artigo que estava no material enviado. Sem artigo que sustente, a cena aparece sem fonte e "Na vida real" fica vazio nas aulas de saúde.
+- **Na tela:** "Baseado em 2 artigos" abre título, revista, ano, tipo e link. O texto diz "com base no resumo", pois o artigo completo não é lido.
+- **Na pesquisa:** quarta parte, "Artigos científicos", com título, revista, ano, tipo, "Acesso gratuito" quando houver e "Entender este artigo", que usa a IA só no clique.
+- Artigo aberto sai em português simples, com o que foi estudado, o que encontrou e as limitações declaradas no resumo. Um estudo isolado não é apresentado como consenso.
+- A busca envia só o assunto, nunca dados da pessoa.
+- Se as bases falharem, a aula é preparada sem artigos e avisa isso.
+
 ### Para depois
 Configurações, primeiro uso, trilhas, prévia da aula, pausa inteligente, ouvir a explicação, pontos fracos, mapa geral e PDF.
 

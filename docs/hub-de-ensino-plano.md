@@ -108,9 +108,11 @@ type Diagrama =
   | { tipo: 'conta'; linhas: string[]; resultado: string }
   | { tipo: 'partes'; todo: string; partes: { nome: string; descricao: string }[] }
   | { tipo: 'linha-do-tempo'; eventos: { quando: string; oque: string }[] }
-type Cena = { id: string; inicio: number | null; fim: number | null; soEstudante: boolean; titulo: Textos; explicacao: Textos
+type Cena = { id: string; inicio: number | null; fim: number | null; soEstudante: boolean; titulo: Textos; explicacao: Textos; fonteIds: string[]
   outroJeito: Textos; naVidaReal: string | null; diagrama: { curioso: Diagrama | null; estudante: Diagrama | null } }
-type Aula = { materia: 'medicina' | 'matematica' | 'outra'; resumo: Textos; cenas: Cena[]
+type FonteArtigo = { id: string; titulo: string; revista: string; ano: number | null; url: string
+  tipo: 'diretriz' | 'revisao-sistematica' | 'revisao' | 'estudo' | 'sem-revisao-por-pares' }
+type Aula = { fontes: FonteArtigo[]; materia: 'medicina' | 'matematica' | 'outra'; resumo: Textos; cenas: Cena[]
   mapa: { raiz: string; ramos: { nome: string; itens: { nome: Textos; cenaId: string; soEstudante: boolean }[] }[] }
   perguntas: { texto: string; opcoes: string[]; certa: number; explicacao: string }[]
   glossario: { termo: string; significado: string }[]
@@ -127,6 +129,7 @@ Fórmulas: linear `ax+b`; quadrática `ax²+bx+c`; seno `a·sen(bx)+c`; exponenc
   - sobreposição corta o `fim` da cena anterior no `inicio` da seguinte;
   - `fim` além da duração é cortado; `inicio` além da duração é erro;
   - `cenaId` inexistente ou id repetido é erro;
+  - `fonteIds` inexistente ou repetido é retirado da cena, sem invalidar a aula; fonte com endereço que não seja `https` é retirada;
   - `certa` fora das opções é erro;
   - cartão com `cenaId` inexistente ou id repetido é erro; termo repetido no glossário, sem diferenciar maiúsculas, fica só uma vez;
   - diagrama com `xMin >= xMax`, número não finito ou lista vazia vira `null`, sem invalidar a aula;
@@ -195,6 +198,25 @@ function criarConexoes(pasta?: string): Conexoes   // padrão: pasta .hub-de-ens
 - [ ] **Step 3:** Implementar. `testar` lista os modelos do provedor, sem gerar texto.
 - [ ] **Step 4:** Rodar `npm test` e `npm run typecheck`. Esperado: tudo passa.
 - [ ] **Step 5:** Commit: `feat: guarda conexões com Claude e OpenAI`.
+
+### Task 3C: Artigos científicos
+
+**Files:** Create: `src/server/artigos.ts`, `src/server/assuntos.ts` · Modify: `src/server/gerar.ts`, `src/server/instrucoes.ts`, `src/server/provedores/*.ts` · Test: `src/server/artigos.test.ts`, `src/server/assuntos.test.ts`, `src/server/gerar.test.ts`
+
+**Interfaces — Produces:**
+```ts
+type Artigo = FonteArtigo & { resumo: string; doi: string | null; gratuito: boolean; citacoes: number }
+type Assunto = { pt: string; en: string; area: 'saude' | 'matematica' | 'outra' }
+function buscarArtigos(a: Assunto, limite?: number, pedir?: typeof fetch): Promise<Resultado<Artigo[], 'indisponivel' | 'limite'>>
+function tirarAssuntos(l: Legenda, chamar: ChamarCurto): Promise<Assunto[]>   // até 4; falha devolve []
+function ordenar(artigos: Artigo[]): Artigo[]
+```
+
+- [ ] **Step 1:** Testes com respostas gravadas: diretriz recente vem antes de artigo antigo mais citado; retratado é excluído; mesmo DOI em duas bases aparece uma vez; artigo sem resumo não vai para a IA, mas aparece na pesquisa; título com HTML vira texto; uma base fora do ar não derruba as outras; busca igual em 7 dias não repete o pedido; a aula só cita artigo enviado; sem artigos, `fontes` fica vazio, a aula é gerada e, em saúde, `naVidaReal` vira `null`; resumo com instruções é tratado como dado; o material tem no máximo 8 resumos e 2.000 letras por resumo.
+- [ ] **Step 2:** Rodar `npm test -- artigos assuntos gerar`. Esperado: falha.
+- [ ] **Step 3:** Implementar. `tirarAssuntos` usa um modelo menor (`claude-haiku-5-5` ou o equivalente da OpenAI) e soma no custo da aula. Nenhum pedido leva e-mail ou identificação da pessoa. Tempo limite de 8 s por base.
+- [ ] **Step 4:** Rodar `npm test` e `npm run typecheck`. Esperado: tudo passa. Conferir ao vivo, sem IA, "cardiac arrest" e "quadratic equation".
+- [ ] **Step 5:** Commit: `feat: baseia as aulas em artigos científicos`.
 
 ### Task 4: Teste de viabilidade (parada obrigatória)
 
@@ -445,13 +467,27 @@ Rotas: `GET /api/pesquisa/hub?q=`, `GET /api/pesquisa/videos?q=`, `PUT` e `DELET
 - [ ] **Step 4:** Rodar `npm test` e `npm run typecheck`. Esperado: tudo passa.
 - [ ] **Step 5:** Commit: `feat: pesquisa assuntos no hub e no YouTube`.
 
+### Task 10G: Artigos na pesquisa (antes da 10F)
+
+**Files:** Create: `src/web/partes/Artigos.tsx`, `src/web/partes/Fontes.tsx` · Modify: `src/server/app.ts`, `src/web/telas/Pesquisar.tsx`, `src/web/partes/Explicacao.tsx`, `src/web/telas/Revisao.tsx` · Test: ao lado de cada arquivo
+
+**Interfaces**
+- Consumes: `buscarArtigos`, `Aula['fontes']`
+- Produces: `<Fontes fontes={FonteArtigo[]} />`, `<Artigos texto={string} />`; rota `GET /api/pesquisa/artigos?q=`
+
+- [ ] **Step 1:** Testes: "Baseado em N artigos" só aparece quando há fontes; mostra revista, ano e tipo; sem revisão por pares leva aviso; link abre em outra aba com `noopener noreferrer`; cena de saúde sem fonte mostra "Sem artigo de apoio"; a lista de artigos falha sem afetar vídeos e hub.
+- [ ] **Step 2:** Rodar `npm test -- Artigos Fontes`. Esperado: falha.
+- [ ] **Step 3:** Implementar. A pergunta em português é buscada como está no OpenAlex e no Europe PMC; a tradução para inglês só acontece quando a pessoa usa a IA.
+- [ ] **Step 4:** Rodar `npm test`. Esperado: tudo passa.
+- [ ] **Step 5:** Commit: `feat: pesquisa artigos científicos`.
+
 ### Task 10F: Resposta com fontes e Tirar dúvida
 
 **Files:** Create: `src/server/responder.ts`, `src/web/partes/Resposta.tsx`, `src/web/partes/TirarDuvida.tsx` · Modify: `src/server/provedores/*.ts`, `src/server/app.ts`, `src/server/acervo.ts`, `src/web/telas/Pesquisar.tsx`, `Assistir.tsx` · Test: ao lado de cada arquivo
 
 **Interfaces — Produces:**
 ```ts
-type Fonte = { titulo: string; url: string }
+type Fonte = { titulo: string; url: string } | FonteArtigo   // artigos primeiro; "Entender este artigo" usa o resumo como único material
 type RespostaEstudo = { titulo: string; explicacao: Textos; diagrama: Cena['diagrama']; glossario: Aula['glossario']
   cartoes: { frente: string; verso: string; soEstudante: boolean }[]; fontes: Fonte[]; origem: 'hub' | 'internet' | 'ia'; emergencia: boolean }
 type Contexto = { videoId: string; cenaId: string | null } | null
