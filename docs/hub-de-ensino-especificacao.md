@@ -150,7 +150,7 @@ Os resultados vêm em três partes, da gratuita para a paga:
 ### 14. Artigos científicos (pedido em 28/12/2026)
 As aulas e as respostas se baseiam em artigos, e a pessoa também pode pesquisá-los.
 
-- **Bases, sem chave e sem custo:** OpenAlex para todas as áreas, com Europe PMC para saúde e biologia e arXiv para matemática, física e computação. A OpenAlex funciona, dentro do limite gratuito diário; esgotado, as outras continuam.
+- **Bases, sem chave e sem custo:** OpenAlex e DOAJ para todas as áreas, com Europe PMC para saúde e biologia e arXiv para matemática, física e computação. A OpenAlex funciona, dentro do limite gratuito diário; esgotado, as outras continuam.
 - **Ordem:** diretrizes, revisões sistemáticas e meta-análises, revisões e depois os demais. Entre iguais, os mais recentes; número de citações só desempata, porque favorece artigo antigo. Retratados nunca aparecem. Artigo ainda sem revisão por pares leva esse aviso.
 - **Na aula:** uma chamada curta à IA tira os assuntos da legenda; a busca de artigos é gratuita; os resumos, no máximo 8, vão como material de apoio. Cada cena aponta os artigos que sustentam a explicação.
 - Só pode ser citado artigo que estava no material enviado. Sem artigo que sustente, a cena aparece sem fonte e "Na vida real" fica vazio nas aulas de saúde.
@@ -167,7 +167,7 @@ Configurações, primeiro uso, trilhas, prévia da aula, pausa inteligente, ouvi
 - A IA identifica a área de cada vídeo ou pergunta, e o conteúdo se adapta a ela.
 - Diagramas para qualquer área: passos, comparação, partes, linha do tempo, ciclo, causas e consequências, classificação e trecho comentado. ECG, função e conta aparecem só quando o assunto pede.
 - Sugestões do início e exemplos misturam áreas diferentes.
-- Artigos: OpenAlex atende todas as áreas; Europe PMC reforça saúde e biologia; arXiv reforça matemática, física e computação.
+- Artigos: OpenAlex e DOAJ atendem todas as áreas; Europe PMC reforça saúde e biologia; arXiv reforça matemática, física e computação.
 - Em temas com interpretações diferentes, como história, política, filosofia e artes, a explicação apresenta as principais visões e não toma partido.
 - Regras de saúde e o rodapé médico aparecem só em conteúdo de saúde. Nas outras áreas, o rodapé diz: "Conteúdo educativo, preparado com IA. Confira as fontes."
 - A biblioteca filtra pelas áreas que a pessoa já estudou.
