@@ -16,7 +16,7 @@
 - Interface e painéis sempre em português do Brasil.
 - Visual, textos e animações seguem o design; respeitar `prefers-reduced-motion`.
 - Nada por cima do player do YouTube. Os controles do próprio YouTube ficam ligados; a barra do design fica embaixo.
-- Rodapé em todas as telas: "Conteúdo educativo. Não substitui orientação médica."
+- Educação geral: nenhuma área é o padrão; telas, sugestões, exemplos e instruções à IA cobrem todas. Rodapé em conteúdo de saúde: "Conteúdo educativo. Não substitui orientação médica."; no restante: "Conteúdo educativo, preparado com IA. Confira as fontes."
 - O servidor escuta só em `127.0.0.1` e recusa pedidos com `Origin` de outro site.
 - A credencial da IA fica só no servidor; nunca é impressa nem gravada no projeto.
 - Legenda é conteúdo não confiável: vai para a IA como dado, sem ferramentas, e nunca é exibida como HTML.
@@ -100,6 +100,9 @@ expect(lerTranscricao('Ele não responde!').temTempos).toBe(false)
 ```ts
 type Nivel = 'curioso' | 'estudante'
 type Textos = Record<Nivel, string>            // no Zod: objeto com as duas chaves, nunca z.record
+type Area = 'saude' | 'matematica' | 'fisica' | 'quimica' | 'biologia' | 'historia' | 'geografia' | 'linguas' | 'literatura'
+  | 'filosofia' | 'sociedade' | 'economia' | 'tecnologia' | 'artes' | 'outra'
+const NOMES_AREAS: Record<Area, string>        // nomes para a tela, com acentos
 type Diagrama =
   | { tipo: 'passos'; itens: string[] }
   | { tipo: 'comparacao'; esquerda: { titulo: string; pontos: string[] }; direita: { titulo: string; pontos: string[] } }
@@ -108,18 +111,22 @@ type Diagrama =
   | { tipo: 'conta'; linhas: string[]; resultado: string }
   | { tipo: 'partes'; todo: string; partes: { nome: string; descricao: string }[] }
   | { tipo: 'linha-do-tempo'; eventos: { quando: string; oque: string }[] }
+  | { tipo: 'ciclo'; etapas: { nome: string; descricao: string }[] }                       // mínimo 3
+  | { tipo: 'causas'; causas: string[]; fato: string; consequencias: string[] }
+  | { tipo: 'classificacao'; raiz: string; grupos: { nome: string; exemplos: string[] }[] }
+  | { tipo: 'trecho'; texto: string; notas: { parte: string; comentario: string }[] }      // parte = pedaço exato de texto
 type Cena = { id: string; inicio: number | null; fim: number | null; soEstudante: boolean; titulo: Textos; explicacao: Textos; fonteIds: string[]
   outroJeito: Textos; naVidaReal: string | null; diagrama: { curioso: Diagrama | null; estudante: Diagrama | null } }
 type FonteArtigo = { id: string; titulo: string; revista: string; ano: number | null; url: string
   tipo: 'diretriz' | 'revisao-sistematica' | 'revisao' | 'estudo' | 'sem-revisao-por-pares' }
-type Aula = { fontes: FonteArtigo[]; materia: 'medicina' | 'matematica' | 'outra'; resumo: Textos; cenas: Cena[]
+type Aula = { fontes: FonteArtigo[]; materia: Area; resumo: Textos; cenas: Cena[]
   mapa: { raiz: string; ramos: { nome: string; itens: { nome: Textos; cenaId: string; soEstudante: boolean }[] }[] }
   perguntas: { texto: string; opcoes: string[]; certa: number; explicacao: string }[]
   glossario: { termo: string; significado: string }[]
   cartoes: { id: string; frente: string; verso: string; cenaId: string; soEstudante: boolean }[] }
 const AulaSchema: z.ZodType<Aula>
 function validarAula(aula: Aula, legenda: Pick<Legenda, 'duracao' | 'temTempos'>): Resultado<Aula, string[]>
-const aulaParada: Aula; const aulaParabola: Aula   // conteúdo dos exemplos do design
+const aulaParada: Aula; const aulaParabola: Aula; const aulaRevolucao: Aula   // conteúdo dos exemplos do design
 ```
 Fórmulas: linear `ax+b`; quadrática `ax²+bx+c`; seno `a·sen(bx)+c`; exponencial `a·e^(bx)+c`.
 
@@ -133,6 +140,7 @@ Fórmulas: linear `ax+b`; quadrática `ax²+bx+c`; seno `a·sen(bx)+c`; exponenc
   - `certa` fora das opções é erro;
   - cartão com `cenaId` inexistente ou id repetido é erro; termo repetido no glossário, sem diferenciar maiúsculas, fica só uma vez;
   - diagrama com `xMin >= xMax`, número não finito ou lista vazia vira `null`, sem invalidar a aula;
+  - ciclo com menos de 3 etapas vira `null`; nota cuja `parte` não está no `texto` do trecho é retirada, e sem notas o diagrama vira `null`;
   - sem tempos, todo `inicio` e `fim` vira `null`;
   - `cenas: []` é aceito, para vídeo sem nada para ensinar.
 - [ ] **Step 2:** Rodar `npm test -- validar`. Esperado: falha.
@@ -172,6 +180,7 @@ const chamarOpenAI: (chave: string) => ChamarIA
   - não afirmar o que só poderia ser visto na imagem;
   - "Na vida real" só com informação estabelecida; na dúvida, `null`;
   - escolher um diagrama só quando ele explicar a cena; na dúvida, `null`;
+  - identificar a área e adaptar o conteúdo; em temas com interpretações diferentes, apresentar as principais visões sem tomar partido;
   - `outroJeito` usa uma comparação ou um exemplo do dia a dia e não repete a explicação;
   - glossário com os termos técnicos escritos exatamente como nas explicações, cada significado em 1 frase;
   - 1 ou 2 cartões por cena, cada um sobre um único fato que faça sentido sem o vídeo;
@@ -206,7 +215,7 @@ function criarConexoes(pasta?: string): Conexoes   // padrão: pasta .hub-de-ens
 **Interfaces — Produces:**
 ```ts
 type Artigo = FonteArtigo & { resumo: string; doi: string | null; gratuito: boolean; citacoes: number }
-type Assunto = { pt: string; en: string; area: 'saude' | 'matematica' | 'outra' }
+type Assunto = { pt: string; en: string; area: Area }
 function buscarArtigos(a: Assunto, limite?: number, pedir?: typeof fetch): Promise<Resultado<Artigo[], 'indisponivel' | 'limite'>>
 function tirarAssuntos(l: Legenda, chamar: ChamarCurto): Promise<Assunto[]>   // até 4; falha devolve []
 function ordenar(artigos: Artigo[]): Artigo[]
@@ -225,10 +234,10 @@ function ordenar(artigos: Artigo[]): Artigo[]
 **Interfaces — Consumes:** `lerLegenda`, `gerarAula`
 
 - [ ] **Step 1:** Criar `npm run provar -- <link>`, que grava `provas/<videoId>.json` e um `.md` legível com cenas, avisos, diagramas, perguntas, duração do processo, tokens e custo a US$ 4 (entrada) e US$ 20 (saída) por milhão.
-- [ ] **Step 2:** Pedir ao usuário 3 vídeos médicos, 2 de matemática e autorização para o gasto. Estimativa no Claude: US$ 0,30 a US$ 0,80 por vídeo de 10 minutos.
+- [ ] **Step 2:** Pedir ao usuário 5 vídeos de áreas diferentes e autorização para o gasto. Estimativa no Claude: US$ 0,30 a US$ 0,80 por vídeo de 10 minutos.
 - [ ] **Step 3:** Conferir o acesso à IA com `ant models list`, sem custo. Se falhar, o usuário refaz o login.
 - [ ] **Step 4:** Rodar os 5 vídeos. Esperado: 5 aulas válidas. Se a legenda falhar, repetir com a transcrição colada e registrar.
-- [ ] **Step 5:** Conferir cada afirmação médica e matemática com fontes confiáveis e registrar em `provas/resultado.md`. Esperado: nenhum erro de conteúdo.
+- [ ] **Step 5:** Conferir cada afirmação com fontes confiáveis e registrar em `provas/resultado.md`. Esperado: nenhum erro de conteúdo.
 - [ ] **Step 6:** Mostrar o resultado ao usuário e **parar**. Com erros, ajustar `instrucoes.ts` e repetir, com nova autorização de gasto. Só seguir com a aprovação do usuário.
 - [ ] **Step 7:** Commit: `feat: adiciona teste de viabilidade`.
 
@@ -333,7 +342,7 @@ function raizes(d: DiagramaFuncao): number[]
 
 - [ ] **Step 1:** Escrever os testes:
   - raízes de `x² − 4x + 3` são `[1, 3]`; de `x² + 1`, `[]`; reta com `a = 0`, `[]`;
-  - cada um dos 7 tipos aparece com descrição acessível;
+  - cada um dos 11 tipos aparece com descrição acessível;
   - diagrama `null` não deixa painel vazio;
   - "Na vida real" aparece com ícone e texto, só quando existe;
   - item do mapa surge quando sua cena começa e some ao voltar o vídeo; itens de Estudante não aparecem no Curioso;
@@ -524,7 +533,7 @@ function abrirCanal(videoId: string): { publicar(e: Estado): void; comandar(c: C
 
 - [ ] **Step 1:** Escrever no `README.md` como instalar, iniciar, conectar a IA, colar uma transcrição e onde os dados ficam.
 - [ ] **Step 2:** Rodar `npm test`, `npm run typecheck` e `npm run build`. Esperado: tudo passa.
-- [ ] **Step 3:** Com `npm start`, percorrer um vídeo médico e um de matemática, do link à revisão, nos dois níveis e momentos. Usar as aulas da Tarefa 4 para não gastar de novo.
+- [ ] **Step 3:** Com `npm start`, percorrer um vídeo de saúde, um de matemática e um de história, do link à revisão, nos dois níveis e momentos. Usar as aulas da Tarefa 4 para não gastar de novo.
 - [ ] **Step 4:** Percorrer as situações de erro do design e usar tudo só com o teclado. Comparar cada tela com o design.
 - [ ] **Step 5:** Corrigir o que falhar, com teste, e repetir os passos 2 a 4.
 - [ ] **Step 6:** Commit: `docs: explica como usar o hub`.

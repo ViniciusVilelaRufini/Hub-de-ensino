@@ -9,7 +9,7 @@ Os itens marcados com **(proposta)** são sugestões ainda não confirmadas.
 
 Transformar vídeos do YouTube em aulas visuais: a pessoa assiste e vê explicações, diagramas e um mapa mental do assunto de cada momento, sem estragar o prazer de assistir.
 
-Público: curiosos e estudantes. Foco: cenas de séries médicas e vídeos de medicina; matemática também entra.
+Público: curiosos e estudantes. **Educação geral, para todas as áreas do conhecimento** (definido em 28/12/2026): saúde, matemática, ciências da natureza, história, geografia, línguas, literatura, filosofia, sociedade, economia, tecnologia, artes e outras. Nenhuma área é o padrão. Medicina e matemática foram apenas os primeiros exemplos.
 
 ## O que foi decidido
 
@@ -25,7 +25,7 @@ Netflix e outros streamings, arquivos de vídeo, uso com a TV, contas e pagament
 
 ## O que seria um fracasso
 
-- Ensinar medicina errada com aparência de certeza.
+- Ensinar algo errado, em qualquer área, com aparência de certeza.
 - Painéis que distraem mais do que ajudam.
 - Diagramas bonitos que não explicam a cena.
 
@@ -144,7 +144,7 @@ Os resultados vêm em três partes, da gratuita para a paga:
 ### 14. Artigos científicos (pedido em 28/12/2026)
 As aulas e as respostas se baseiam em artigos, e a pessoa também pode pesquisá-los.
 
-- **Bases, sem chave e sem custo:** Europe PMC para saúde e arXiv para matemática. OpenAlex completa a busca em português e em outras áreas, dentro do limite gratuito diário; esgotado, as outras continuam.
+- **Bases, sem chave e sem custo:** OpenAlex para todas as áreas, com Europe PMC para saúde e biologia e arXiv para matemática, física e computação. A OpenAlex funciona, dentro do limite gratuito diário; esgotado, as outras continuam.
 - **Ordem:** diretrizes, revisões sistemáticas e meta-análises, revisões e depois os demais. Entre iguais, os mais recentes; número de citações só desempata, porque favorece artigo antigo. Retratados nunca aparecem. Artigo ainda sem revisão por pares leva esse aviso.
 - **Na aula:** uma chamada curta à IA tira os assuntos da legenda; a busca de artigos é gratuita; os resumos, no máximo 8, vão como material de apoio. Cada cena aponta os artigos que sustentam a explicação.
 - Só pode ser citado artigo que estava no material enviado. Sem artigo que sustente, a cena aparece sem fonte e "Na vida real" fica vazio nas aulas de saúde.
@@ -156,6 +156,15 @@ As aulas e as respostas se baseiam em artigos, e a pessoa também pode pesquisá
 
 ### Para depois
 Configurações, primeiro uso, trilhas, prévia da aula, pausa inteligente, ouvir a explicação, pontos fracos, mapa geral e PDF.
+
+### 15. Todas as áreas (pedido em 28/12/2026)
+- A IA identifica a área de cada vídeo ou pergunta, e o conteúdo se adapta a ela.
+- Diagramas para qualquer área: passos, comparação, partes, linha do tempo, ciclo, causas e consequências, classificação e trecho comentado. ECG, função e conta aparecem só quando o assunto pede.
+- Sugestões do início e exemplos misturam áreas diferentes.
+- Artigos: OpenAlex atende todas as áreas; Europe PMC reforça saúde e biologia; arXiv reforça matemática, física e computação.
+- Em temas com interpretações diferentes, como história, política, filosofia e artes, a explicação apresenta as principais visões e não toma partido.
+- Regras de saúde e o rodapé médico aparecem só em conteúdo de saúde. Nas outras áreas, o rodapé diz: "Conteúdo educativo, preparado com IA. Confira as fontes."
+- A biblioteca filtra pelas áreas que a pessoa já estudou.
 
 ## Padrão visual (reforçado em 28/12/2026)
 Todas as telas seguem o design feito pelo usuário, guardado em `design/`: cores, fontes, fundo pontilhado, separadores tracejados, sombras sólidas deslocadas, botões e cartões. Telas novas sem desenho próprio reutilizam esses mesmos elementos, sem criar outro estilo. Se o usuário desenhar uma delas, vale o desenho dele. Os defeitos de funcionamento já listados não são copiados.
@@ -197,7 +206,7 @@ Para uso pessoal, tudo roda no computador da pessoa. **(proposta)**
 
 ## Ordem de construção
 
-1. **Teste de viabilidade:** 5 vídeos reais (3 médicos, 2 de matemática). Verificar a leitura da legenda e a qualidade do conteúdo gerado.
+1. **Teste de viabilidade:** 5 vídeos reais, de áreas diferentes. Verificar a leitura da legenda e a qualidade do conteúdo gerado.
 2. Entrada, preparação e tela de assistir.
 3. Diagramas e mapa mental.
 4. Revisão e vídeos estudados.
@@ -209,7 +218,7 @@ Se o teste mostrar que as explicações são fracas ou erradas, corrigir isso an
 
 - Um vídeo de cerca de 10 minutos vai do link à revisão sem intervenção, ou com a transcrição colada.
 - Os painéis trocam em até 1 segundo após o início da cena, inclusive ao pular o vídeo.
-- Nos 5 vídeos de teste, uma revisão com fontes confiáveis não encontra erro médico ou matemático.
+- Nos 5 vídeos de teste, uma revisão com fontes confiáveis não encontra erro de conteúdo.
 - As duas janelas permanecem iguais durante o vídeo todo.
 
 ## Ajustes encontrados no design
