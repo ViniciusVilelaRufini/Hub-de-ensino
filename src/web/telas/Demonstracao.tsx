@@ -14,6 +14,9 @@ const AULAS = [
   { aula: aulaRevolucao, duracao: legendaRevolucao.duracao!, tema: 'Revolução Industrial' },
 ]
 
+/** A aula abre pouco antes da primeira cena, para o play mostrar logo a animação. */
+const abertura = (aula: Aula) => Math.max(0, (aula.cenas[0]?.inicio ?? 0) - 3)
+
 const rodape = (aula: Aula) =>
   aula.materia === 'saude'
     ? 'Conteúdo educativo. Não substitui orientação médica.'
@@ -44,7 +47,7 @@ function Escolha<T extends string | number>({
 export function Demonstracao() {
   const [indiceDaAula, setIndiceDaAula] = useState(0)
   const { aula, duracao } = AULAS[indiceDaAula]!
-  const relogio = useRelogio(duracao)
+  const relogio = useRelogio(duracao, abertura(aula))
   const [nivel, setNivel] = useState<Nivel>('curioso')
   const [fixada, setFixada] = useState<string | null>(null)
   const [outroDe, setOutroDe] = useState<string | null>(null)
@@ -72,14 +75,14 @@ export function Demonstracao() {
   }
   const trocarAula = (i: number) => {
     setIndiceDaAula(i)
-    relogio.zerar()
+    relogio.recomecar(abertura(AULAS[i]!.aula))
     setFixada(null)
     setOutroDe(null)
     setSalto(null)
   }
   const tocar = () => {
     if (relogio.t >= duracao) {
-      relogio.ir(0)
+      relogio.ir(abertura(aula))
       setSalto(null)
     }
     relogio.alternar()

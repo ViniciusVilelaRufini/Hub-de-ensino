@@ -21,10 +21,10 @@ const titulo = () => screen.queryByRole('heading', { level: 3 })?.textContent
 const [sinais, fv, massagem] = aulaParada.cenas
 
 describe('Demonstracao', () => {
-  it('diz que não há vídeo e começa parada, antes da primeira cena', () => {
+  it('diz que não há vídeo e começa parada, 3 segundos antes da primeira cena', () => {
     render(<Demonstracao />)
     expect(screen.getByText('Demonstração, sem vídeo')).toBeTruthy()
-    expect(tempo()).toBe('0')
+    expect(tempo()).toBe('45')
     expect(titulo()).toBeUndefined()
     expect(screen.getByText('O primeiro assunto aparece em 0:48.')).toBeTruthy()
   })
@@ -33,13 +33,13 @@ describe('Demonstracao', () => {
     render(<Demonstracao />)
     clicar('Tocar')
     passar(2)
-    expect(tempo()).toBe('2')
+    expect(tempo()).toBe('47')
     clicar('2x')
     passar(2)
-    expect(tempo()).toBe('6')
+    expect(tempo()).toBe('51')
     clicar('Pausar')
     passar(5)
-    expect(tempo()).toBe('6')
+    expect(tempo()).toBe('51')
   })
 
   it('a barra e os marcadores levam à cena, já com o diagrama pronto', () => {
@@ -94,7 +94,7 @@ describe('Demonstracao', () => {
     expect(screen.getByRole('contentinfo').textContent).toBe('Conteúdo educativo. Não substitui orientação médica.')
     ir(140)
     clicar(/Revolução Industrial/)
-    expect(tempo()).toBe('0')
+    expect(tempo()).toBe('27')
     expect(screen.getByRole('contentinfo').textContent).toBe('Conteúdo educativo, preparado com IA. Confira as fontes.')
     ir(130)
     expect(titulo()).toBe(aulaRevolucao.cenas[1]!.titulo.curioso)
