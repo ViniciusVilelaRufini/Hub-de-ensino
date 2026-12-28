@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { amostrar, ecgPontos, formula, raizes, segmentar, type DiagramaFuncao } from './calculos'
+import { amostrar, ecgPontos, formula, raizes, segmentar, type DiagramaFuncao, rotulos } from './calculos'
 
 const funcao = (mudancas: Partial<DiagramaFuncao> = {}): DiagramaFuncao => ({
   tipo: 'funcao',
@@ -117,5 +117,26 @@ describe('segmentar', () => {
       { texto: 'bc', nota: 0 },
       { texto: 'd', nota: null },
     ])
+  })
+})
+
+describe('rótulos das raízes', () => {
+  const caixa = (r: { x: number; ancora: 'start' | 'end' }, texto: string) => {
+    const largura = texto.length * 8
+    return r.ancora === 'start' ? [r.x, r.x + largura] : [r.x - largura, r.x]
+  }
+
+  it.each([[[10, 14]], [[2]], [[357]], [[346, 352]], [[100, 250]]])('ficam dentro do gráfico e não se sobrepõem (%o)', (posicoes) => {
+    const textos = posicoes.map(() => 'x = 2,25')
+    const lugares = rotulos(posicoes, textos, 360)
+    lugares.forEach((r, i) => {
+      const [de, ate] = caixa(r, textos[i]!)
+      expect(de).toBeGreaterThanOrEqual(0)
+      expect(ate).toBeLessThanOrEqual(360)
+    })
+    if (lugares.length === 2 && lugares[0]!.linha === lugares[1]!.linha) {
+      const [a, b] = lugares.map((r, i) => caixa(r, textos[i]!))
+      expect(a![1]! <= b![0]! || b![1]! <= a![0]!).toBe(true)
+    }
   })
 })

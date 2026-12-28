@@ -26,15 +26,17 @@ export function Parte({ i, as: Elemento = 'div', className = '', ...resto }: Pro
 }
 
 export function Quadro({ titulo, descricao, etapas, corpo, chave, movimento }: Desenho & { chave: string; movimento: Movimento }) {
-  const { etapa, direto, parado, repetir } = useConstrucao(chave, etapas, movimento)
+  const { etapa, direto, parado, reduzido, repetir } = useConstrucao(chave, etapas, movimento)
   const id = useId()
   return (
     <figure className={`quadro${parado ? ' parado' : ''}`} aria-label={titulo} aria-describedby={id}>
       <figcaption>
         <span>{titulo}</span>
-        <button type="button" className="botao-leve" onClick={repetir}>
-          Ver de novo
-        </button>
+        {!reduzido && (
+          <button type="button" className="botao-leve" onClick={repetir}>
+            Ver de novo
+          </button>
+        )}
       </figcaption>
       <p id={id} className="so-leitor">
         {descricao}

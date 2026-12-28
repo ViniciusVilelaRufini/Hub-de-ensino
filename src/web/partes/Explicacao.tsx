@@ -1,6 +1,13 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import type { Aula, Cena, Nivel } from '../../shared/tipos'
+import type { Movimento } from './construcao'
 import { marcarTermos } from './marcarTermos'
+
+/** Entra suavemente só se o vídeo está tocando e não houve pulo, decidido na chegada. */
+function Trocar({ movimento, children }: { movimento: Movimento; children: ReactNode }) {
+  const [entrando] = useState(movimento.tocando && !movimento.pular)
+  return <div className={`trocar${entrando ? ' entrando' : ''}`}>{children}</div>
+}
 
 /** Os termos do glossário viram botões; o significado abre logo abaixo do texto. */
 function TextoComTermos({ texto, glossario }: { texto: string; glossario: Aula['glossario'] }) {
@@ -67,6 +74,7 @@ export function Explicacao({
   outroJeito,
   aoTrocarJeito,
   tamanho,
+  movimento = { tocando: true, pular: false },
 }: {
   cena: Cena
   nivel: Nivel
@@ -74,11 +82,12 @@ export function Explicacao({
   outroJeito: boolean
   aoTrocarJeito: () => void
   tamanho: 'medio' | 'grande'
+  movimento?: Movimento
 }) {
   return (
     <div className={`explicacao explicacao-${tamanho}`}>
       {/* A chave faz a troca de cena ou de texto entrar suavemente. */}
-      <div key={`${cena.id} ${nivel} ${outroJeito}`} className="trocar">
+      <Trocar key={`${cena.id} ${nivel} ${outroJeito}`} movimento={movimento}>
         <h3>{cena.titulo[nivel]}</h3>
         <TextoComTermos texto={(outroJeito ? cena.outroJeito : cena.explicacao)[nivel]} glossario={glossario} />
         {cena.naVidaReal && (
@@ -93,7 +102,7 @@ export function Explicacao({
             <span>{cena.naVidaReal}</span>
           </div>
         )}
-      </div>
+      </Trocar>
       <button type="button" className="botao-leve" onClick={aoTrocarJeito}>
         {outroJeito ? 'Ver explicação original' : 'Não entendi'}
       </button>

@@ -1,10 +1,11 @@
 /* Explicação e mapa mental. */
-@keyframes trocar { from { opacity: 0.2; transform: translateY(8px); } }
-@keyframes brotar { from { opacity: 0.25; transform: scale(0.7); } }
+@keyframes trocar { from { opacity: 0.85; transform: translateY(10px); } }
+@keyframes brotar { from { transform: scale(0.7); } }
 
 .explicacao { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; font-size: 16.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .explicacao-grande { font-size: 24px; }
-.trocar { align-self: stretch; display: flex; flex-direction: column; gap: 0.6em; animation: trocar 0.46s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.trocar { align-self: stretch; display: flex; flex-direction: column; gap: 0.6em; }
+.trocar.entrando { animation: trocar 0.46s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .trocar h3 { font-family: var(--serifa); font-weight: 400; font-size: 1.75em; line-height: 1.06; text-wrap: balance; }
 .trocar p { text-wrap: pretty; }
 .termo { display: inline; padding: 0; border: 0; background: none; font: inherit; border-bottom: 2px dotted var(--azul); cursor: help; }
@@ -37,6 +38,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .trocar, .significado, .mapa .brota { animation: none; }
+  .trocar.entrando, .significado, .mapa .brota { animation: none; }
   .mapa-ramo, .mapa-item { transition: none; }
 }

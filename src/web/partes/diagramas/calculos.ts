@@ -42,6 +42,37 @@ function todasAsRaizes(d: DiagramaFuncao): number[] {
   })
 }
 
+/** A função é zero em todo o trecho: listar raízes não faz sentido. */
+export const nula = (d: DiagramaFuncao) =>
+  Array.from({ length: 21 }, (_, i) => d.xMin + ((d.xMax - d.xMin) * i) / 20).every((x) => Math.abs(valor(d, x)) < 1e-12)
+
+/** O seno tem mais raízes no trecho do que `raizes` lista. */
+export function raizesCortadas({ forma, a, b, c, xMin, xMax }: DiagramaFuncao): boolean {
+  return forma === 'seno' && a !== 0 && Math.abs(c / a) <= 1 && ((xMax - xMin) * Math.abs(b)) / (2 * Math.PI) > 12
+}
+
+export type Rotulo = { x: number; ancora: 'start' | 'end'; linha: number }
+
+/**
+ * Onde escrever o rótulo de cada raiz (posições em px, em ordem): do lado de fora,
+ * virado para dentro se sair do gráfico, e uma linha além se cair sobre o anterior.
+ */
+export function rotulos(posicoes: number[], textos: string[], largura: number): Rotulo[] {
+  const ocupados: [number, number, number][] = []
+  return posicoes.map((px, i) => {
+    const tamanho = textos[i]!.length * 8
+    let ancora: Rotulo['ancora'] = i === 0 ? 'end' : 'start'
+    if (ancora === 'end' && px - 7 - tamanho < 0) ancora = 'start'
+    else if (ancora === 'start' && px + 7 + tamanho > largura) ancora = 'end'
+    const x = ancora === 'end' ? px - 7 : px + 7
+    const [de, ate] = ancora === 'end' ? [x - tamanho, x] : [x, x + tamanho]
+    let linha = 0
+    while (ocupados.some(([d, a, l]) => l === linha && de < a && d < ate)) linha++
+    ocupados.push([de, ate, linha])
+    return { x, ancora, linha }
+  })
+}
+
 /** Raízes reais em ordem, sem repetição. */
 export function raizes(d: DiagramaFuncao): number[] {
   const arredondadas = todasAsRaizes(d)

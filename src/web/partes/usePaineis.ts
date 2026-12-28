@@ -9,6 +9,7 @@ export function usePaineis(aula: Aula, t: number, nivel: Nivel, tocando: boolean
   const [outroDe, setOutroDe] = useState<string | null>(null)
   /** Onde o último salto parou: enquanto for a mesma cena, nada é reconstruído. */
   const [salto, setSalto] = useState<{ base: string | null; visivel: string | null } | null>(null)
+  const [saltos, setSaltos] = useState(0)
 
   const situacao = situacaoEm(aula, t, nivel)
   const cena = cenaVisivel(aula, t, nivel, fixada)
@@ -17,8 +18,10 @@ export function usePaineis(aula: Aula, t: number, nivel: Nivel, tocando: boolean
   const pular = salto !== null && salto.base === (situacao.cena?.id ?? null) && salto.visivel === (cena?.id ?? null)
 
   /** Salto de tempo ou troca de nível: os painéis mostram direto o estado final. */
-  const saltar = (para: number, n: Nivel = nivel, presaEm: string | null = fixada) =>
+  const saltar = (para: number, n: Nivel = nivel, presaEm: string | null = fixada) => {
+    setSaltos(saltos + 1)
     setSalto({ base: situacaoEm(aula, para, n).cena?.id ?? null, visivel: cenaVisivel(aula, para, n, presaEm)?.id ?? null })
+  }
 
   const aviso = presa
     ? `Fixado em ${emMinutos(cena.inicio ?? 0)}. O vídeo continua.`
@@ -34,7 +37,7 @@ export function usePaineis(aula: Aula, t: number, nivel: Nivel, tocando: boolean
     cenas,
     presa,
     aviso,
-    movimento: { tocando, pular },
+    movimento: { tocando, pular, salto: saltos },
     outroJeito: cena !== null && outroDe === cena.id,
     saltar,
     fixar: () => setFixada(cena?.id ?? null),

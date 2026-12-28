@@ -100,3 +100,45 @@ describe('useConstrucao', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 })
+
+describe('"Ver de novo" e o vídeo', () => {
+  const comSalto = (salto: number, m: Movimento): Movimento => ({ ...m, salto })
+
+  it('pausar durante a repetição congela; tocar retoma', () => {
+    const { result, rerender } = montar()
+    passar(4000)
+    act(() => result.current.repetir())
+    passar(800)
+    const parou = result.current.etapa
+    rerender({ chave: 'a', etapas: 5, movimento: pausado })
+    passar(4000)
+    expect(result.current).toMatchObject({ etapa: parou, parado: true })
+    rerender({ chave: 'a', etapas: 5, movimento: tocando })
+    passar(4000)
+    expect(result.current.etapa).toBe(5)
+  })
+
+  it('pausar uma repetição feita depois de um pulo também congela', () => {
+    const { result, rerender } = montar(5, { tocando: true, pular: true })
+    act(() => result.current.repetir())
+    passar(800)
+    rerender({ chave: 'a', etapas: 5, movimento: { tocando: false, pular: true } })
+    passar(4000)
+    expect(result.current.etapa).toBeLessThan(5)
+  })
+
+  it('começada com o vídeo pausado, anda até o fim', () => {
+    const { result } = montar(5, pausado)
+    act(() => result.current.repetir())
+    passar(4000)
+    expect(result.current.etapa).toBe(5)
+  })
+
+  it('um pulo durante a repetição leva ao estado final, mesmo na mesma cena', () => {
+    const { result, rerender } = montar(5, comSalto(1, { tocando: false, pular: true }))
+    act(() => result.current.repetir())
+    passar(400)
+    rerender({ chave: 'a', etapas: 5, movimento: comSalto(2, { tocando: false, pular: true }) })
+    expect(result.current).toMatchObject({ etapa: 5, direto: true })
+  })
+})

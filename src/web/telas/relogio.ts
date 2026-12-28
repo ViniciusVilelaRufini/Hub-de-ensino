@@ -6,6 +6,8 @@ export function useRelogio(duracao: number, inicio: number) {
   const [tocando, setTocando] = useState(false)
   const [velocidade, setVelocidade] = useState<1 | 2>(1)
   const correndo = tocando && t < duracao
+  // Chegou ao fim: um salto depois não volta a tocar sozinho.
+  if (tocando && t >= duracao) setTocando(false)
 
   useEffect(() => {
     if (!correndo) return

@@ -25,6 +25,7 @@ export function Paineis({ paineis, aula, nivel, t }: { paineis: ReturnType<typeo
             outroJeito={paineis.outroJeito}
             aoTrocarJeito={paineis.trocarJeito}
             tamanho="medio"
+            movimento={movimento}
           />
         </section>
       )}

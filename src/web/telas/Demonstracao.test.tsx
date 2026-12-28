@@ -121,3 +121,16 @@ describe('entrada para o vídeo de verdade', () => {
     expect(screen.getByText(/geo ilustrada/)).toBeTruthy()
   })
 })
+
+describe('fim da demonstração', () => {
+  it('para de tocar; um salto depois não volta a tocar sozinho', () => {
+    render(<Demonstracao />)
+    ir(521)
+    clicar('Tocar')
+    passar(2)
+    ir(100)
+    passar(2)
+    expect(tempo()).toBe('100')
+    expect(botao('Tocar')).toBeTruthy()
+  })
+})

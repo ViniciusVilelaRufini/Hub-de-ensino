@@ -1,7 +1,13 @@
 // A construção por partes: quantas já entraram. O desenho de cada entrada é do CSS.
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
-export type Movimento = { tocando: boolean; pular: boolean } // pular = mostrar já o estado final
+export type Movimento = {
+  tocando: boolean
+  /** Mostrar já o estado final. */
+  pular: boolean
+  /** Muda a cada salto no vídeo, mesmo dentro da mesma cena. */
+  salto?: number
+}
 
 const REDUZIDO = '(prefers-reduced-motion: reduce)'
 
@@ -21,22 +27,41 @@ type Estado = {
   etapa: number
   /** Chegou ao fim de um salto: nada deve ser animado. */
   direto: boolean
-  /** Um "Ver de novo", que anda mesmo com o vídeo pausado. */
-  repetindo: boolean
+  /** Um "Ver de novo": o pulo que já estava valendo não o completa. */
+  repeticao: boolean
+  /** Repetição pedida com o vídeo pausado: anda assim mesmo. */
+  livre: boolean
+  /** O que o movimento dizia da última vez, para perceber o que mudou. */
+  tocando: boolean
+  pular: boolean
+  salto: number
 }
 
-export function useConstrucao(chave: string, etapas: number, { tocando, pular }: Movimento) {
+export function useConstrucao(chave: string, etapas: number, { tocando, pular, salto = 0 }: Movimento) {
   const reduzido = useMovimentoReduzido()
   const inteiro = pular || reduzido
-  const novo = (): Estado => ({ chave, etapa: inteiro ? etapas : 0, direto: inteiro, repetindo: false })
+  const novo = (): Estado => ({ chave, etapa: inteiro ? etapas : 0, direto: inteiro, repeticao: false, livre: false, tocando, pular, salto })
 
   const [estado, setEstado] = useState(novo)
   let atual = estado
   if (estado.chave !== chave) atual = novo()
-  else if (inteiro && !estado.repetindo && estado.etapa < etapas) atual = { ...estado, etapa: etapas, direto: true }
+  else {
+    const saltou = salto !== estado.salto || (pular && !estado.pular)
+    if (saltou || tocando !== estado.tocando || pular !== estado.pular)
+      atual = {
+        ...estado,
+        tocando,
+        pular,
+        salto,
+        repeticao: estado.repeticao && !saltou,
+        // Pausar o vídeo congela também a repetição.
+        livre: estado.livre && !saltou && !(estado.tocando && !tocando),
+      }
+    if (inteiro && !atual.repeticao && atual.etapa < etapas) atual = { ...atual, etapa: etapas, direto: true }
+  }
   if (atual !== estado) setEstado(atual)
 
-  const correndo = atual.etapa < etapas && (tocando || atual.repetindo)
+  const correndo = atual.etapa < etapas && (tocando || atual.livre)
   // Com folga para a última animação, tudo acaba antes de 4 s.
   const passo = Math.min(600, Math.floor(3400 / Math.max(1, etapas)))
 
@@ -50,9 +75,10 @@ export function useConstrucao(chave: string, etapas: number, { tocando, pular }:
     etapa: atual.etapa,
     direto: atual.direto,
     /** As animações em curso devem congelar. */
-    parado: !tocando && !atual.repetindo,
+    parado: !tocando && !atual.livre,
+    reduzido,
     repetir: () => {
-      if (!reduzido) setEstado({ chave, etapa: 0, direto: false, repetindo: true })
+      if (!reduzido) setEstado({ ...atual, etapa: 0, direto: false, repeticao: true, livre: !tocando })
     },
   }
 }

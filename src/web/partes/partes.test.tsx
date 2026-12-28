@@ -213,3 +213,42 @@ describe('Mapa', () => {
     expect(screen.getByText('Não responde').getAttribute('aria-current')).toBeNull()
   })
 })
+
+describe('ajustes da revisão', () => {
+  const fv = aulaParada.cenas[1]!
+  const explicacao = (movimento: { tocando: boolean; pular: boolean }) =>
+    render(
+      <Explicacao cena={fv} nivel="curioso" glossario={aulaParada.glossario} outroJeito={false} aoTrocarJeito={() => {}} tamanho="medio" movimento={movimento} />,
+    )
+
+  it.each([
+    [{ tocando: true, pular: false }, true],
+    [{ tocando: false, pular: false }, false],
+    [{ tocando: true, pular: true }, false],
+  ])('a explicação só entra animada tocando e sem pulo (%o)', (movimento, anima) => {
+    expect(explicacao(movimento).container.querySelector('.trocar.entrando') !== null).toBe(anima)
+  })
+
+  const seno = (mudancas: object) =>
+    ({ tipo: 'funcao', forma: 'seno', a: 1, b: 1, c: 0, xMin: -1, xMax: 7, marcarRaizes: true, ...mudancas }) as const
+
+  it('no seno diz "neste trecho" e avisa quando corta a lista', () => {
+    const tela = render(<DiagramaView diagrama={seno({})} movimento={{ tocando: true, pular: true }} />)
+    expect(tela.container.textContent).toContain('Raízes neste trecho: x = 0')
+    tela.rerender(<DiagramaView diagrama={seno({ b: 20, xMin: 0, xMax: 20 })} movimento={{ tocando: true, pular: true }} />)
+    expect(tela.container.textContent).toContain('entre outras')
+  })
+
+  it('a função nula diz que todo x é raiz, sem lista', () => {
+    const tela = render(<DiagramaView diagrama={seno({ a: 0 })} movimento={{ tocando: true, pular: true }} />)
+    expect(tela.container.textContent).toContain('vale zero em todo x')
+    expect(tela.container.querySelector('circle')).toBeNull()
+  })
+
+  it('com movimento reduzido não há "Ver de novo"', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    render(<DiagramaView diagrama={seno({})} movimento={{ tocando: true, pular: false }} />)
+    expect(screen.queryByRole('button', { name: 'Ver de novo' })).toBeNull()
+    vi.unstubAllGlobals()
+  })
+})
