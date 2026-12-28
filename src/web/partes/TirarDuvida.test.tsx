@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { AVISOS } from '../../shared/emergencia'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aulaRevolucao } from '../../shared/exemplos'
+import { aulaPronta } from '../../shared/aulaPronta'
 import type { RespostaEstudo } from '../../shared/tipos'
 import { TirarDuvida } from './TirarDuvida'
 
@@ -203,5 +204,45 @@ describe('ajuda sempre à vista', () => {
     const aviso = screen.getByRole('alert')
     expect(aviso.textContent).toContain('192')
     expect(aviso.compareDocumentPosition(screen.getByRole('article')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('a resposta sem custo responde de verdade', () => {
+  const fordismo = aulaPronta.cenas.find((c) => c.id === 'fordismo')!
+  const perguntar = (q: string, aula = aulaPronta, nivel: 'curioso' | 'estudante' = 'curioso') => {
+    render(<TirarDuvida videoId="neP2J172XDs" aula={aula} temTempos cenaId={null} nivel={nivel} video={video} />)
+    escrever(q)
+    enviar()
+    return document.querySelector('.nesta-aula') as HTMLElement
+  }
+
+  it('o título uma vez, a explicação no nível, o termo, o desenho e "Ver no vídeo"', () => {
+    const aula = { ...aulaPronta, glossario: [{ termo: 'Fordismo', significado: 'produção em série com esteira' }] }
+    const caixa = perguntar('o que foi o fordismo?', aula)
+    expect(within(caixa).getAllByRole('heading', { name: fordismo.titulo.curioso })).toHaveLength(1)
+    expect(caixa.textContent).toContain(fordismo.explicacao.curioso)
+    expect(caixa.textContent).toContain('produção em série com esteira')
+    expect(caixa.textContent).toContain('Cada pessoa faz uma só tarefa')
+    expect(within(caixa).getByRole('button', { name: 'Ver no vídeo (4:21)' })).toBeTruthy()
+    expect(pedidos).toEqual([])
+  })
+
+  it('no nível estudante, o título e a explicação do estudante', () => {
+    const caixa = perguntar('o que foi o fordismo?', aulaPronta, 'estudante')
+    expect(within(caixa).getByRole('heading', { name: fordismo.titulo.estudante })).toBeTruthy()
+    expect(caixa.textContent).toContain(fordismo.explicacao.estudante)
+  })
+
+  it('quando o que casou foi só um nome no mapa, responde com a cena dele', () => {
+    const mapa = { raiz: 'r', ramos: [{ nome: 'n', itens: [{ nome: { curioso: 'ornitorrinco', estudante: 'ornitorrinco' }, cenaId: 'fordismo', soEstudante: false }] }] }
+    const caixa = perguntar('o que é o ornitorrinco?', { ...aulaPronta, mapa })
+    expect(caixa.textContent).toContain(fordismo.explicacao.curioso)
+  })
+
+  it('sem explicação, a cena é só relacionada, não uma resposta', () => {
+    const cenas = aulaPronta.cenas.map((c) => (c.id === 'fordismo' ? { ...c, explicacao: { curioso: '', estudante: '' } } : c))
+    const caixa = perguntar('o que foi o fordismo?', { ...aulaPronta, cenas })
+    expect(caixa.textContent).toContain('Cena relacionada')
+    expect(caixa.textContent).not.toContain('Nesta aula, sem custo')
   })
 })

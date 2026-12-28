@@ -167,7 +167,7 @@ export function Pesquisar({ busca }: { busca: string }) {
           // A chave descarta as respostas da pergunta anterior.
           <div className="partes-da-pesquisa" key={q}>
             {/* Com o aviso inteiro, nada é sugerido; pedido de método não tem resposta. */}
-            {!ajuda && <NoSeuHub q={q} vez={vez} />}
+            {!ajuda && <NoSeuHub q={q} vez={vez} nivel={escolhas.nivel} />}
             {!ajuda && <Videos q={q} vez={vez} escolhas={escolhas} />}
             {!pedeMetodo(q) && (
               <ComFontes q={q} inicial={escolhas.nivel} conectar={`/conectar?voltar=${encodeURIComponent(enderecoDaPesquisa(q, escolhas))}`} />

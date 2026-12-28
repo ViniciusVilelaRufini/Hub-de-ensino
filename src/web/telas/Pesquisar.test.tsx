@@ -290,3 +290,10 @@ describe('a linha de ajuda', () => {
     expect(screen.queryByRole('button', { name: 'Responder com a IA' })).toBeNull()
   })
 })
+
+describe('No seu hub, uma linha de explicação em cada achado', () => {
+  it.each([['fordismo', 'Na fábrica de Henry Ford'], ['linha de montagem', 'Na fábrica de Henry Ford']])('%s', async (q, trecho) => {
+    abrir(`/pesquisar?q=${encodeURIComponent(q)}`)
+    expect(parte('No seu hub').getByText(new RegExp(trecho))).toBeTruthy()
+  })
+})

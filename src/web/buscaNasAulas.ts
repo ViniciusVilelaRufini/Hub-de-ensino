@@ -1,5 +1,5 @@
 // Procura nas aulas guardadas neste navegador (e nas que vêm com o hub), sem servidor e sem custo.
-import type { Aula } from '../shared/tipos'
+import type { Aula, Textos } from '../shared/tipos'
 import { COMUNS, radicais } from '../shared/radicais'
 import type { Momento } from './guardados'
 
@@ -19,6 +19,9 @@ export type Achado = {
   video: string
   /** O título da cena, nos dois níveis iguais ao do acervo; nulo quando é o vídeo todo. */
   cena: string | null
+  cenaId: string | null
+  /** A explicação da cena, para mostrar junto do achado. */
+  explicacao: Textos | null
   inicio: number | null
   oQue: 'Vídeo' | 'Cena' | 'Explicação' | 'Termo' | 'Mapa' | 'Anotação'
   trecho: string
@@ -48,7 +51,7 @@ const contem = (texto: string, palavras: string[]) => {
   return palavras.every((p) => alvo.includes(` ${p} `))
 }
 
-const curto = (texto: string) => (texto.length > 180 ? `${texto.slice(0, 177).trimEnd()}…` : texto)
+export const curto = (texto: string) => (texto.length > 180 ? `${texto.slice(0, 177).trimEnd()}…` : texto)
 
 function endereco(a: AulaPesquisavel, inicio: number | null): string {
   const t = a.temTempos && inicio !== null ? inicio : null
@@ -71,6 +74,8 @@ function naAula(a: AulaPesquisavel, palavras: string[]): Achado[] {
       videoId: a.videoId,
       video: a.titulo,
       cena: cena ? cena.titulo.estudante : null,
+      cenaId: cena?.id ?? null,
+      explicacao: cena?.explicacao ?? null,
       inicio: cena?.inicio ?? null,
       oQue,
       trecho: curto(texto),

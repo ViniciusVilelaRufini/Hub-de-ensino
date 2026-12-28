@@ -30,12 +30,13 @@
 .resposta { align-self: stretch; padding: 18px 20px; background: var(--cartao); border: 1.5px solid var(--tinta); border-radius: 10px; overflow-wrap: anywhere; }
 .resposta h3 { font-size: 20px; line-height: 1.3; }
 .resposta h4, .origem-da-resposta { font-family: var(--mono); font-weight: 600; font-size: 12.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--cinza); }
-.resposta > figure { align-self: stretch; margin: 0; min-width: 0; }
+.resposta > figure, .nesta-aula > figure { align-self: stretch; margin: 0; min-width: 0; }
 .tirar-duvida .principal { min-height: 44px; padding: 0 20px; border: 1.5px solid var(--tinta); border-radius: 8px; background: var(--tinta); color: var(--cartao); font-family: var(--mono); font-weight: 600; font-size: 15px; cursor: pointer; }
 .fontes-da-resposta, .nesta-aula ul { display: flex; flex-direction: column; gap: 10px; }
 .fontes-da-resposta li, .nesta-aula li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .fontes-da-resposta span { font-family: var(--mono); font-size: 12px; color: var(--cinza); }
 .tirar-duvida { align-self: stretch; margin-top: 14px; }
+.nesta-aula { align-self: stretch; }
 .tirar-duvida form { align-self: stretch; }
 .tirar-duvida label { font-family: var(--mono); font-weight: 600; font-size: 12.5px; letter-spacing: 0.07em; text-transform: uppercase; }
 .tirar-duvida textarea { align-self: stretch; min-height: 56px; padding: 10px 14px; border: 2px solid var(--tinta); border-radius: 8px; background: var(--cartao); color: var(--tinta); font: inherit; resize: vertical; }
@@ -43,3 +44,5 @@
 .entender-artigo { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .artigo-explicado { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px dashed var(--linha); }
 .aviso-discreto { font-size: 14px; color: var(--cinza); }
+.nesta-aula h3 { font-family: var(--serifa); font-weight: 400; font-size: 24px; }
+.nesta-aula > * { max-width: 100%; }

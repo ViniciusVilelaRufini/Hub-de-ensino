@@ -4,9 +4,10 @@ import { useMemo, useState } from 'react'
 import { videoPronto } from '../../shared/aulaPronta'
 import { aulaParabola, aulaParada, aulaRevolucao } from '../../shared/exemplos'
 import { radicais } from '../../shared/radicais'
+import type { Nivel } from '../../shared/tipos'
 import type { ItemDoHub } from '../api'
 import { idsDaAba } from '../aulasDaAba'
-import { buscarNasAulas, type Achado, type AulaPesquisavel } from '../buscaNasAulas'
+import { buscarNasAulas, curto, type Achado, type AulaPesquisavel } from '../buscaNasAulas'
 import { guardados } from '../guardados'
 import { registroDoVideo } from '../registroPronto'
 import { Secao, useParte } from './Parte'
@@ -38,7 +39,17 @@ function nasAulas(q: string): Achado[] {
   return achados.filter((a) => a.videoId !== null || !a.cena || !minhas.has(radicais(a.cena)))
 }
 
-export function NoSeuHub({ q, vez }: { q: string; vez: number }) {
+/** O que casou, quando diz algo, e uma linha que explica a cena. */
+function linhas(a: Achado, nivel: Nivel): string[] {
+  const explicacao = curto(a.explicacao?.[nivel] ?? '')
+  // O termo já vem com o significado; a anotação é da pessoa e vai com a explicação.
+  if (a.oQue === 'Termo') return [a.trecho]
+  if (a.oQue === 'Anotação') return [a.trecho, explicacao].filter(Boolean)
+  if (explicacao) return [explicacao]
+  return a.trecho === (a.cena ?? a.video) ? [] : [a.trecho]
+}
+
+export function NoSeuHub({ q, vez, nivel }: { q: string; vez: number; nivel: Nivel }) {
   const parte = useParte<ItemDoHub>('hub', q, vez)
   const daqui = useMemo(() => nasAulas(q), [q])
   const [todos, setTodos] = useState(false)
@@ -58,7 +69,9 @@ export function NoSeuHub({ q, vez }: { q: string; vez: number }) {
           )}
           {a.oQue}
         </p>
-        {a.trecho !== (a.cena ?? a.video) && <p>{a.trecho}</p>}
+        {linhas(a, nivel).map((linha) => (
+          <p key={linha}>{linha}</p>
+        ))}
         <a href={a.href} aria-label={`Abrir: ${a.cena ?? a.video}`}>
           Abrir
         </a>

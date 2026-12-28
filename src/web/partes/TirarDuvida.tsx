@@ -3,7 +3,7 @@ import { avisoInteiro } from '../../shared/emergencia'
 import { useState, type FormEvent } from 'react'
 import type { Aula, Nivel } from '../../shared/tipos'
 import { buscarNasAulas, type Achado } from '../buscaNasAulas'
-import { emMinutos } from './tempo'
+import { RespostaDaAula } from './RespostaDaAula'
 import { LinhaDeAjuda } from './LinhaDeAjuda'
 import { Andamento, AVISO_DA_PERGUNTA, AvisoDeEmergencia, usePergunta } from './Resposta'
 
@@ -95,25 +95,14 @@ export function TirarDuvida({
       {vazia && <p>Escreva a sua dúvida.</p>}
       <AvisoDeEmergencia pergunta={enviada} />
       {naAula.length > 0 && pergunta.fase.fase === 'nada' && (
-        <div className="nesta-aula">
-          <p>Nesta aula, sem custo:</p>
-          <ul>
-            {naAula.map((a) => (
-              <li key={a.chave}>
-                <strong>{a.cena}</strong>
-                <span>{a.trecho}</span>
-                {temTempos && a.inicio !== null && (
-                  <button type="button" className="botao-leve" onClick={() => video.irPara(a.inicio!)}>
-                    {`Ver no vídeo (${emMinutos(a.inicio)})`}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-          <button type="button" className="botao-leve" onClick={() => pergunta.enviar(enviada)}>
-            Perguntar à IA mesmo assim
-          </button>
-        </div>
+        <RespostaDaAula
+          achados={naAula}
+          aula={aula}
+          pergunta={enviada}
+          nivel={nivel}
+          irPara={temTempos ? video.irPara : undefined}
+          aoPerguntar={() => pergunta.enviar(enviada)}
+        />
       )}
       <Andamento pergunta={pergunta} nivel={nivel} conectar="/conectar" />
     </section>
