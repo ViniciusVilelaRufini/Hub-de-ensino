@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useConstrucao, type Movimento } from './construcao'
+
+const tocando: Movimento = { tocando: true, pular: false }
+const pausado: Movimento = { tocando: false, pular: false }
+
+beforeEach(() => vi.useFakeTimers())
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+function montar(etapas = 5, movimento = tocando) {
+  return renderHook((p) => useConstrucao(p.chave, p.etapas, p.movimento), {
+    initialProps: { chave: 'a', etapas, movimento },
+  })
+}
+
+/** Avança o relógio em fatias, para o React montar o temporizador seguinte. */
+function passar(ms: number) {
+  for (let i = 0; i < ms; i += 50) act(() => void vi.advanceTimersByTime(50))
+}
+
+describe('useConstrucao', () => {
+  it.each([1, 3, 6, 20])('avança por etapas e termina em até 4 s (%i etapas)', (etapas) => {
+    const { result } = montar(etapas)
+    expect(result.current.etapa).toBe(0)
+    const vistas = new Set<number>()
+    for (let i = 0; i < 4000; i += 50) {
+      passar(50)
+      vistas.add(result.current.etapa)
+    }
+    expect(result.current.etapa).toBe(etapas)
+    expect(vistas.size).toBeGreaterThanOrEqual(etapas)
+  })
+
+  it('congela quando o vídeo pausa e retoma do mesmo ponto', () => {
+    const { result, rerender } = montar()
+    passar(1300)
+    const parou = result.current.etapa
+    expect(parou).toBeGreaterThan(0)
+    expect(parou).toBeLessThan(5)
+
+    rerender({ chave: 'a', etapas: 5, movimento: pausado })
+    passar(5000)
+    expect(result.current).toMatchObject({ etapa: parou, parado: true })
+
+    rerender({ chave: 'a', etapas: 5, movimento: tocando })
+    expect(result.current.etapa).toBe(parou)
+    passar(4000)
+    expect(result.current.etapa).toBe(5)
+  })
+
+  it('pular vai direto ao fim, e soltar o pulo não repete', () => {
+    const { result, rerender } = montar(5, { tocando: false, pular: true })
+    expect(result.current).toMatchObject({ etapa: 5, direto: true })
+    rerender({ chave: 'a', etapas: 5, movimento: tocando })
+    expect(result.current).toMatchObject({ etapa: 5, direto: true })
+  })
+
+  it('pular no meio da construção completa na hora', () => {
+    const { result, rerender } = montar()
+    passar(800)
+    rerender({ chave: 'a', etapas: 5, movimento: { tocando: true, pular: true } })
+    expect(result.current.etapa).toBe(5)
+  })
+
+  it('com movimento reduzido mostra o estado final, até no "Ver de novo"', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    const { result } = montar()
+    expect(result.current.etapa).toBe(5)
+    act(() => result.current.repetir())
+    expect(result.current.etapa).toBe(5)
+  })
+
+  it('recomeça quando a chave muda', () => {
+    const { result, rerender } = montar()
+    passar(4000)
+    rerender({ chave: 'b', etapas: 3, movimento: tocando })
+    expect(result.current).toMatchObject({ etapa: 0, direto: false })
+    passar(4000)
+    expect(result.current.etapa).toBe(3)
+  })
+
+  it('"Ver de novo" recomeça mesmo com o vídeo pausado e depois de um pulo', () => {
+    const { result } = montar(5, { tocando: false, pular: true })
+    act(() => result.current.repetir())
+    expect(result.current).toMatchObject({ etapa: 0, parado: false, direto: false })
+    passar(4000)
+    expect(result.current.etapa).toBe(5)
+  })
+
+  it('limpa os temporizadores ao desmontar', () => {
+    const { unmount } = montar()
+    expect(vi.getTimerCount()).toBe(1)
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})
