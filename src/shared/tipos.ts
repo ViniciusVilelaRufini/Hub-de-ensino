@@ -193,3 +193,6 @@ export type Diagrama = z.infer<typeof DiagramaSchema>
 export type FonteArtigo = z.infer<typeof FonteArtigoSchema>
 export type Cena = z.infer<typeof CenaSchema>
 export type Aula = z.infer<typeof AulaSchema>
+
+export const ProvedorSchema = z.enum(['claude', 'openai'])
+export type Provedor = z.infer<typeof ProvedorSchema>
