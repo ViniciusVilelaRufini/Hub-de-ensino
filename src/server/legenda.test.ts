@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import {
   YoutubeTranscriptDisabledError,
   YoutubeTranscriptNotAvailableError,
+  YoutubeTranscriptNotAvailableLanguageError,
   YoutubeTranscriptTooManyRequestError,
   YoutubeTranscriptVideoUnavailableError,
 } from 'youtube-transcript-plus'
@@ -45,6 +46,14 @@ describe('escolherIdioma', () => {
 })
 
 describe('lerLegenda', () => {
+  let aviso: MockInstance<typeof console.warn>
+  beforeEach(() => {
+    aviso = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    aviso.mockRestore()
+  })
+
   it('devolve a legenda no idioma escolhido, com tempos em segundos', async () => {
     const dep = falsas()
     const resultado = await lerLegenda(URL_VIDEO, dep)
@@ -106,6 +115,11 @@ describe('lerLegenda', () => {
       },
     })
     expect(await lerLegenda(URL_VIDEO, dep)).toEqual({ ok: false, erro: 'video-indisponivel' })
+    expect(aviso).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('aircAruvnKk'),
+      'TypeError',
+      'fetch failed',
+    )
   })
 
   it('lista vazia vira sem-legenda', async () => {
@@ -119,17 +133,48 @@ describe('lerLegenda', () => {
     expect(await lerLegenda(URL_VIDEO, dep)).toEqual({ ok: false, erro: 'sem-legenda' })
   })
 
+  const quebrar = (falha: unknown) => async () => {
+    throw falha
+  }
+
   it.each([
     ['limite de pedidos', new YoutubeTranscriptTooManyRequestError(), 'limite'],
     ['vídeo indisponível', new YoutubeTranscriptVideoUnavailableError('x'), 'video-indisponivel'],
     ['legenda desativada', new YoutubeTranscriptDisabledError('x'), 'sem-legenda'],
     ['legenda ausente', new YoutubeTranscriptNotAvailableError('x'), 'sem-legenda'],
-    ['falha desconhecida', new Error('rede'), 'sem-legenda'],
-  ])('erro da biblioteca: %s', async (_nome, falha, erro) => {
-    const quebrar = async () => {
-      throw falha
+  ])('erro esperado da biblioteca, sem registro: %s', async (_nome, falha, erro) => {
+    for (const dep of [falsas({ listarIdiomas: quebrar(falha) }), falsas({ buscar: quebrar(falha) })]) {
+      expect(await lerLegenda(URL_VIDEO, dep)).toEqual({ ok: false, erro })
     }
-    expect(await lerLegenda(URL_VIDEO, falsas({ listarIdiomas: quebrar }))).toEqual({ ok: false, erro })
-    expect(await lerLegenda(URL_VIDEO, falsas({ buscar: quebrar }))).toEqual({ ok: false, erro })
+    expect(aviso).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['falha de rede', new Error('rede'), 'Error', 'rede'],
+    ['erro de programação', new TypeError('x is not a function'), 'TypeError', 'x is not a function'],
+    ['idioma que sumiu', new YoutubeTranscriptNotAvailableLanguageError('pt', ['en'], 'x'), 'YoutubeTranscriptNotAvailableLanguageError', expect.any(String)],
+    ['valor que não é Error', 'quebrou', 'string', 'quebrou'],
+  ])('erro inesperado é registrado: %s', async (_nome, falha, nome, mensagem) => {
+    for (const dep of [falsas({ listarIdiomas: quebrar(falha) }), falsas({ buscar: quebrar(falha) })]) {
+      aviso.mockClear()
+      expect(await lerLegenda(URL_VIDEO, dep)).toEqual({ ok: false, erro: 'sem-legenda' })
+      expect(aviso).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('aircAruvnKk'),
+        nome,
+        mensagem,
+      )
+    }
+  })
+
+  it('registra também a falha ao tratar os trechos recebidos', async () => {
+    const dep = falsas({
+      buscar: async () => ({ titulo: 't', duracao: 1, segmentos: null as unknown as [] }),
+    })
+    expect(await lerLegenda(URL_VIDEO, dep)).toEqual({ ok: false, erro: 'sem-legenda' })
+    expect(aviso).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('aircAruvnKk'),
+      'TypeError',
+      expect.any(String),
+    )
   })
 })

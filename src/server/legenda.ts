@@ -1,6 +1,8 @@
 import {
   fetchTranscript,
   listLanguages,
+  YoutubeTranscriptDisabledError,
+  YoutubeTranscriptNotAvailableError,
   YoutubeTranscriptTooManyRequestError,
   YoutubeTranscriptVideoUnavailableError,
 } from 'youtube-transcript-plus'
@@ -65,7 +67,8 @@ export async function lerLegenda(
   let video: Awaited<ReturnType<DependenciasYoutube['oembed']>>
   try {
     video = await dep.oembed(`https://www.youtube.com/watch?v=${videoId}`)
-  } catch {
+  } catch (erro) {
+    registrar(videoId, erro)
     return falha('video-indisponivel')
   }
   if (video.status === 401) return falha('video-bloqueado')
@@ -97,12 +100,22 @@ export async function lerLegenda(
     if (erro instanceof YoutubeTranscriptTooManyRequestError) return falha('limite')
     if (erro instanceof YoutubeTranscriptVideoUnavailableError) return falha('video-indisponivel')
     // Qualquer outra falha leva ao mesmo caminho: pedir a transcrição colada.
+    const semLegenda =
+      erro instanceof YoutubeTranscriptDisabledError || erro instanceof YoutubeTranscriptNotAvailableError
+    if (!semLegenda) registrar(videoId, erro)
     return falha('sem-legenda')
   }
 }
 
 function falha(erro: ErroLegenda): { ok: false; erro: ErroLegenda } {
   return { ok: false, erro }
+}
+
+/** Falha inesperada: a pessoa vê só o código, a causa fica no terminal do servidor. */
+function registrar(videoId: string, erro: unknown): void {
+  const [nome, mensagem] =
+    erro instanceof Error ? [erro.name, erro.message] : [typeof erro, String(erro)]
+  console.warn(`Falha inesperada ao ler o vídeo ${videoId}:`, nome, mensagem)
 }
 
 // O YouTube codifica a legenda duas vezes e a biblioteca desfaz só uma.
