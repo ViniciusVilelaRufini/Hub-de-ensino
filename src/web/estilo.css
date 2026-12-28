@@ -96,6 +96,23 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 /* Sem os painéis ao lado, o vídeo fica com a largura que sobrou, até onde a altura deixa. */
 .separado .coluna-palco { max-width: max(520px, calc((100vh - var(--reservado)) * 16 / 9)); }
+/* Com os painéis em outra janela, o cabeçalho encolhe e os controles viram uma linha: a altura que sobra é do vídeo. */
+@media (min-width: 1100px) {
+  .separado .topo { flex-wrap: nowrap; gap: 0 14px; padding-block: 2px; }
+  .separado .topo .marca { min-height: 36px; }
+  .assistir.separado .topo h1 { flex: 1 1 0; min-width: 0; overflow: hidden; text-wrap: nowrap; text-overflow: ellipsis; font-size: 19px; }
+  .separado .topo .escolha { flex-wrap: nowrap; }
+  .separado .topo .escolha button { min-height: 32px; white-space: nowrap; }
+  .separado main { padding-block: 8px; }
+  .separado .coluna-palco { --reservado: 144px; }
+  .separado .controles { flex-direction: row; align-items: center; gap: 16px; padding-block: 8px; }
+  .separado .linha-controles { flex: 1; align-items: center; min-width: 0; }
+  .separado .tempo { white-space: nowrap; }
+  .separado .linha-estado { flex: none; flex-wrap: nowrap; margin: 0; padding: 0; border: 0; }
+  .separado .acoes { flex-wrap: nowrap; white-space: nowrap; }
+  /* A cena atual aparece nos painéis; aqui a linha continua só para o leitor de tela. */
+  .separado .linha-estado > [aria-live] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 /* A janela só de painéis. */
 .so-paineis main { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
 .so-paineis .paineis { flex: none; }
