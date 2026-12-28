@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk'
+import Anthropic, { type ClientOptions } from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 // O SDK não exporta este erro na raiz.
 import { WorkloadIdentityError } from '@anthropic-ai/sdk/lib/credentials/types'
@@ -8,14 +8,21 @@ import { INSTRUCOES, pedidoDaAula } from '../instrucoes'
 import { MODELO_CLAUDE } from './modelos'
 import { registrarFalha } from './registro'
 
-type CriarCliente = (opcoes?: { apiKey: string }) => Pick<Anthropic, 'beta' | 'models'>
+type CriarCliente = (opcoes: ClientOptions) => Pick<Anthropic, 'beta' | 'models'>
 
-const criarCliente: CriarCliente = (...opcoes) => new Anthropic(...opcoes)
+const criarCliente: CriarCliente = (opcoes) => new Anthropic(opcoes)
+
+/**
+ * Sem log, para `ANTHROPIC_LOG` não registrar a legenda. Com chave salva, o endereço é o oficial,
+ * para uma variável de ambiente não a mandar a outro lugar.
+ */
+const opcoesDoCliente = (chave: string | null): ClientOptions =>
+  chave === null ? { logLevel: 'off' } : { apiKey: chave, baseURL: 'https://api.anthropic.com', logLevel: 'off' }
 
 /** Confere o acesso sem gerar texto (e sem custo). */
 export async function testarClaude(chave: string | null, criar: CriarCliente = criarCliente): Promise<void> {
   try {
-    const cliente = chave === null ? criar() : criar({ apiKey: chave })
+    const cliente = criar(opcoesDoCliente(chave))
     await cliente.models.list({ limit: 1 }, { timeout: 10_000, maxRetries: 0 })
   } catch (erro) {
     registrar(erro)
@@ -30,7 +37,7 @@ export const chamarClaude =
     /** O uso já informado, para não sumir se o fluxo falhar no meio. */
     let parcial: UsoDoClaude | undefined
     try {
-      const cliente = chave === null ? criar() : criar({ apiKey: chave })
+      const cliente = criar(opcoesDoCliente(chave))
       // Sem o `parse` do SDK: ele interpretaria o texto antes de conferirmos o `stop_reason`.
       const { type, schema } = zodOutputFormat(AulaSchema)
       const fluxo = cliente.beta.messages.stream(
@@ -100,7 +107,10 @@ function tipoDoErro(erro: unknown): ErroIA {
   // Sem credencial, ou com o login vencido, o SDK falha antes de falar com a API.
   if (!(erro instanceof Anthropic.AnthropicError)) return 'indisponivel'
   if (/reach token endpoint/i.test(erro.message)) return 'indisponivel'
-  if (erro instanceof WorkloadIdentityError) return (erro.statusCode ?? 0) >= 500 ? 'indisponivel' : 'sem-acesso'
+  if (erro instanceof WorkloadIdentityError) {
+    if (erro.statusCode === 429) return 'limite'
+    return (erro.statusCode ?? 0) >= 500 ? 'indisponivel' : 'sem-acesso'
+  }
   if (erro instanceof Anthropic.CredentialsError) return 'sem-acesso'
   return /authentication|credential|oauth|profile/i.test(erro.message) ? 'sem-acesso' : 'indisponivel'
 }

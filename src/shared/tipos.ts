@@ -201,7 +201,14 @@ export type Etapa = 'assuntos' | 'diagramas'
 export type ErroIA = 'sem-acesso' | 'sem-credito' | 'limite' | 'recusada' | 'indisponivel' | 'resposta-invalida'
 
 /** O que o site sabe de uma conexão. A chave nunca sai do servidor: só os 4 últimos caracteres. */
-export type Conexao = { provedor: Provedor; modo: 'chave' | 'login'; final: string | null; ativa: boolean }
+export type Conexao = {
+  provedor: Provedor
+  modo: 'chave' | 'login'
+  final: string | null
+  ativa: boolean
+  /** Só no login: há uma chave nas variáveis do computador, e é a conta dela que paga. */
+  chaveNoAmbiente?: boolean
+}
 
 /** Tokens gastos numa geração, somando as tentativas. */
 export type Uso = { entrada: number; saida: number }

@@ -1,5 +1,5 @@
 // As rotas do hub. Escuta só este computador, e só atende o próprio site.
-import express, { type ErrorRequestHandler, type Request, type Response } from 'express'
+import express, { type ErrorRequestHandler, type Request, type RequestHandler, type Response } from 'express'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -99,6 +99,11 @@ export function criarApp(dep: Dependencias = {}) {
   })
   app.use(express.json({ limit: '2mb' }))
 
+  // Gastar ou mexer nas conexões exige a origem do site: o navegador sempre a envia num POST.
+  // Fica na rota, para valer com qualquer grafia do caminho que o Express aceite.
+  const soDoSite: RequestHandler = (req, res, next) =>
+    req.headers.origin === undefined ? recusar(res, 403, 'origem-recusada') : next()
+
   const campos = (req: Request): Record<string, unknown> => (req.body ?? {}) as Record<string, unknown>
 
   app.post('/api/legenda', async (req, res) => {
@@ -119,7 +124,7 @@ export function criarApp(dep: Dependencias = {}) {
     res.json({ ok: true, valor: legenda })
   })
 
-  app.post('/api/aula', async (req, res) => {
+  app.post('/api/aula', soDoSite, async (req, res) => {
     const lida = LegendaSchema.safeParse(campos(req).legenda)
     if (!lida.success || lida.data.falas.length === 0) return recusar(res, 400, 'legenda-invalida')
     if (longa(lida.data)) return recusar(res, 413, 'legenda-longa')
@@ -158,7 +163,7 @@ export function criarApp(dep: Dependencias = {}) {
     res.json(await conexoes.listar())
   })
 
-  app.post('/api/conexoes/:acao', async (req, res, next) => {
+  app.post('/api/conexoes/:acao', soDoSite, async (req, res, next) => {
     const { acao } = req.params
     const { provedor: bruto, chave } = campos(req)
     const provedor = ProvedorSchema.safeParse(bruto)

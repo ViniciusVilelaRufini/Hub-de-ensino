@@ -1,4 +1,4 @@
-import OpenAI from 'openai'
+import OpenAI, { type ClientOptions } from 'openai'
 import { zodTextFormat } from 'openai/helpers/zod'
 import { AulaSchema } from '../../shared/tipos'
 import { FalhaIA, type ChamarIA, type ErroIA, type Uso } from '../gerar'
@@ -12,9 +12,12 @@ export type OpcoesOpenAI = {
   limiteDeSaida?: number | null
 }
 
-type CriarCliente = (opcoes: { apiKey: string }) => Pick<OpenAI, 'responses' | 'models'>
+type CriarCliente = (opcoes: ClientOptions) => Pick<OpenAI, 'responses' | 'models'>
 
 const criarCliente: CriarCliente = (opcoes) => new OpenAI(opcoes)
+
+/** Endereço oficial e sem log: variável de ambiente não desvia a chave nem registra a legenda. */
+const opcoesDoCliente = (apiKey: string): ClientOptions => ({ apiKey, baseURL: 'https://api.openai.com/v1', logLevel: 'off' })
 
 /** O formato da aula sem o interpretador do SDK: quem confere a resposta é `gerarAula`. */
 export function formatoDaAula() {
@@ -25,7 +28,7 @@ export function formatoDaAula() {
 /** Confere o acesso sem gerar texto (e sem custo). */
 export async function testarOpenAI(chave: string, criar: CriarCliente = criarCliente): Promise<void> {
   try {
-    await criar({ apiKey: chave }).models.list({ timeout: 10_000, maxRetries: 0 })
+    await criar(opcoesDoCliente(chave)).models.list({ timeout: 10_000, maxRetries: 0 })
   } catch (erro) {
     registrar(erro)
     throw new FalhaIA(tipoDoErro(erro))
@@ -37,7 +40,7 @@ export const chamarOpenAI =
   async (l, aoReceber, correcao, sinal) => {
     const { modelo = MODELO_OPENAI, limiteDeSaida = 64000 } = opcoes
     try {
-      const eventos = await criar({ apiKey: chave }).responses.create(
+      const eventos = await criar(opcoesDoCliente(chave)).responses.create(
         {
           model: modelo,
           instructions: INSTRUCOES,

@@ -1,7 +1,7 @@
 // As conexões com a IA, guardadas num arquivo no perfil da pessoa, fora do projeto.
 // A chave fica só no servidor: nada daqui a devolve, e nenhuma mensagem de erro a repete.
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -84,6 +84,9 @@ export function criarConexoes(
   /** Grava num arquivo à parte e troca de uma vez, para nunca ficar pela metade. */
   async function gravar(dados: Arquivo): Promise<void> {
     await mkdir(pasta, { recursive: true, mode: 0o700 })
+    // Um provisório que sobrou de uma queda ainda tem a chave.
+    for (const nome of await readdir(pasta))
+      if (nome.startsWith('conexoes.json.') && nome.endsWith('.tmp')) await rm(join(pasta, nome), { force: true })
     const provisorio = `${caminho}.${randomUUID()}.tmp`
     try {
       await writeFile(provisorio, JSON.stringify(dados), { mode: 0o600, flag: 'wx' })
@@ -113,7 +116,11 @@ export function criarConexoes(
         const guardada = dados[provedor]
         if (!guardada) return []
         const final = guardada.modo === 'chave' ? guardada.chave.slice(-4) : null
-        return [{ provedor, modo: guardada.modo, final, ativa: dados.ativa === provedor }]
+        const conexao: Conexao = { provedor, modo: guardada.modo, final, ativa: dados.ativa === provedor }
+        // No login, o SDK prefere a chave do ambiente. Só avisamos que ela existe, nunca o valor.
+        if (guardada.modo === 'login' && (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN))
+          conexao.chaveNoAmbiente = true
+        return [conexao]
       })
     },
 

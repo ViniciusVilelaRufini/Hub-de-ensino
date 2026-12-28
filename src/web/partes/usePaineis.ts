@@ -7,8 +7,15 @@ import { emMinutos } from './tempo'
 export function usePaineis(aula: Aula, t: number, nivel: Nivel, tocando: boolean) {
   const [fixada, setFixada] = useState<string | null>(null)
   const [outroDe, setOutroDe] = useState<string | null>(null)
-  /** Onde o último salto parou: enquanto for a mesma cena, nada é reconstruído. */
-  const [salto, setSalto] = useState<{ base: string | null; visivel: string | null } | null>(null)
+  const pontoEm = (para: number, n: Nivel, presaEm: string | null) => ({
+    base: situacaoEm(aula, para, n).cena?.id ?? null,
+    visivel: cenaVisivel(aula, para, n, presaEm)?.id ?? null,
+  })
+  /**
+   * Onde o último salto parou: enquanto for a mesma cena, nada é reconstruído.
+   * Abrir no meio do vídeo é um salto.
+   */
+  const [salto, setSalto] = useState(() => (t > 0 ? pontoEm(t, nivel, null) : null))
   const [saltos, setSaltos] = useState(0)
 
   const situacao = situacaoEm(aula, t, nivel)
@@ -20,7 +27,7 @@ export function usePaineis(aula: Aula, t: number, nivel: Nivel, tocando: boolean
   /** Salto de tempo ou troca de nível: os painéis mostram direto o estado final. */
   const saltar = (para: number, n: Nivel = nivel, presaEm: string | null = fixada) => {
     setSaltos(saltos + 1)
-    setSalto({ base: situacaoEm(aula, para, n).cena?.id ?? null, visivel: cenaVisivel(aula, para, n, presaEm)?.id ?? null })
+    setSalto(pontoEm(para, n, presaEm))
   }
 
   const aviso = presa

@@ -88,17 +88,22 @@ const resumirErros = (erros: string[]) =>
 /** Segundos de folga para uma cena começar fora das marcas da legenda. */
 const FOLGA = 5
 
+/** Sem a duração, o quanto uma cena pode passar da última marca: a última fala ainda está sendo dita. */
+const FOLGA_DO_FIM = 60
+
 /** Cenas que começam onde a legenda não chega; vale mesmo sem a duração do vídeo. */
 function foraDaLegenda(cenas: Aula['cenas'], l: Legenda): string[] {
   const marcas = l.falas.flatMap((f) => (f.inicio === null ? [] : [f.inicio]))
   if (marcas.length === 0) return []
   const primeira = Math.min(...marcas)
   const ultima = Math.max(...marcas)
-  return cenas.flatMap(({ id, inicio }) =>
-    inicio !== null && (inicio < primeira - FOLGA || inicio > ultima + FOLGA)
-      ? [`cena "${id.slice(0, 40)}": começa em ${inicio} s, fora da legenda, que vai de ${primeira} s a ${ultima} s`]
-      : [],
-  )
+  const legenda = `fora da legenda, que vai de ${primeira} s a ${ultima} s`
+  return cenas.flatMap(({ id, inicio, fim }) => {
+    const nome = `cena "${id.slice(0, 40)}"`
+    if (inicio !== null && (inicio < primeira - FOLGA || inicio > ultima + FOLGA)) return [`${nome}: começa em ${inicio} s, ${legenda}`]
+    if (l.duracao === null && fim !== null && fim > ultima + FOLGA_DO_FIM) return [`${nome}: termina em ${fim} s, ${legenda}`]
+    return []
+  })
 }
 
 function conferir({ stopReason, texto }: RespostaIA, l: Legenda): Resultado<Aula, string[]> {

@@ -66,7 +66,8 @@ describe('chamarClaude', () => {
     const { criar, pedidos, opcoes } = falso()
     const trechos: string[] = []
     const r = await chamarClaude('sk-ant-teste', criar)(legenda, (t) => trechos.push(t))
-    expect(opcoes).toEqual([[{ apiKey: 'sk-ant-teste' }]])
+    // Endereço e registro explícitos: variável de ambiente não desvia a chave nem liga o log com a legenda.
+    expect(opcoes).toEqual([[{ apiKey: 'sk-ant-teste', baseURL: 'https://api.anthropic.com', logLevel: 'off' }]])
     expect(pedidos[0]).toMatchObject({
       model: 'claude-opus-5-6',
       max_tokens: 64000,
@@ -91,10 +92,10 @@ describe('chamarClaude', () => {
     expect(opcoesDoPedido).toEqual([{ signal }])
   })
 
-  it('sem chave, usa o cliente sem argumentos', async () => {
+  it('sem chave, deixa o SDK achar a credencial, sem log', async () => {
     const { criar, opcoes } = falso()
     await chamarClaude(null, criar)(legenda, () => {})
-    expect(opcoes).toEqual([[]])
+    expect(opcoes).toEqual([[{ logLevel: 'off' }]])
   })
 
   it('junta só os blocos de texto: na troca de modelo, o segundo continua o que o primeiro escreveu', async () => {
@@ -150,6 +151,7 @@ describe('login do computador vencido ou revogado', () => {
     ['outro erro do SDK sobre OAuth', new Anthropic.AnthropicError('User OAuth refresh failed (HTTP 400)'), 'sem-acesso'],
     ['sem chegar ao servidor de login', new WorkloadIdentityError('User OAuth refresh failed to reach token endpoint: x'), 'indisponivel'],
     ['troca de token sem rede', new WorkloadIdentityError('Failed to reach token endpoint https://x: y'), 'indisponivel'],
+    ['login com pedidos demais', new WorkloadIdentityError('User OAuth refresh failed (HTTP 429)', 429), 'limite'],
     ['servidor de login fora do ar', new WorkloadIdentityError('User OAuth refresh failed (HTTP 503)', 503), 'indisponivel'],
     ['fluxo cortado', new Anthropic.AnthropicError('stream ended without producing a Message with role=assistant'), 'indisponivel'],
   ])('%s, na aula e no teste', async (_, falha, tipo) => {
@@ -185,7 +187,8 @@ describe('testarClaude', () => {
     const criar = (...a: unknown[]) => (opcoes.push(a), { models: { list } }) as never
     await testarClaude('sk-ant-teste', criar)
     await testarClaude(null, criar)
-    expect(opcoes).toEqual([[{ apiKey: 'sk-ant-teste' }], []])
+    const semLog = { logLevel: 'off' }
+    expect(opcoes).toEqual([[{ apiKey: 'sk-ant-teste', baseURL: 'https://api.anthropic.com', ...semLog }], [semLog]])
     expect(list).toHaveBeenCalledWith({ limit: 1 }, { timeout: 10_000, maxRetries: 0 })
   })
 

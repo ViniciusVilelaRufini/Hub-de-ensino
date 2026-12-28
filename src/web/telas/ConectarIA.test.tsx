@@ -152,6 +152,12 @@ describe('Conectar IA', () => {
     expect(cartao(LOGIN).queryByRole('alert')).toBeNull()
   })
 
+  it('login com chave nas variáveis do computador avisa para onde vai o uso', async () => {
+    lista = [{ ...login, chaveNoAmbiente: true }]
+    abrir()
+    expect(await cartao(LOGIN).findByText(/o uso vai para a conta dessa chave/)).toBeTruthy()
+  })
+
   it('volta ao vídeo escolhido, com as escolhas, depois de conectar', async () => {
     abrir(`/conectar?voltar=${encodeURIComponent('/preparar/aircAruvnKk?nivel=estudante&momento=no-final')}`)
     expect(screen.queryByRole('button', { name: 'Preparar o vídeo escolhido' })).toBeNull()

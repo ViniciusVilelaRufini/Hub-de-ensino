@@ -50,7 +50,7 @@ async function abrir(dep: Dependencias = {}) {
 }
 
 type Resposta = { status: number; cabecalhos: IncomingHttpHeaders; texto: string }
-function pedir(caminho: string, opcoes: { metodo?: string; corpo?: unknown; cabecalhos?: Record<string, string> } = {}) {
+function pedir(caminho: string, opcoes: { metodo?: string; corpo?: unknown; cabecalhos?: Record<string, string>; semOrigem?: boolean } = {}) {
   const corpo = opcoes.corpo === undefined ? undefined : typeof opcoes.corpo === 'string' ? opcoes.corpo : JSON.stringify(opcoes.corpo)
   let pedido!: ReturnType<typeof request>
   const resposta = new Promise<Resposta>((pronto, falhou) => {
@@ -60,7 +60,11 @@ function pedir(caminho: string, opcoes: { metodo?: string; corpo?: unknown; cabe
         port: porta,
         path: caminho,
         method: opcoes.metodo ?? (corpo === undefined ? 'GET' : 'POST'),
-        headers: { ...(corpo === undefined ? {} : { 'content-type': 'application/json' }), ...opcoes.cabecalhos },
+        // Como o navegador: todo pedido com corpo leva a origem do site.
+        headers: {
+          ...(corpo === undefined ? {} : { 'content-type': 'application/json', ...(opcoes.semOrigem ? {} : { origin: 'http://localhost:5173' }) }),
+          ...opcoes.cabecalhos,
+        },
       },
       (r) => {
         let texto = ''
@@ -114,6 +118,15 @@ describe('quem pode pedir', () => {
       expect(r.status).toBe(200)
       expect(Object.keys(r.cabecalhos).filter((c) => c.startsWith('access-control'))).toEqual([])
     }
+  })
+
+  it.each(['/api/aula', '/API/Aula/', '/api/conexoes/remover', '/api/conexoes/chave'])('POST %s sem Origin: 403', async (caminho) => {
+    const gerarAula = vi.fn()
+    await abrir({ gerarAula })
+    expect((await pedir(caminho, { corpo: { legenda, provedor: 'claude' }, semOrigem: true })).status).toBe(403)
+    expect(conexoes.chamarAtiva).not.toHaveBeenCalled()
+    // Ler o estado continua valendo sem Origin.
+    expect((await pedir('/api/conexoes')).status).toBe(200)
   })
 
   it('pedido que muda algo precisa ser JSON', async () => {
@@ -223,9 +236,37 @@ describe('/api/aula', () => {
 
   it('erro inesperado vira indisponivel, sem registrar a mensagem', async () => {
     const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await abrir({ gerarAula: async () => Promise.reject(new FalhaIA('limite')) })
+    await abrir({ gerarAula: vi.fn(async () => Promise.reject(new TypeError(`SEGREDO ${CHAVE}`))) })
     expect(await linhas(pedir('/api/aula', { corpo: { legenda } }))).toEqual([{ erro: 'indisponivel' }])
+    expect(aviso.mock.calls.flat().join(' ')).toContain('TypeError')
     expect(aviso.mock.calls.flat().join(' ')).not.toContain('SEGREDO')
+  })
+
+  it('rota que quebra responde 500 sem repetir nem registrar a mensagem', async () => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(conexoes, 'listar').mockRejectedValue(new TypeError(`SEGREDO ${CHAVE}`))
+    await abrir()
+    const r = await pedir('/api/conexoes')
+    expect([r.status, JSON.parse(r.texto).erro]).toEqual([500, 'falha'])
+    expect(aviso.mock.calls.flat().join(' ')).toContain('TypeError')
+    expect(r.texto + aviso.mock.calls.flat().join(' ')).not.toContain('SEGREDO')
+  })
+
+  it('quem sai enquanto a conexão ainda é lida não chama a IA', async () => {
+    let entregar!: (c: Chamador) => void
+    const lida = new Promise<Chamador>((r) => (entregar = r))
+    vi.mocked(conexoes.chamarAtiva).mockReturnValue(lida)
+    const gerarAula = vi.fn()
+    await abrir({ gerarAula })
+    const pedido = pedir('/api/aula', { corpo: { legenda } })
+    pedido.catch(() => {})
+    await vi.waitFor(() => expect(conexoes.chamarAtiva).toHaveBeenCalled())
+    pedido.desistir()
+    await vi.waitFor(async () => expect(await new Promise((r) => servidor.getConnections((_, n) => r(n)))).toBe(0))
+    entregar(chamador)
+    await lida
+    await new Promise((r) => setImmediate(r))
+    expect(gerarAula).not.toHaveBeenCalled()
   })
 
   it('a mesma aula pedida duas vezes ao mesmo tempo chama a IA uma vez', async () => {

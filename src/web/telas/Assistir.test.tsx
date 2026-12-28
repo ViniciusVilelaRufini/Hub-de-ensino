@@ -147,6 +147,41 @@ describe('Assistir', () => {
     expect(container.querySelector('.parte.espera')).toBeNull()
   })
 
+  describe('abrir no meio, com o vídeo parado, mostra o estado final', () => {
+    const esperando = () => document.querySelectorAll('.parte.espera, .mapa .brota').length
+
+    it.each([
+      ['de onde parou', { parouEm: fv!.inicio! + 5 }, ''],
+      ['por ?t=', {}, `?t=${fv!.inicio! + 5}`],
+    ])('%s; "Ver de novo" ainda repete', (_, mudancas, busca) => {
+      abrir(mudancas, busca)
+      expect(screen.getAllByRole('figure').length).toBeGreaterThan(0)
+      expect(esperando()).toBe(0)
+      fireEvent.click(screen.getByRole('button', { name: 'Ver de novo' }))
+      expect(esperando()).toBeGreaterThan(0)
+      passar(4000)
+      expect(esperando()).toBe(0)
+    })
+
+    it.each([
+      ['"No final" para "Ao vivo"', 'No final', 'Ao vivo'],
+      ['o mapa completo', 'Resumo e mapa completo', 'Voltar aos painéis'],
+    ])('voltando de %s', (_, ir, voltar) => {
+      abrir()
+      noSegundo(fv!.inicio! - 2)
+      clicar(ir)
+      // O vídeo segue normalmente até a cena seguinte: não é um salto.
+      for (let i = 0; i < 16; i++) {
+        agora += 0.25
+        passar(250)
+      }
+      estado('pausado')
+      clicar(voltar)
+      expect(screen.getAllByRole('figure').length).toBeGreaterThan(0)
+      expect(esperando()).toBe(0)
+    })
+  })
+
   it('"No final" esconde os painéis; o fim mostra o resumo e o mapa completo', () => {
     abrir()
     noSegundo(140)

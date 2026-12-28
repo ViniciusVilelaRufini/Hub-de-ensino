@@ -243,7 +243,11 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
                   Salvar momento
                 </button>
                 {!fim && !semTempos && !semCenas && (
-                  <button type="button" className="botao-leve" onClick={() => setRevendo(!revendo)}>
+                  <button type="button" className="botao-leve" onClick={() => {
+                    setRevendo(!revendo)
+                    // Na volta, os painéis aparecem prontos.
+                    paineis.saltar(t)
+                  }}>
                     {revendo ? 'Voltar aos painéis' : 'Resumo e mapa completo'}
                   </button>
                 )}

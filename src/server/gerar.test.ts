@@ -135,6 +135,20 @@ describe('gerarAula', () => {
     expect(correcoes[1]).toMatch(mensagem)
   })
 
+  it.each([
+    ['muito depois da última marca é recusado', 600, false],
+    ['logo depois da última marca vale', 40, true],
+  ])('sem duração, o fim de cena %s', async (_, sobra, vale) => {
+    const primeira = aulaParada.cenas[0]!.inicio!
+    const ultima = aulaParada.cenas.at(-1)!.inicio!
+    const curta = { ...legenda, duracao: null, falas: [{ inicio: primeira, texto: 'a' }, { inicio: ultima, texto: 'b' }] }
+    const cenas = aulaParada.cenas.map((c, i) => (i === aulaParada.cenas.length - 1 ? { ...c, fim: ultima + sobra } : c))
+    const uma = resposta({ texto: JSON.stringify({ ...aulaParada, cenas }) })
+    const { chamar, correcoes } = emSequencia(uma, uma)
+    expect((await gerarAula(curta, () => {}, chamar)).ok).toBe(vale)
+    if (!vale) expect(correcoes[1]).toMatch(/termina em .*fora da legenda/)
+  })
+
   it('5 segundos de folga nas pontas da legenda', async () => {
     const primeira = aulaParada.cenas[0]!.inicio!
     const ultima = aulaParada.cenas.at(-1)!.inicio!

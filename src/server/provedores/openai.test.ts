@@ -49,7 +49,7 @@ describe('chamarOpenAI', () => {
     const { criar, pedidos, opcoes } = falso()
     const trechos: string[] = []
     const r = await chamarOpenAI('sk-teste', {}, criar)(legenda, (t) => trechos.push(t))
-    expect(opcoes).toEqual([{ apiKey: 'sk-teste' }])
+    expect(opcoes).toEqual([{ apiKey: 'sk-teste', baseURL: 'https://api.openai.com/v1', logLevel: 'off' }])
     expect(pedidos[0]).toMatchObject({
       model: 'gpt-6.3-astra',
       stream: true,

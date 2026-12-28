@@ -5,6 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChaveInvalida, criarConexoes } from './conexoes'
 import { FalhaIA } from './gerar'
 
+/** Liga uma falha de leitura que não é "arquivo não existe". */
+const falha = vi.hoisted(() => ({ leitura: false }))
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof import('node:fs/promises')>()
+  const readFile = (...args: Parameters<typeof real.readFile>) =>
+    falha.leitura ? Promise.reject(Object.assign(new Error('sem permissão'), { code: 'EACCES' })) : real.readFile(...args)
+  return { ...real, default: real, readFile }
+})
+
 const CLAUDE = 'sk-ant-api03-SEGREDO-claude-AAAA'
 const OPENAI = 'sk-proj-SEGREDO-openai-BBBB'
 
@@ -38,6 +47,40 @@ describe('conexoes', () => {
     expect(JSON.stringify(lista)).not.toContain('SEGREDO')
     expect(await arquivo()).toContain(CLAUDE)
     expect(await readdir(pasta)).toEqual(['conexoes.json'])
+  })
+
+  it('falha de leitura nunca sobrescreve o arquivo', async () => {
+    await nova().salvarChave('claude', CLAUDE)
+    const antes = await arquivo()
+    falha.leitura = true
+    await expect(nova().salvarChave('openai', OPENAI)).rejects.toThrow('sem permissão')
+    await expect(nova().remover('claude')).rejects.toThrow('sem permissão')
+    await expect(nova().listar()).rejects.toThrow('sem permissão')
+    falha.leitura = false
+    expect(await arquivo()).toBe(antes)
+  })
+
+  it.each(['salvar', 'remover'])('ao %s, apaga provisórios que sobraram com a chave', async (acao) => {
+    await nova().salvarChave('claude', CLAUDE)
+    await writeFile(join(pasta, 'conexoes.json.abc.tmp'), CLAUDE)
+    if (acao === 'salvar') await nova().salvarChave('openai', OPENAI)
+    else await nova().remover('claude')
+    expect(await readdir(pasta)).toEqual(['conexoes.json'])
+  })
+
+  it('no login, diz se há chave nas variáveis do computador, sem o valor', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', '')
+    vi.stubEnv('ANTHROPIC_AUTH_TOKEN', '')
+    await nova().usarLogin('claude')
+    expect((await nova().listar())[0]).not.toHaveProperty('chaveNoAmbiente')
+    for (const nome of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN']) {
+      vi.stubEnv(nome, CLAUDE)
+      const lista = await nova().listar()
+      expect(lista[0]).toMatchObject({ modo: 'login', chaveNoAmbiente: true })
+      expect(JSON.stringify(lista)).not.toContain('SEGREDO')
+      vi.stubEnv(nome, '')
+    }
+    vi.unstubAllEnvs()
   })
 
   it('gravações ao mesmo tempo não se apagam', async () => {

@@ -97,6 +97,12 @@ export function ConectarIA({ busca }: { busca: string }) {
       <section className="cartao-de-conexao surge" aria-labelledby={`conexao-${lugar}`}>
         <h2 id={`conexao-${lugar}`}>{titulo}</h2>
         {corpo}
+        {conexao?.chaveNoAmbiente && (
+          <p>
+            Há uma chave de API nas variáveis deste computador (ANTHROPIC_API_KEY ou ANTHROPIC_AUTH_TOKEN): o uso vai para a conta
+            dessa chave.
+          </p>
+        )}
         {conexao && (
           <div className="conexao-guardada">
             <p>
