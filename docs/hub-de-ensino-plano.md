@@ -22,6 +22,7 @@
 - Legenda é conteúdo não confiável: vai para a IA como dado, sem ferramentas, e nunca é exibida como HTML.
 - Toda tela segue o padrão visual de `design/`. Tela nova sem desenho próprio reutiliza as cores, fontes, cartões e botões das existentes, sem criar outro estilo.
 - Duas IAs, à escolha da pessoa: Claude (`claude-opus-5-6`, que exige retenção de dados por 30 dias) e OpenAI (modelo principal da documentação oficial no dia da construção).
+- Diagramas, mapa, explicações e anotações são animados conforme a seção "Animações" da especificação: construção por partes em até 4 s, só `transform`, `opacity` e traço de SVG, pausa junto com o vídeo, "Ver de novo" e estado final com `prefers-reduced-motion`.
 - Testes automáticos nunca chamam a IA nem o YouTube.
 - Construção contínua (pedido do usuário em 28/12/2026): não parar entre tarefas. A Tarefa 4 só é executada com os links e o ok do usuário para o gasto; enquanto isso, as Tarefas 5 a 12 seguem com as aulas de exemplo.
 - Toda tarefa que entrega tela ou rota (5, 7 a 12) também é testada no site aberto em `127.0.0.1`, com o Playwright: cada função nova, erros do console, teclado e as larguras 1280 e 1920. Nenhum desses testes gera aula com a IA paga.
@@ -301,8 +302,10 @@ expect(cenaVisivel(aulaParada, 230, 'curioso', 'massagem')?.id).toBe('fv')
 ```ts
 <Explicacao cena={Cena} nivel={Nivel} glossario={Aula['glossario']} outroJeito={boolean} aoTrocarJeito={() => void} tamanho="medio" | "grande" />
 function marcarTermos(texto: string, glossario: Aula['glossario']): (string | { termo: string; significado: string })[]
-<DiagramaView diagrama={Diagrama | null} />
-<Mapa aula={Aula} nivel={Nivel} cenaAtualId={string | null} ate={number | null} />  // ate = tempo; null = mapa completo
+type Movimento = { tocando: boolean; pular: boolean }   // pular = mostrar já o estado final
+function useConstrucao(chave: string, etapas: number, m: Movimento): { etapa: number; repetir: () => void }   // src/web/partes/construcao.ts; no máximo 4 s
+<DiagramaView diagrama={Diagrama | null} movimento={Movimento} />
+<Mapa aula={Aula} nivel={Nivel} cenaAtualId={string | null} ate={number | null} movimento={Movimento} />  // ate = tempo; null = mapa completo
 function raizes(d: DiagramaFuncao): number[]
 ```
 
@@ -314,6 +317,8 @@ function raizes(d: DiagramaFuncao): number[]
   - item do mapa surge quando sua cena começa e some ao voltar o vídeo; itens de Estudante não aparecem no Curioso;
   - texto com `<img onerror>` aparece como texto;
   - `marcarTermos` ignora maiúsculas, prefere o termo mais longo, marca só palavras inteiras (com acentos) e só a primeira ocorrência;
+  - `useConstrucao`, com relógio falso: avança por etapas e termina em até 4 s; `tocando: false` congela e retoma do mesmo ponto; `pular` e movimento reduzido vão direto à última etapa; trocar `chave` recomeça; `repetir` recomeça mesmo com o vídeo pausado; desmontar limpa os temporizadores;
+  - todo o texto do diagrama está acessível desde o início, mesmo com a animação em andamento;
   - termo abre com clique e Enter e fecha com Esc; "Não entendi" troca o texto e vira "Ver explicação original".
 - [ ] **Step 2:** Rodar `npm test -- partes`. Esperado: falha.
 - [ ] **Step 3:** Implementar em SVG e React, a partir de `Explicacao`, `Diagrama` e `Mapa` do design. Textos longos quebram linha sem sair da caixa.
@@ -332,7 +337,7 @@ type ControlePlayer = { tempo(): number; duracao(): number; irPara(s: number): v
 <Player videoId inicio aoPronto={(c: ControlePlayer) => void} aoEstado={(e: 'tocando' | 'pausado' | 'fim') => void} aoErro={(codigo: number) => void} />
 ```
 
-- [ ] **Step 1:** Escrever os testes com player falso: a cena muda conforme o tempo, inclusive ao voltar; marcador de cena chama `irPara`; Fixar segura a cena; trecho quieto mostra o aviso do design; No final esconde os painéis; o fim oferece a revisão; erros 101 e 150 mostram vídeo bloqueado; erro 100, vídeo indisponível; ao sair, `parouEm` é salvo; `?t=` tem prioridade sobre `parouEm`; "Não entendi" fixa a cena; "Salvar momento" guarda tempo e cena sem pausar e permite anotação.
+- [ ] **Step 1:** Escrever os testes com player falso: a cena muda conforme o tempo, inclusive ao voltar; marcador de cena chama `irPara`; Fixar segura a cena; trecho quieto mostra o aviso do design; No final esconde os painéis; o fim oferece a revisão; erros 101 e 150 mostram vídeo bloqueado; erro 100, vídeo indisponível; ao sair, `parouEm` é salvo; `?t=` tem prioridade sobre `parouEm`; "Não entendi" fixa a cena; "Salvar momento" guarda tempo e cena sem pausar e permite anotação, com a animação da especificação; pausar congela as construções e pular no vídeo mostra o estado final.
 - [ ] **Step 2:** Rodar `npm test -- Assistir`. Esperado: falha.
 - [ ] **Step 3:** Implementar conforme `design/Assistir.dc.html`. Ler o tempo a cada 250 ms. Informar `origin` ao player. Salvar o ponto a cada 5 segundos e ao sair.
 - [ ] **Step 4:** Rodar `npm test` e testar um vídeo real. Esperado: o painel troca em até 1 segundo ao tocar, pular e voltar.

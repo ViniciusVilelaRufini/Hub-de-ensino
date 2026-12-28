@@ -131,6 +131,18 @@ Configurações, primeiro uso, busca por assunto, trilhas, prévia da aula, paus
 ## Padrão visual (reforçado em 28/12/2026)
 Todas as telas seguem o design feito pelo usuário, guardado em `design/`: cores, fontes, fundo pontilhado, separadores tracejados, sombras sólidas deslocadas, botões e cartões. Telas novas sem desenho próprio reutilizam esses mesmos elementos, sem criar outro estilo. Se o usuário desenhar uma delas, vale o desenho dele. Os defeitos de funcionamento já listados não são copiados.
 
+## Animações (pedido em 28/12/2026)
+Todo diagrama, mapa, explicação e anotação aparece com animação, no ritmo do vídeo.
+
+- **Diagramas:** constroem-se por partes. O traçado do ECG corre como em um monitor; a curva da função é desenhada e as raízes surgem depois; passos, comparação, conta, partes e linha do tempo entram um a um.
+- **Mapa mental:** os ramos crescem a partir do centro, e o item da cena atual se destaca.
+- **Anotações e momentos salvos:** o cartão surge com o texto se escrevendo e um traço de caneta; ao salvar, vai para o seu lugar.
+- **Explicação:** troca suave entre cenas e no "Não entendi".
+- Pausar o vídeo congela a animação; retomar continua. Pular no vídeo mostra logo o estado final da cena, sem repetir tudo.
+- Há "Ver de novo" em cada diagrama.
+- A construção termina em até 4 segundos e o conteúdo fica legível durante ela. Nada pisca nem se move sem parar, exceto o ECG. O movimento nunca atrasa o vídeo.
+- Com `prefers-reduced-motion`, aparece o estado final, sem movimento.
+
 ## Regras de conteúdo
 
 - Painéis sempre em português, mesmo com legenda em outro idioma. **(proposta)**
