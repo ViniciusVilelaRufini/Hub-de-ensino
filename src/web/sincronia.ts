@@ -29,8 +29,16 @@ export function situacaoEm(aula: Aula, t: number, nivel: Nivel): Situacao {
   }
 }
 
-/** A cena fixada, se o nível atual a mostra; senão, a do momento. */
+/**
+ * A cena fixada, se o nível atual a mostra; senão, a do momento. Com uma fixada
+ * escondida pelo nível e antes da primeira cena, a anterior visível ou a primeira.
+ */
 export function cenaVisivel(aula: Aula, t: number, nivel: Nivel, fixadaId: string | null): Cena | null {
-  const fixada = cenasDoNivel(aula, nivel).find((cena) => cena.id === fixadaId)
-  return fixada ?? situacaoEm(aula, t, nivel).cena
+  const visiveis = cenasDoNivel(aula, nivel)
+  const fixada = visiveis.find((cena) => cena.id === fixadaId)
+  if (fixada) return fixada
+  const doMomento = situacaoEm(aula, t, nivel).cena
+  const escondida = aula.cenas.findIndex((cena) => cena.id === fixadaId)
+  if (doMomento || escondida < 0) return doMomento
+  return visiveis.findLast((cena) => aula.cenas.indexOf(cena) < escondida) ?? visiveis[0] ?? null
 }

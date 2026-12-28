@@ -1,0 +1,269 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { videoPronto } from '../../shared/aulaPronta'
+import { aulaParada } from '../../shared/exemplos'
+import { guardados, type Guardado } from '../guardados'
+import type { PropsDoPlayer } from '../partes/Player'
+import { Assistir } from './Assistir'
+
+const ID = 'abcdefghijk'
+const [, fv, massagem] = aulaParada.cenas
+
+let agora = 0
+let player: PropsDoPlayer
+let montagens = 0
+const controle = {
+  tempo: () => agora,
+  duracao: () => 522,
+  irPara: vi.fn((s: number) => void (agora = s)),
+  tocar: vi.fn(() => player.aoEstado('tocando')),
+  pausar: vi.fn(() => player.aoEstado('pausado')),
+}
+function PlayerFalso(props: PropsDoPlayer) {
+  player = props
+  return (
+    <div data-testid="player" ref={(el) => void (el && montagens++)} />
+  )
+}
+
+const registro = (mudancas: Partial<Guardado> = {}): Guardado => ({
+  legenda: { videoId: ID, titulo: 'Parada no pronto-socorro', duracao: 522, idioma: 'pt', temTempos: true, falas: [] },
+  aula: aulaParada,
+  nivel: 'curioso',
+  momento: 'ao-vivo',
+  parouEm: 0,
+  terminou: false,
+  respostas: {},
+  momentos: [],
+  provedor: 'claude',
+  atualizadoEm: '2026-12-28T10:00:00.000Z',
+  ...mudancas,
+})
+
+function abrir(mudancas: Partial<Guardado> = {}, busca = '') {
+  guardados.salvar(registro(mudancas))
+  const tela = render(<Assistir videoId={ID} busca={busca} Player={PlayerFalso} />)
+  act(() => player.aoPronto(controle))
+  return tela
+}
+
+const botao = (nome: string | RegExp) => screen.getByRole('button', { name: nome })
+const clicar = (nome: string | RegExp) => fireEvent.click(botao(nome))
+const passar = (ms: number) => {
+  for (let i = 0; i < ms; i += 250) act(() => void vi.advanceTimersByTime(250))
+}
+const estado = (e: 'tocando' | 'pausado' | 'fim') => act(() => player.aoEstado(e))
+/** O vídeo está tocando no segundo `t`. */
+const noSegundo = (t: number) => {
+  agora = t
+  estado('tocando')
+  passar(250)
+}
+const titulo = () => screen.queryByRole('heading', { level: 3 })?.textContent
+const salvo = () => guardados.ler(ID)!
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  localStorage.clear()
+  agora = 0
+  montagens = 0
+  vi.clearAllMocks()
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+describe('Assistir', () => {
+  it('a cena muda conforme o tempo do player, inclusive ao voltar', () => {
+    abrir()
+    noSegundo(140)
+    expect(titulo()).toBe(fv!.titulo.curioso)
+    noSegundo(60)
+    expect(titulo()).toBe(aulaParada.cenas[0]!.titulo.curioso)
+  })
+
+  it('o marcador e a barra mandam o player para o ponto', () => {
+    abrir()
+    clicar(/Ir para 2:15/)
+    expect(controle.irPara).toHaveBeenLastCalledWith(135)
+    expect(titulo()).toBe(fv!.titulo.curioso)
+    fireEvent.change(screen.getByRole('slider', { name: 'Tempo do vídeo' }), { target: { value: '320' } })
+    expect(controle.irPara).toHaveBeenLastCalledWith(320)
+  })
+
+  it('o botão toca e pausa o player, e o espaço também, fora de controles', () => {
+    abrir()
+    clicar('Tocar')
+    expect(controle.tocar).toHaveBeenCalledTimes(1)
+    fireEvent.keyDown(document.body, { code: 'Space', key: ' ' })
+    expect(controle.pausar).toHaveBeenCalledTimes(1)
+    fireEvent.keyDown(botao('Tocar'), { code: 'Space', key: ' ' })
+    fireEvent.keyDown(screen.getByRole('slider'), { code: 'Space', key: ' ' })
+    expect(controle.tocar).toHaveBeenCalledTimes(1)
+  })
+
+  it('Fixar segura a cena; "Não entendi" também fixa', () => {
+    abrir()
+    noSegundo(140)
+    clicar('Não entendi')
+    noSegundo(320)
+    expect(titulo()).toBe(fv!.titulo.curioso)
+    expect(screen.getByText(/Fixado em 2:15/)).toBeTruthy()
+    clicar('Soltar')
+    expect(titulo()).toBe(aulaParada.cenas[3]!.titulo.curioso)
+  })
+
+  it('trocar para Curioso com cena só de Estudante fixada não esvazia o painel', () => {
+    abrir({ nivel: 'estudante' })
+    noSegundo(230)
+    clicar('Fixar')
+    noSegundo(10)
+    expect(titulo()).toBe(massagem!.titulo.estudante)
+    clicar('Curioso')
+    expect(titulo()).toBe(fv!.titulo.curioso)
+  })
+
+  it('no trecho quieto avisa', () => {
+    abrir()
+    noSegundo(200)
+    expect(screen.getByText(/Nada novo neste trecho/)).toBeTruthy()
+  })
+
+  it('tocando, o diagrama se constrói; pausado congela; pulo mostra o final', () => {
+    const { container } = abrir()
+    noSegundo(134)
+    noSegundo(135.2)
+    expect(container.querySelector('.parte.espera')).toBeTruthy()
+    estado('pausado')
+    expect(container.querySelector('.quadro.parado')).toBeTruthy()
+    agora = 310
+    passar(250)
+    expect(container.querySelector('.parte.espera')).toBeNull()
+  })
+
+  it('"No final" esconde os painéis; o fim mostra o resumo e o mapa completo', () => {
+    abrir()
+    noSegundo(140)
+    clicar('No final')
+    expect(screen.queryByRole('complementary')).toBeNull()
+    expect(salvo().momento).toBe('no-final')
+    estado('fim')
+    const paineis = within(screen.getByRole('complementary'))
+    expect(paineis.getByText(aulaParada.resumo.curioso)).toBeTruthy()
+    expect(paineis.getByText('Pulso de volta', { exact: false })).toBeTruthy()
+    expect(screen.getByText('O vídeo terminou. A revisão está pronta.')).toBeTruthy()
+    expect(salvo().terminou).toBe(true)
+  })
+
+  it('a revisão pode ser aberta antes do fim, e fechada', () => {
+    abrir()
+    noSegundo(60)
+    clicar('Resumo e mapa completo')
+    expect(screen.getByText(aulaParada.resumo.curioso)).toBeTruthy()
+    clicar('Voltar aos painéis')
+    expect(titulo()).toBeTruthy()
+  })
+
+  it('aula sem tempos avisa e mostra o resumo e o mapa completo', () => {
+    const semTempos = { ...aulaParada, cenas: aulaParada.cenas.map((c) => ({ ...c, inicio: null, fim: null })) }
+    abrir({ aula: semTempos })
+    noSegundo(140)
+    expect(screen.getByText(/não tem tempos/)).toBeTruthy()
+    expect(screen.getByText(aulaParada.resumo.curioso)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Fixar' })).toBeNull()
+  })
+
+  it.each([
+    [100, /indisponível/],
+    [101, /não deixa tocar o vídeo fora do YouTube/],
+    [150, /não deixa tocar o vídeo fora do YouTube/],
+    [153, /não informou de onde/],
+    [2, /não conseguiu tocar/],
+    [5, /não conseguiu tocar/],
+    [0, /player do YouTube não carregou/],
+  ])('erro %i: explica o que houve e o que fazer', (codigo, mensagem) => {
+    abrir()
+    act(() => player.aoErro(codigo))
+    expect(screen.getByRole('alert').textContent).toMatch(mensagem)
+    expect(screen.queryByTestId('player')).toBeNull()
+    clicar('Tentar de novo')
+    expect(screen.getByTestId('player')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('começa de onde parou; ?t= tem prioridade', () => {
+    abrir({ parouEm: 140 })
+    expect(player.inicio).toBe(140)
+    expect(titulo()).toBe(fv!.titulo.curioso)
+    cleanup()
+    abrir({ parouEm: 140 }, '?t=320')
+    expect(player.inicio).toBe(320)
+  })
+
+  it('vídeo terminado recomeça do início', () => {
+    abrir({ parouEm: 521, terminou: true })
+    expect(player.inicio).toBe(0)
+  })
+
+  it('guarda o ponto a cada 5 segundos e ao sair', () => {
+    const { unmount } = abrir()
+    noSegundo(70)
+    passar(5000)
+    expect(salvo().parouEm).toBe(70)
+    agora = 71
+    passar(250)
+    unmount()
+    expect(salvo().parouEm).toBe(71)
+  })
+
+  it('avisa quando não dá para guardar', () => {
+    abrir()
+    vi.spyOn(guardados, 'salvar').mockReturnValue(false)
+    passar(5000)
+    expect(screen.getByText(/Não deu para guardar/)).toBeTruthy()
+  })
+
+  it('Salvar momento guarda tempo e cena sem pausar, com anotação, edição e exclusão', () => {
+    abrir()
+    noSegundo(140)
+    clicar('Salvar momento')
+    expect(controle.pausar).not.toHaveBeenCalled()
+    expect(salvo().momentos).toMatchObject([{ t: 140, cenaId: 'fv', nota: '' }])
+    expect(screen.getByText('Momento salvo em 2:20.')).toBeTruthy()
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Anotação (opcional)' }), { target: { value: 'rever isto' } })
+    clicar('Guardar anotação')
+    expect(salvo().momentos[0]!.nota).toBe('rever isto')
+
+    noSegundo(20)
+    clicar('Ir para o momento de 2:20')
+    expect(controle.irPara).toHaveBeenLastCalledWith(140)
+
+    clicar('Editar')
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'outra' } })
+    clicar('Guardar anotação')
+    expect(salvo().momentos[0]!.nota).toBe('outra')
+
+    clicar('Apagar')
+    clicar('Confirmar exclusão')
+    expect(salvo().momentos).toEqual([])
+  })
+
+  it('a aula pronta abre sem nada guardado, com o crédito, e é guardada', () => {
+    const { unmount } = render(<Assistir videoId={videoPronto.id} busca="" Player={PlayerFalso} />)
+    act(() => player.aoPronto(controle))
+    expect(screen.getByText(/geo ilustrada/)).toBeTruthy()
+    unmount()
+    expect(guardados.ler(videoPronto.id)).toBeTruthy()
+  })
+
+  it('vídeo sem aula avisa e leva de volta, sem player', () => {
+    render(<Assistir videoId="zzzzzzzzzzz" busca="" Player={PlayerFalso} />)
+    expect(screen.getByRole('heading').textContent).toBe('Este vídeo ainda não tem aula')
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/demonstracao')
+    expect(screen.queryByTestId('player')).toBeNull()
+  })
+})

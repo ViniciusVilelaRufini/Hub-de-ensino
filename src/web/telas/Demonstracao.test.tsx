@@ -100,3 +100,12 @@ describe('Demonstracao', () => {
     expect(titulo()).toBe(aulaRevolucao.cenas[1]!.titulo.curioso)
   })
 })
+
+describe('entrada para o vídeo de verdade', () => {
+  it('leva a /assistir, com o título e o canal', () => {
+    render(<Demonstracao />)
+    const link = screen.getByRole('link', { name: /Assistir com vídeo de verdade/ })
+    expect(link.getAttribute('href')).toBe('/assistir/neP2J172XDs')
+    expect(screen.getByText(/geo ilustrada/)).toBeTruthy()
+  })
+})

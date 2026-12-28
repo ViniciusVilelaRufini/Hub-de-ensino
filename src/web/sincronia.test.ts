@@ -91,3 +91,19 @@ describe('cenaVisivel', () => {
     expect(cenaVisivel(aulaParada, 141, 'curioso', 'sumiu')?.id).toBe('fv')
   })
 })
+
+describe('cena fixada que o nível não mostra, antes da primeira cena visível', () => {
+  const [a, b] = aulaParada.cenas
+  const aula = (...cenas: typeof aulaParada.cenas) => ({ ...aulaParada, cenas })
+
+  it('mostra a anterior visível, ou a primeira visível', () => {
+    const soDele = { ...b!, id: 'dele', soEstudante: true }
+    expect(cenaVisivel(aula(a!, soDele), 0, 'curioso', 'dele')?.id).toBe(a!.id)
+    const primeira = { ...a!, id: 'dele', soEstudante: true }
+    expect(cenaVisivel(aula(primeira, b!), 0, 'curioso', 'dele')?.id).toBe(b!.id)
+  })
+
+  it('sem nada fixado, antes da primeira continua sem cena', () => {
+    expect(cenaVisivel(aulaParada, 0, 'curioso', null)).toBeNull()
+  })
+})
