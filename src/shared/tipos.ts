@@ -34,6 +34,42 @@ export type Resultado<T, E> = { ok: true; valor: T } | { ok: false; erro: E }
 
 export const NivelSchema = z.enum(['curioso', 'estudante'])
 
+export const AreaSchema = z.enum([
+  'saude',
+  'matematica',
+  'fisica',
+  'quimica',
+  'biologia',
+  'historia',
+  'geografia',
+  'linguas',
+  'literatura',
+  'filosofia',
+  'sociedade',
+  'economia',
+  'tecnologia',
+  'artes',
+  'outra',
+])
+
+export const NOMES_AREAS: Record<z.infer<typeof AreaSchema>, string> = {
+  saude: 'Saúde',
+  matematica: 'Matemática',
+  fisica: 'Física',
+  quimica: 'Química',
+  biologia: 'Biologia',
+  historia: 'História',
+  geografia: 'Geografia',
+  linguas: 'Línguas',
+  literatura: 'Literatura',
+  filosofia: 'Filosofia',
+  sociedade: 'Sociedade',
+  economia: 'Economia',
+  tecnologia: 'Tecnologia',
+  artes: 'Artes',
+  outra: 'Outra área',
+}
+
 export const TextosSchema = z.object({ curioso: z.string(), estudante: z.string() })
 
 const ColunaSchema = z.object({ titulo: z.string(), pontos: z.array(z.string()) })
@@ -71,6 +107,27 @@ export const DiagramaSchema = z.union([
     tipo: z.literal('linha-do-tempo'),
     eventos: z.array(z.object({ quando: z.string(), oque: z.string() })),
   }),
+  z.object({
+    tipo: z.literal('ciclo'),
+    etapas: z.array(z.object({ nome: z.string(), descricao: z.string() })),
+  }),
+  z.object({
+    tipo: z.literal('causas'),
+    causas: z.array(z.string()),
+    fato: z.string(),
+    consequencias: z.array(z.string()),
+  }),
+  z.object({
+    tipo: z.literal('classificacao'),
+    raiz: z.string(),
+    grupos: z.array(z.object({ nome: z.string(), exemplos: z.array(z.string()) })),
+  }),
+  z.object({
+    tipo: z.literal('trecho'),
+    texto: z.string(),
+    // `parte` é um pedaço exato de `texto`.
+    notas: z.array(z.object({ parte: z.string(), comentario: z.string() })),
+  }),
 ])
 
 export const FonteArtigoSchema = z.object({
@@ -97,7 +154,7 @@ export const CenaSchema = z.object({
 
 export const AulaSchema = z.object({
   fontes: z.array(FonteArtigoSchema),
-  materia: z.enum(['medicina', 'matematica', 'outra']),
+  materia: AreaSchema,
   resumo: TextosSchema,
   cenas: z.array(CenaSchema),
   mapa: z.object({
@@ -130,6 +187,7 @@ export const AulaSchema = z.object({
 })
 
 export type Nivel = z.infer<typeof NivelSchema>
+export type Area = z.infer<typeof AreaSchema>
 export type Textos = z.infer<typeof TextosSchema>
 export type Diagrama = z.infer<typeof DiagramaSchema>
 export type FonteArtigo = z.infer<typeof FonteArtigoSchema>

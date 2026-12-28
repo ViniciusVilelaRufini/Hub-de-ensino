@@ -122,23 +122,38 @@ function arrumarTempos(
   cenas.sort((a, b) => (a.inicio ?? 0) - (b.inicio ?? 0))
 }
 
-/** Só fica o artigo que dá para abrir com segurança; de id repetido, o primeiro. */
+/** Só fica o artigo com título e endereço seguro; de id repetido, o primeiro. */
 function conferirFontes(fontes: FonteArtigo[]): FonteArtigo[] {
   const vistas = new Set<string>()
-  return fontes.filter(({ id, url }) => {
-    if (URL.parse(url)?.protocol !== 'https:' || vistas.has(id)) return false
+  return fontes.filter(({ id, titulo, url }) => {
+    if (vazio(titulo) || URL.parse(url)?.protocol !== 'https:' || vistas.has(id)) return false
     vistas.add(id)
     return true
   })
 }
 
-/** Um diagrama que não dá para desenhar é melhor não mostrar. */
+/**
+ * Um diagrama que não dá para desenhar é melhor não mostrar. Na classificação e no
+ * trecho, sai só o que não serve. Altera o diagrama recebido, que é uma cópia.
+ */
 function conferirDiagrama(diagrama: Diagrama | null): Diagrama | null {
+  if (diagrama?.tipo === 'classificacao') {
+    diagrama.grupos = diagrama.grupos.filter((g) => !vazio(g.nome) && cheia(g.exemplos))
+  } else if (diagrama?.tipo === 'trecho') {
+    const { texto } = diagrama
+    diagrama.notas = diagrama.notas.filter(
+      (n) => !vazio(n.parte) && !vazio(n.comentario) && texto.includes(n.parte),
+    )
+  }
   return diagrama && desenhavel(diagrama) ? diagrama : null
 }
 
+/** Lista com pelo menos um texto, e nenhum em branco. */
+function cheia(textos: string[]): boolean {
+  return textos.length > 0 && !textos.some(vazio)
+}
+
 function desenhavel(d: Diagrama): boolean {
-  const cheia = (textos: string[]) => textos.length > 0 && !textos.some(vazio)
   switch (d.tipo) {
     case 'passos':
       return cheia(d.itens)
@@ -154,5 +169,13 @@ function desenhavel(d: Diagrama): boolean {
       return !vazio(d.todo) && cheia(d.partes.flatMap((p) => [p.nome, p.descricao]))
     case 'linha-do-tempo':
       return cheia(d.eventos.flatMap((e) => [e.quando, e.oque]))
+    case 'ciclo':
+      return d.etapas.length >= 3 && cheia(d.etapas.flatMap((e) => [e.nome, e.descricao]))
+    case 'causas':
+      return !vazio(d.fato) && cheia(d.causas) && cheia(d.consequencias)
+    case 'classificacao':
+      return !vazio(d.raiz) && d.grupos.length > 0
+    case 'trecho':
+      return !vazio(d.texto) && d.notas.length > 0
   }
 }

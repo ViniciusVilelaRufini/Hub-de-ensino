@@ -1,9 +1,12 @@
-// As duas aulas do design (design/*.dc.html), usadas nos testes e nas telas sem IA.
-// Outro jeito, glossário e cartões não existem no design e foram escritos aqui.
+// Aulas prontas, usadas nos testes e nas telas sem IA. As de parada cardíaca e de
+// parábola vêm do design (design/*.dc.html), que não tem outro jeito, glossário nem
+// cartões: esses foram escritos aqui, como toda a aula de história.
 import type { Aula, Diagrama, Legenda, Textos } from './tipos'
 
 export const legendaParada: Pick<Legenda, 'duracao' | 'temTempos'> = { duracao: 522, temTempos: true }
 export const legendaParabola: Pick<Legenda, 'duracao' | 'temTempos'> = { duracao: 365, temTempos: true }
+
+export const legendaRevolucao: Pick<Legenda, 'duracao' | 'temTempos'> = { duracao: 420, temTempos: true }
 
 const textos = (curioso: string, estudante: string): Textos => ({ curioso, estudante })
 const iguais = (texto: string): Textos => textos(texto, texto)
@@ -15,7 +18,7 @@ const passosSinais: Diagrama = {
 }
 
 export const aulaParada: Aula = {
-  materia: 'medicina',
+  materia: 'saude',
   fontes: [
     {
       id: 'jama-2019-1696',
@@ -434,6 +437,224 @@ export const aulaParabola: Aula = {
       frente: 'No gráfico, o que são as raízes reais de uma função do 2º grau?',
       verso: 'Os pontos em que a parábola encontra o eixo x.',
       cenaId: 'raizes',
+      soEstudante: false,
+    },
+  ],
+}
+
+const oficinaEFabrica: Diagrama = {
+  tipo: 'comparacao',
+  esquerda: {
+    titulo: 'Oficina artesanal',
+    pontos: ['Ferramentas manuais', 'O artesão faz várias etapas', 'Produção pequena'],
+  },
+  direita: {
+    titulo: 'Fábrica',
+    pontos: ['Máquinas movidas a água ou vapor', 'Cada trabalhador faz uma tarefa', 'Produção em grande escala'],
+  },
+}
+
+const causasDaIndustria: Diagrama = {
+  tipo: 'causas',
+  causas: ['Carvão e ferro disponíveis', 'Dinheiro acumulado no comércio', 'Mais gente disponível para trabalhar'],
+  fato: 'Industrialização na Grã-Bretanha',
+  consequencias: ['Produção maior', 'Crescimento das cidades'],
+}
+
+const marcos: Diagrama = {
+  tipo: 'linha-do-tempo',
+  eventos: [
+    { quando: '1769', oque: 'James Watt patenteia um condensador que melhora a máquina a vapor' },
+    { quando: '1785', oque: 'Edmund Cartwright patenteia o tear mecânico' },
+    { quando: '1825', oque: 'Abre a ferrovia de Stockton a Darlington, com locomotivas a vapor' },
+    { quando: '1833', oque: 'Lei das Fábricas limita o trabalho infantil na indústria têxtil' },
+  ],
+}
+
+export const aulaRevolucao: Aula = {
+  materia: 'historia',
+  fontes: [],
+  resumo: textos(
+    'A Revolução Industrial mudou o jeito de produzir: o que era feito à mão passou a sair de fábricas com máquinas. Isso mudou também as cidades e a vida de quem trabalhava.',
+    'A industrialização começou na Grã-Bretanha na segunda metade do século XVIII, com mecanização têxtil, máquina a vapor e, depois, ferrovias. Trouxe urbanização, trabalho fabril e movimento operário.',
+  ),
+  cenas: [
+    {
+      id: 'oficina',
+      inicio: 30,
+      fim: 100,
+      soEstudante: false,
+      titulo: textos('Da oficina à fábrica', 'Do artesanato à produção fabril'),
+      explicacao: textos(
+        'Antes, um artesão fazia quase tudo à mão. Nas fábricas, máquinas e muitos trabalhadores dividem o serviço.',
+        'Na produção artesanal, o artesão controla várias etapas e o próprio ritmo. No sistema fabril, a divisão do trabalho e a máquina aumentam a escala e impõem horários.',
+      ),
+      outroJeito: textos(
+        'É a diferença entre fazer um bolo inteiro em casa e trabalhar numa linha em que cada pessoa só faz uma parte, muitas vezes por dia.',
+        'Compare um alfaiate, que acompanha a roupa do corte ao último ponto, com uma confecção: cada posto repete uma operação, ganha-se velocidade e perde-se o controle sobre o produto.',
+      ),
+      naVidaReal: 'A mudança não foi de um dia para o outro: oficinas e fábricas conviveram por muitas décadas.',
+      fonteIds: [],
+      diagrama: nosDois(oficinaEFabrica),
+    },
+    {
+      id: 'causas',
+      inicio: 120,
+      fim: 195,
+      soEstudante: false,
+      titulo: textos('Por que começou ali', 'Causas do pioneirismo britânico'),
+      explicacao: textos(
+        'A Grã-Bretanha tinha carvão, ferro, dinheiro para investir e gente para trabalhar. Não houve uma causa só.',
+        'Contribuíram as reservas de carvão e ferro, o capital do comércio, inclusive colonial, os mercados amplos e os cercamentos no campo. Os historiadores divergem sobre o peso de cada fator.',
+      ),
+      outroJeito: textos(
+        'É como uma fogueira: precisa de lenha, de ar e de uma faísca. Faltando um deles, o fogo demora a pegar.',
+        'Pense numa colheita boa: não se explica só pela semente, mas pelo encontro de solo, chuva e trabalho. Aqui também vários fatores se reforçaram.',
+      ),
+      naVidaReal: null,
+      fonteIds: [],
+      diagrama: nosDois(causasDaIndustria),
+    },
+    {
+      id: 'marcos',
+      inicio: 220,
+      fim: 295,
+      soEstudante: false,
+      titulo: textos('Máquinas que mudaram o ritmo', 'Marcos técnicos e legais'),
+      explicacao: textos(
+        'A máquina a vapor passou a mover fábricas e, mais tarde, trens. Ficou mais rápido produzir e transportar.',
+        'O aperfeiçoamento da máquina a vapor por James Watt e o tear mecânico aceleraram a produção. No século XIX, as ferrovias baratearam o transporte de carvão, mercadorias e pessoas.',
+      ),
+      outroJeito: textos(
+        'É como trocar a bicicleta por um motor: o trabalho deixa de depender só da força das pernas e não precisa parar para descansar.',
+        'A ferrovia fez pelo transporte de cargas algo parecido com o que a internet fez pelas mensagens: encurtou distâncias e ligou mercados.',
+      ),
+      naVidaReal: 'Watt não inventou a máquina a vapor: ele melhorou modelos que já existiam.',
+      fonteIds: [],
+      diagrama: nosDois(marcos),
+    },
+    {
+      id: 'trabalho',
+      inicio: 320,
+      fim: 395,
+      soEstudante: false,
+      titulo: textos('A vida de quem trabalhava', 'Trabalho, cidades e reação operária'),
+      explicacao: textos(
+        'Muita gente foi para as cidades trabalhar nas fábricas, inclusive crianças. A jornada era longa, e os trabalhadores se organizaram para mudar isso.',
+        'A urbanização rápida veio com moradias precárias, jornada longa e trabalho infantil, e favoreceu sindicatos e leis fabris. Os historiadores divergem sobre quando o padrão de vida operário começou a melhorar.',
+      ),
+      outroJeito: textos(
+        'Imagine uma cidade que enche muito depressa, sem casas e esgoto para todos. Quem chega primeiro sofre com a falta de estrutura.',
+        'É como num condomínio: reclamar sozinho costuma render pouco, mas uma assembleia consegue mudar a regra. Sindicatos funcionaram assim para salários e horários.',
+      ),
+      naVidaReal: null,
+      fonteIds: [],
+      diagrama: {
+        curioso: {
+          tipo: 'comparacao',
+          esquerda: { titulo: 'No campo', pontos: ['Ritmo ligado às estações', 'Trabalho em casa e na lavoura'] },
+          direita: { titulo: 'Na cidade industrial', pontos: ['Ritmo do relógio da fábrica', 'Salário e jornada longa'] },
+        },
+        estudante: {
+          tipo: 'causas',
+          causas: ['Jornada longa', 'Baixos salários', 'Concentração de operários nas cidades'],
+          fato: 'Organização dos trabalhadores',
+          consequencias: ['Sindicatos', 'Pressão por leis fabris'],
+        },
+      },
+    },
+  ],
+  mapa: {
+    raiz: 'Revolução Industrial',
+    ramos: [
+      {
+        nome: 'Produção',
+        itens: [
+          { nome: iguais('Artesanato'), cenaId: 'oficina', soEstudante: false },
+          { nome: textos('Fábrica', 'Sistema fabril'), cenaId: 'oficina', soEstudante: false },
+        ],
+      },
+      {
+        nome: 'Causas',
+        itens: [
+          { nome: iguais('Carvão e ferro'), cenaId: 'causas', soEstudante: false },
+          { nome: textos('Dinheiro do comércio', 'Capital comercial'), cenaId: 'causas', soEstudante: false },
+        ],
+      },
+      {
+        nome: 'Máquinas',
+        itens: [
+          { nome: iguais('Máquina a vapor'), cenaId: 'marcos', soEstudante: false },
+          { nome: iguais('Ferrovias'), cenaId: 'marcos', soEstudante: false },
+        ],
+      },
+      {
+        nome: 'Trabalho',
+        itens: [
+          { nome: textos('Cidades cheias', 'Urbanização'), cenaId: 'trabalho', soEstudante: false },
+          { nome: textos('União dos trabalhadores', 'Movimento operário'), cenaId: 'trabalho', soEstudante: false },
+        ],
+      },
+    ],
+  },
+  perguntas: [
+    {
+      texto: 'Onde começou a Revolução Industrial?',
+      opcoes: ['Na Grã-Bretanha', 'No Japão', 'No Brasil'],
+      certa: 0,
+      explicacao: 'A industrialização começou na Grã-Bretanha, na segunda metade do século XVIII.',
+    },
+    {
+      texto: 'O que mais diferencia a fábrica da oficina artesanal?',
+      opcoes: [
+        'Cada trabalhador faz o produto inteiro',
+        'Máquinas e divisão do trabalho em grande escala',
+        'A ausência de horários',
+      ],
+      certa: 1,
+      explicacao: 'Na fábrica, as tarefas são divididas e as máquinas permitem produzir muito mais.',
+    },
+    {
+      texto: 'Qual foi o papel de James Watt?',
+      opcoes: ['Criou o primeiro sindicato', 'Aperfeiçoou a máquina a vapor', 'Inventou a imprensa'],
+      certa: 1,
+      explicacao: 'Watt melhorou a máquina a vapor, que já existia, tornando-a muito mais econômica.',
+    },
+  ],
+  glossario: [
+    { termo: 'artesão', significado: 'Quem produz objetos à mão, em geral em uma pequena oficina.' },
+    { termo: 'cercamentos', significado: 'Fechamento de terras antes usadas em comum, transformadas em propriedade privada.' },
+    { termo: 'máquina a vapor', significado: 'Motor que usa a força do vapor de água para mover outras máquinas.' },
+    { termo: 'urbanização', significado: 'Crescimento das cidades e da parcela da população que vive nelas.' },
+    { termo: 'jornada', significado: 'Tempo que se trabalha por dia.' },
+  ],
+  cartoes: [
+    {
+      id: 'revolucao-oficina-1',
+      frente: 'Na Revolução Industrial, o que substituiu boa parte da produção artesanal?',
+      verso: 'A produção em fábricas, com máquinas e divisão do trabalho.',
+      cenaId: 'oficina',
+      soEstudante: false,
+    },
+    {
+      id: 'revolucao-causas-1',
+      frente: 'Em que país começou a Revolução Industrial?',
+      verso: 'Na Grã-Bretanha, na segunda metade do século XVIII.',
+      cenaId: 'causas',
+      soEstudante: false,
+    },
+    {
+      id: 'revolucao-marcos-1',
+      frente: 'Quem aperfeiçoou a máquina a vapor com um condensador separado, patenteado em 1769?',
+      verso: 'James Watt.',
+      cenaId: 'marcos',
+      soEstudante: false,
+    },
+    {
+      id: 'revolucao-trabalho-1',
+      frente: 'Como se chama o crescimento das cidades que acompanhou a industrialização?',
+      verso: 'Urbanização.',
+      cenaId: 'trabalho',
       soEstudante: false,
     },
   ],

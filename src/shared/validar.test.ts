@@ -1,8 +1,15 @@
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { aulaParabola, aulaParada, legendaParabola, legendaParada } from './exemplos'
-import { AulaSchema, type Aula, type Diagrama, type FonteArtigo } from './tipos'
+import {
+  aulaParabola,
+  aulaParada,
+  aulaRevolucao,
+  legendaParabola,
+  legendaParada,
+  legendaRevolucao,
+} from './exemplos'
+import { AreaSchema, AulaSchema, NOMES_AREAS, type Aula, type Diagrama, type FonteArtigo } from './tipos'
 import { validarAula } from './validar'
 
 /** Aula de parada cardíaca alterada, sem mexer no exemplo. */
@@ -28,6 +35,7 @@ const tempos = (aula: Aula) => aula.cenas.map(({ id, inicio, fim }) => [id, inic
 describe.each([
   ['aulaParada', aulaParada, legendaParada],
   ['aulaParabola', aulaParabola, legendaParabola],
+  ['aulaRevolucao', aulaRevolucao, legendaRevolucao],
 ] as const)('%s', (_nome, aula, legenda) => {
   it('tem o formato pedido e é aceita sem mudanças', () => {
     expect(AulaSchema.parse(aula)).toEqual(aula)
@@ -95,11 +103,55 @@ describe('exemplos', () => {
     expect([legendaParada.duracao, legendaParabola.duracao]).toEqual([522, 365])
   })
 
+  it('trazem uma aula de história com linha do tempo, causas e comparação', () => {
+    expect([aulaParada.materia, aulaParabola.materia, aulaRevolucao.materia]).toEqual([
+      'saude',
+      'matematica',
+      'historia',
+    ])
+    expect(legendaRevolucao).toEqual({ duracao: 420, temTempos: true })
+    expect([3, 4]).toContain(aulaRevolucao.cenas.length)
+    for (const nivel of ['curioso', 'estudante'] as const) {
+      expect(aulaRevolucao.cenas.map((c) => c.diagrama[nivel]?.tipo)).toEqual(
+        expect.arrayContaining(['linha-do-tempo', 'causas', 'comparacao']),
+      )
+    }
+    expect(aulaRevolucao.perguntas).toHaveLength(3)
+    expect(aulaRevolucao.fontes).toEqual([])
+    expect(JSON.stringify(aulaRevolucao)).not.toMatch(/v[íi]deo|na tela|imagem/i)
+    expect(JSON.stringify(aulaRevolucao)).toMatch(/historiadores (divergem|discordam)/i)
+  })
+
   it('cobrem os diagramas do design', () => {
     const usados = [...aulaParada.cenas, ...aulaParabola.cenas].flatMap((cena) =>
       Object.values(cena.diagrama).map((diagrama) => diagrama?.tipo),
     )
     expect(usados).toEqual(expect.arrayContaining(['ecg', 'passos', 'comparacao', 'funcao', 'conta']))
+  })
+})
+
+describe('áreas', () => {
+  it('têm, todas as 15, um nome em português para a tela', () => {
+    expect(AreaSchema.options).toEqual([
+      'saude',
+      'matematica',
+      'fisica',
+      'quimica',
+      'biologia',
+      'historia',
+      'geografia',
+      'linguas',
+      'literatura',
+      'filosofia',
+      'sociedade',
+      'economia',
+      'tecnologia',
+      'artes',
+      'outra',
+    ])
+    expect(Object.keys(NOMES_AREAS).sort()).toEqual([...AreaSchema.options].sort())
+    expect(NOMES_AREAS.saude).toBe('Saúde')
+    expect(NOMES_AREAS.historia).toBe('História')
   })
 })
 
@@ -268,6 +320,7 @@ describe('validarAula', () => {
     marcarRaizes: true,
   }
   const lado = { titulo: 'A', pontos: ['um'] }
+  const etapa = { nome: 'n', descricao: 'd' }
 
   it.each<[string, Diagrama]>([
     ['xMin igual a xMax', { ...funcao, xMin: 5 }],
@@ -282,6 +335,31 @@ describe('validarAula', () => {
     ['conta sem resultado', { tipo: 'conta', linhas: ['2 + 2'], resultado: '' }],
     ['partes vazias', { tipo: 'partes', todo: 'Coração', partes: [] }],
     ['linha do tempo vazia', { tipo: 'linha-do-tempo', eventos: [] }],
+    ['ciclo com 2 etapas', { tipo: 'ciclo', etapas: [etapa, etapa] }],
+    ['ciclo com etapa em branco', { tipo: 'ciclo', etapas: [etapa, etapa, { nome: ' ', descricao: 'd' }] }],
+    ['causas sem fato', { tipo: 'causas', causas: ['a'], fato: ' ', consequencias: ['b'] }],
+    ['causas sem causa', { tipo: 'causas', causas: [], fato: 'f', consequencias: ['b'] }],
+    ['causas sem consequência', { tipo: 'causas', causas: ['a'], fato: 'f', consequencias: [] }],
+    ['classificação sem raiz', { tipo: 'classificacao', raiz: '', grupos: [{ nome: 'g', exemplos: ['e'] }] }],
+    ['classificação sem grupos', { tipo: 'classificacao', raiz: 'r', grupos: [] }],
+    [
+      'classificação sem grupo aproveitável',
+      { tipo: 'classificacao', raiz: 'r', grupos: [{ nome: ' ', exemplos: ['e'] }, { nome: 'g', exemplos: [] }] },
+    ],
+    ['trecho sem texto', { tipo: 'trecho', texto: ' ', notas: [{ parte: ' ', comentario: 'c' }] }],
+    ['trecho sem notas', { tipo: 'trecho', texto: 'abc', notas: [] }],
+    [
+      'trecho sem nota que caiba no texto',
+      {
+        tipo: 'trecho',
+        texto: 'Ser ou não ser',
+        notas: [
+          { parte: 'ser ou', comentario: 'maiúscula diferente' },
+          { parte: '', comentario: 'sem parte' },
+          { parte: 'não', comentario: ' ' },
+        ],
+      },
+    ],
   ])('troca por nulo o diagrama com %s, sem recusar a aula', (_caso, diagrama) => {
     const aula = parada((a) => {
       a.cenas[0]!.diagrama.estudante = diagrama
@@ -296,6 +374,10 @@ describe('validarAula', () => {
     { tipo: 'comparacao', esquerda: lado, direita: lado },
     { tipo: 'partes', todo: 'Coração', partes: [{ nome: 'Átrio', descricao: 'recebe o sangue' }] },
     { tipo: 'linha-do-tempo', eventos: [{ quando: '0 min', oque: 'parada' }] },
+    { tipo: 'ciclo', etapas: [etapa, etapa, etapa] },
+    { tipo: 'causas', causas: ['a'], fato: 'f', consequencias: ['b'] },
+    { tipo: 'classificacao', raiz: 'Palavras', grupos: [{ nome: 'Verbos', exemplos: ['ser'] }] },
+    { tipo: 'trecho', texto: 'Ser ou não ser', notas: [{ parte: 'não ser', comentario: 'a negação' }] },
   ])('mantém o diagrama $tipo bem preenchido', (diagrama) => {
     const aula = parada((a) => {
       a.cenas[0]!.diagrama.estudante = diagrama
@@ -340,6 +422,16 @@ describe('validarAula', () => {
     expect(valida.cenas[0]!.fonteIds).toEqual(['boa'])
   })
 
+  it('tira a fonte sem título e as citações dela', () => {
+    const aula = parada((a) => {
+      a.fontes = [artigo('vazia', 'https://a.org', '  '), artigo('boa')]
+      a.cenas[0]!.fonteIds = ['vazia', 'boa']
+    })
+    const valida = aceita(aula)
+    expect(valida.fontes).toEqual([artigo('boa')])
+    expect(valida.cenas[0]!.fonteIds).toEqual(['boa'])
+  })
+
   it('fica com a primeira de duas fontes com o mesmo id', () => {
     const aula = parada((a) => {
       a.fontes = [artigo('um', 'https://a.org', 'primeira'), artigo('um', 'https://b.org', 'segunda')]
@@ -366,12 +458,58 @@ describe('validarAula', () => {
     expect(aula).toEqual(antes)
   })
 
+  it('tira do trecho só as notas que não apontam para um pedaço do texto', () => {
+    const aula = parada((a) => {
+      a.cenas[0]!.diagrama.estudante = {
+        tipo: 'trecho',
+        texto: 'Ser ou não ser',
+        notas: [
+          { parte: 'Ser', comentario: 'fica' },
+          { parte: 'estar', comentario: 'sai' },
+        ],
+      }
+    })
+    expect(aceita(aula).cenas[0]!.diagrama.estudante).toEqual({
+      tipo: 'trecho',
+      texto: 'Ser ou não ser',
+      notas: [{ parte: 'Ser', comentario: 'fica' }],
+    })
+  })
+
+  it('tira da classificação só os grupos sem nome ou sem exemplos', () => {
+    const aula = parada((a) => {
+      a.cenas[0]!.diagrama.estudante = {
+        tipo: 'classificacao',
+        raiz: 'r',
+        grupos: [
+          { nome: 'fica', exemplos: ['e'] },
+          { nome: '', exemplos: ['e'] },
+          { nome: 'vazio', exemplos: [] },
+          { nome: 'branco', exemplos: [' '] },
+        ],
+      }
+    })
+    expect(aceita(aula).cenas[0]!.diagrama.estudante).toEqual({
+      tipo: 'classificacao',
+      raiz: 'r',
+      grupos: [{ nome: 'fica', exemplos: ['e'] }],
+    })
+  })
+
   it('não altera o objeto recebido', () => {
     const aula = parada((a) => {
       a.cenas.reverse()
       a.cenas[4]!.fim = 999
       a.cenas[0]!.diagrama.curioso = { tipo: 'passos', itens: [] }
       a.cenas[0]!.naVidaReal = ' '
+      a.cenas[0]!.diagrama.estudante = {
+        tipo: 'trecho',
+        texto: 'abc',
+        notas: [
+          { parte: 'a', comentario: 'c' },
+          { parte: 'z', comentario: 'c' },
+        ],
+      }
       a.glossario.push({ termo: '', significado: '' })
       a.fontes.push(artigo('x', 'http://x'), artigo('jama-2019-1696'))
       a.cenas[0]!.fonteIds = ['x', 'x']
