@@ -73,6 +73,15 @@ export const DiagramaSchema = z.union([
   }),
 ])
 
+export const FonteArtigoSchema = z.object({
+  id: z.string(),
+  titulo: z.string(),
+  revista: z.string(),
+  ano: z.number().nullable(),
+  url: z.string(),
+  tipo: z.enum(['diretriz', 'revisao-sistematica', 'revisao', 'estudo', 'sem-revisao-por-pares']),
+})
+
 export const CenaSchema = z.object({
   id: z.string(),
   inicio: z.number().nullable(),
@@ -82,10 +91,12 @@ export const CenaSchema = z.object({
   explicacao: TextosSchema,
   outroJeito: TextosSchema,
   naVidaReal: z.string().nullable(),
+  fonteIds: z.array(z.string()),
   diagrama: z.object({ curioso: DiagramaSchema.nullable(), estudante: DiagramaSchema.nullable() }),
 })
 
 export const AulaSchema = z.object({
+  fontes: z.array(FonteArtigoSchema),
   materia: z.enum(['medicina', 'matematica', 'outra']),
   resumo: TextosSchema,
   cenas: z.array(CenaSchema),
@@ -121,5 +132,6 @@ export const AulaSchema = z.object({
 export type Nivel = z.infer<typeof NivelSchema>
 export type Textos = z.infer<typeof TextosSchema>
 export type Diagrama = z.infer<typeof DiagramaSchema>
+export type FonteArtigo = z.infer<typeof FonteArtigoSchema>
 export type Cena = z.infer<typeof CenaSchema>
 export type Aula = z.infer<typeof AulaSchema>

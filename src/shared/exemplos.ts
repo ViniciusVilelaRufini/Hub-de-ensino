@@ -16,6 +16,16 @@ const passosSinais: Diagrama = {
 
 export const aulaParada: Aula = {
   materia: 'medicina',
+  fontes: [
+    {
+      id: 'jama-2019-1696',
+      titulo: 'In-Hospital Cardiac Arrest: A Review',
+      revista: 'JAMA',
+      ano: 2019,
+      url: 'https://doi.org/10.1001/jama.2019.1696',
+      tipo: 'revisao',
+    },
+  ],
   resumo: textos(
     'O coração de um paciente para. A equipe faz massagem, dá um choque quando o coração treme e segue cuidando até o pulso voltar.',
     'O vídeo acompanha uma parada em fibrilação ventricular, ritmo chocável, que evolui para assistolia, não chocável. As compressões atravessam todo o atendimento, até o retorno da circulação espontânea.',
@@ -36,6 +46,7 @@ export const aulaParada: Aula = {
         'Pense numa lista de conferência rápida: responde? Respira normalmente? Tem pulso? Três respostas negativas, e as compressões começam sem demora.',
       ),
       naVidaReal: null,
+      fonteIds: [],
       diagrama: nosDois(passosSinais),
     },
     {
@@ -53,6 +64,7 @@ export const aulaParada: Aula = {
         'Como remadores que puxam cada um por si, as fibras dos ventrículos se contraem sem coordenação e o barco não anda. O choque despolariza o miocárdio de uma vez, para que o marca-passo natural retome o comando.',
       ),
       naVidaReal: 'A massagem cardíaca também é essencial e deve ser interrompida o mínimo possível.',
+      fonteIds: [],
       diagrama: {
         curioso: {
           tipo: 'ecg',
@@ -85,6 +97,7 @@ export const aulaParada: Aula = {
         'Funciona como uma bomba manual: a compressão ejeta o sangue e o retorno do tórax permite o reenchimento. A cada pausa a pressão cai e leva várias compressões para se recuperar.',
       ),
       naVidaReal: null,
+      fonteIds: ['jama-2019-1696'],
       diagrama: {
         curioso: null,
         estudante: {
@@ -107,7 +120,9 @@ export const aulaParada: Aula = {
         'É como apertar o botão de um aparelho sem energia nenhuma: não adianta. Antes é preciso manter o sangue circulando e procurar a causa.',
         'O choque serve para zerar uma atividade elétrica desorganizada, e aqui não há o que zerar. Por isso o foco é circulação com compressões, adrenalina e correção da causa.',
       ),
-      naVidaReal: 'A série erra aqui. Dar choque em uma linha reta não faz o coração voltar.',
+      naVidaReal:
+        'Na ficção, essa cena costuma mostrar um choque numa linha reta. Na vida real, a assistolia não leva choque: o tratamento é compressão e adrenalina.',
+      fonteIds: [],
       diagrama: {
         curioso: {
           tipo: 'ecg',
@@ -138,6 +153,7 @@ export const aulaParada: Aula = {
         'É como um incêndio apagado: a emergência imediata passou, mas é preciso vigiar para que não volte e investigar o que o causou.',
       ),
       naVidaReal: 'É raro acordar conversando logo depois. A recuperação continua na UTI.',
+      fonteIds: [],
       diagrama: {
         curioso: {
           tipo: 'ecg',
@@ -281,6 +297,7 @@ const parabola = (marcarRaizes: boolean): Diagrama => ({
 
 export const aulaParabola: Aula = {
   materia: 'matematica',
+  fontes: [],
   resumo: textos(
     'Toda equação do 2º grau desenha uma curva. O vídeo mostra como descobrir em que pontos ela cruza a linha do meio.',
     'O vídeo resolve x² − 4x + 3 = 0 em três passos: identifica os coeficientes, calcula o discriminante e encontra as raízes, 1 e 3, onde a parábola cruza o eixo x.',
@@ -301,6 +318,7 @@ export const aulaParabola: Aula = {
         'Os coeficientes são a receita da curva: o sinal de a diz se ela se abre para cima ou para baixo, e c diz onde ela cruza o eixo y, aqui em 3.',
       ),
       naVidaReal: null,
+      fonteIds: [],
       diagrama: nosDois(parabola(false)),
     },
     {
@@ -318,6 +336,7 @@ export const aulaParabola: Aula = {
         'O Δ funciona como um semáforo: positivo, duas raízes reais; zero, uma raiz dupla; negativo, nenhuma raiz real.',
       ),
       naVidaReal: null,
+      fonteIds: [],
       diagrama: nosDois({
         tipo: 'conta',
         linhas: ['Δ = b² − 4ac', 'Δ = (−4)² − 4·1·3', 'Δ = 16 − 12'],
@@ -339,6 +358,7 @@ export const aulaParabola: Aula = {
         'Dá para conferir como quem testa uma chave: substitua o valor na equação e veja se dá zero. 1 − 4 + 3 = 0 e 9 − 12 + 3 = 0.',
       ),
       naVidaReal: null,
+      fonteIds: [],
       diagrama: nosDois(parabola(true)),
     },
   ],

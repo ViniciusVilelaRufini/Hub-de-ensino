@@ -1,10 +1,11 @@
-import type { Aula, Cena, Diagrama, Legenda, Resultado, Textos } from './tipos'
+import type { Aula, Cena, Diagrama, FonteArtigo, Legenda, Resultado, Textos } from './tipos'
 
 const vazio = (texto: string) => texto.trim() === ''
 
 /**
  * Confere o que o formato não garante. Devolve uma cópia arrumada (cenas em ordem,
- * sem sobreposição, sem diagramas impossíveis) ou a lista de todos os problemas.
+ * sem sobreposição, sem diagramas impossíveis nem fontes inválidas, e com o que é de
+ * cena só de Estudante marcado como tal) ou a lista de todos os problemas.
  */
 export function validarAula(
   aula: Aula,
@@ -22,12 +23,18 @@ export function validarAula(
 
   arrumarTempos(copia.cenas, legenda, erros)
 
+  copia.fontes = conferirFontes(copia.fontes)
+  const idsDeFontes = new Set(copia.fontes.map((fonte) => fonte.id))
+
   const ids = new Set<string>()
+  const soDeEstudante = new Set<string>()
   for (const cena of copia.cenas) {
     const onde = `cena "${cena.id}"`
     exigir(cena.id, `id da ${onde}`)
     if (ids.has(cena.id)) erros.push(`${onde}: id repetido`)
     ids.add(cena.id)
+    if (cena.soEstudante) soDeEstudante.add(cena.id)
+    cena.fonteIds = [...new Set(cena.fonteIds)].filter((id) => idsDeFontes.has(id))
     exigirTextos(cena.titulo, `título da ${onde}`, cena.soEstudante)
     exigirTextos(cena.explicacao, `explicação da ${onde}`, cena.soEstudante)
     exigirTextos(cena.outroJeito, `outro jeito da ${onde}`, cena.soEstudante)
@@ -46,6 +53,7 @@ export function validarAula(
     exigir(ramo.nome, 'nome de ramo do mapa')
     for (const item of ramo.itens) {
       const onde = `item do mapa "${item.nome.estudante}"`
+      if (soDeEstudante.has(item.cenaId)) item.soEstudante = true
       exigirTextos(item.nome, onde, item.soEstudante)
       if (!ids.has(item.cenaId)) erros.push(`${onde}: a cena "${item.cenaId}" não existe`)
     }
@@ -64,6 +72,7 @@ export function validarAula(
   const idsDeCartoes = new Set<string>()
   for (const cartao of copia.cartoes) {
     const onde = `cartão "${cartao.id}"`
+    if (soDeEstudante.has(cartao.cenaId)) cartao.soEstudante = true
     exigir(cartao.id, `id do ${onde}`)
     exigir(cartao.frente, `frente do ${onde}`)
     exigir(cartao.verso, `verso do ${onde}`)
@@ -111,6 +120,16 @@ function arrumarTempos(
     if (cena.inicio >= cena.fim) erros.push(`cena "${cena.id}": termina antes de começar`)
   })
   cenas.sort((a, b) => (a.inicio ?? 0) - (b.inicio ?? 0))
+}
+
+/** Só fica o artigo que dá para abrir com segurança; de id repetido, o primeiro. */
+function conferirFontes(fontes: FonteArtigo[]): FonteArtigo[] {
+  const vistas = new Set<string>()
+  return fontes.filter(({ id, url }) => {
+    if (URL.parse(url)?.protocol !== 'https:' || vistas.has(id)) return false
+    vistas.add(id)
+    return true
+  })
 }
 
 /** Um diagrama que não dá para desenhar é melhor não mostrar. */

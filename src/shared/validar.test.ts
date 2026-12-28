@@ -2,7 +2,7 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { aulaParabola, aulaParada, legendaParabola, legendaParada } from './exemplos'
-import { AulaSchema, type Aula, type Diagrama } from './tipos'
+import { AulaSchema, type Aula, type Diagrama, type FonteArtigo } from './tipos'
 import { validarAula } from './validar'
 
 /** Aula de parada cardíaca alterada, sem mexer no exemplo. */
@@ -49,6 +49,35 @@ describe.each([
 })
 
 describe('exemplos', () => {
+  it('citam o artigo só na cena de massagem', () => {
+    expect(aulaParada.fontes).toEqual([
+      {
+        id: 'jama-2019-1696',
+        titulo: 'In-Hospital Cardiac Arrest: A Review',
+        revista: 'JAMA',
+        ano: 2019,
+        url: 'https://doi.org/10.1001/jama.2019.1696',
+        tipo: 'revisao',
+      },
+    ])
+    expect(aulaParada.cenas.map((c) => [c.id, c.fonteIds])).toEqual([
+      ['sinais', []],
+      ['fv', []],
+      ['massagem', ['jama-2019-1696']],
+      ['assistolia', []],
+      ['pulso', []],
+    ])
+    expect(aulaParabola.fontes).toEqual([])
+    expect(aulaParabola.cenas.every((c) => c.fonteIds.length === 0)).toBe(true)
+  })
+
+  it('não afirmam o que a série mostra', () => {
+    expect(JSON.stringify([aulaParada, aulaParabola])).not.toMatch(/s[ée]rie (erra|mostra)|epis[óo]dio/i)
+    expect(aulaParada.cenas[3]!.naVidaReal).toBe(
+      'Na ficção, essa cena costuma mostrar um choque numa linha reta. Na vida real, a assistolia não leva choque: o tratamento é compressão e adrenalina.',
+    )
+  })
+
   it('usam as cenas e os tempos combinados', () => {
     expect(tempos(aulaParada)).toEqual([
       ['sinais', 48, 110],
@@ -155,6 +184,7 @@ describe('validarAula', () => {
       perguntas: [],
       glossario: [],
       cartoes: [],
+      fontes: [],
     }
     expect(validarAula(vazia, legendaParada)).toEqual({ ok: true, valor: vazia })
   })
@@ -273,6 +303,69 @@ describe('validarAula', () => {
     expect(aceita(aula).cenas[0]!.diagrama.estudante).toEqual(diagrama)
   })
 
+  const artigo = (id: string, url = `https://doi.org/${id}`, titulo = id): FonteArtigo => ({
+    id,
+    titulo,
+    revista: 'Revista',
+    ano: null,
+    url,
+    tipo: 'estudo',
+  })
+
+  it('tira da cena a fonte que não existe ou está repetida, sem recusar a aula', () => {
+    const aula = parada((a) => {
+      a.fontes = [artigo('um'), artigo('dois')]
+      a.cenas[0]!.fonteIds = ['dois', 'nada', 'um', 'dois']
+      a.cenas[1]!.fonteIds = ['um']
+    })
+    const valida = aceita(aula)
+    expect(valida.cenas[0]!.fonteIds).toEqual(['dois', 'um'])
+    expect(valida.cenas[1]!.fonteIds).toEqual(['um'])
+    expect(valida.fontes).toEqual(aula.fontes)
+  })
+
+  it.each([
+    'http://doi.org/x',
+    'javascript:alert(1)',
+    'data:text/html,oi',
+    'doi.org/x',
+    '',
+  ])('tira a fonte com endereço "%s" e as citações dela', (url) => {
+    const aula = parada((a) => {
+      a.fontes = [artigo('ruim', url), artigo('boa')]
+      a.cenas[0]!.fonteIds = ['ruim', 'boa']
+    })
+    const valida = aceita(aula)
+    expect(valida.fontes).toEqual([artigo('boa')])
+    expect(valida.cenas[0]!.fonteIds).toEqual(['boa'])
+  })
+
+  it('fica com a primeira de duas fontes com o mesmo id', () => {
+    const aula = parada((a) => {
+      a.fontes = [artigo('um', 'https://a.org', 'primeira'), artigo('um', 'https://b.org', 'segunda')]
+      a.cenas[0]!.fonteIds = ['um']
+    })
+    const valida = aceita(aula)
+    expect(valida.fontes).toEqual([artigo('um', 'https://a.org', 'primeira')])
+    expect(valida.cenas[0]!.fonteIds).toEqual(['um'])
+  })
+
+  it('marca como de Estudante os itens do mapa e os cartões de cena só dele', () => {
+    const aula = parada((a) => {
+      a.mapa.ramos[2]!.itens[1]!.cenaId = 'massagem'
+      a.mapa.ramos[2]!.itens[1]!.nome.curioso = ''
+      for (const cartao of a.cartoes) cartao.soEstudante = false
+    })
+    const antes = structuredClone(aula)
+    const valida = aceita(aula)
+
+    const itens = valida.mapa.ramos.flatMap((ramo) => ramo.itens)
+    expect(itens.filter((i) => i.cenaId === 'massagem').map((i) => i.soEstudante)).toEqual([true])
+    expect(itens.find((i) => i.cenaId === 'sinais')!.soEstudante).toBe(false)
+    expect(valida.cartoes.filter((c) => c.soEstudante).map((c) => c.cenaId)).toEqual(['massagem', 'massagem'])
+    expect(aula).toEqual(antes)
+  })
+
   it('não altera o objeto recebido', () => {
     const aula = parada((a) => {
       a.cenas.reverse()
@@ -280,6 +373,8 @@ describe('validarAula', () => {
       a.cenas[0]!.diagrama.curioso = { tipo: 'passos', itens: [] }
       a.cenas[0]!.naVidaReal = ' '
       a.glossario.push({ termo: '', significado: '' })
+      a.fontes.push(artigo('x', 'http://x'), artigo('jama-2019-1696'))
+      a.cenas[0]!.fonteIds = ['x', 'x']
     })
     const antes = structuredClone(aula)
     aceita(aula)
