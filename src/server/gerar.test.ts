@@ -10,7 +10,10 @@ const legenda: Legenda = {
   duracao: 522,
   idioma: 'pt',
   temTempos: true,
-  falas: [{ inicio: 48, texto: 'SEGREDO DA LEGENDA' }],
+  falas: [
+    { inicio: 48, texto: 'SEGREDO DA LEGENDA' },
+    { inicio: 500, texto: 'fim' },
+  ],
 }
 
 const resposta = (mudancas: Partial<RespostaIA> = {}): RespostaIA => ({
@@ -119,5 +122,32 @@ describe('gerarAula', () => {
     const r = await gerarAula(legenda, () => {}, chamar, parar.signal)
     expect(sinais).toEqual([parar.signal])
     expect(r).toMatchObject({ ok: false, erro: 'indisponivel', uso: { entrada: 100 } })
+  })
+
+  it.each([
+    ['depois da última marca', { inicio: 30, fim: null }, [0, 100], /cena .*fora da legenda/],
+    ['antes da primeira marca', null, [200, 500], /cena .*fora da legenda/],
+  ])('cena que começa %s é recusada, mesmo sem duração', async (_, __, [de, ate], mensagem) => {
+    const curta = { ...legenda, duracao: null, falas: [{ inicio: de!, texto: 'a' }, { inicio: ate!, texto: 'b' }] }
+    const { chamar, correcoes } = emSequencia(resposta(), resposta())
+    const r = await gerarAula(curta, () => {}, chamar)
+    expect(r).toMatchObject({ ok: false, erro: 'resposta-invalida' })
+    expect(correcoes[1]).toMatch(mensagem)
+  })
+
+  it('5 segundos de folga nas pontas da legenda', async () => {
+    const primeira = aulaParada.cenas[0]!.inicio!
+    const ultima = aulaParada.cenas.at(-1)!.inicio!
+    const justa = { ...legenda, falas: [{ inicio: primeira + 5, texto: 'a' }, { inicio: ultima - 5, texto: 'b' }] }
+    const { chamar } = emSequencia(resposta())
+    expect((await gerarAula(justa, () => {}, chamar)).ok).toBe(true)
+  })
+
+  it('leva no máximo 8 erros, encurtados', async () => {
+    const cenas = Array.from({ length: 20 }, (_, i) => ({ ...aulaParada.cenas[0]!, id: `${'x'.repeat(500)}${i}` }))
+    const { correcoes } = await gerar(resposta({ texto: JSON.stringify({ ...aulaParada, cenas }) }), resposta())
+    const linhasDaCorrecao = correcoes[1]!.split('\n')
+    expect(linhasDaCorrecao).toHaveLength(8)
+    for (const linha of linhasDaCorrecao) expect(linha.length).toBeLessThanOrEqual(201)
   })
 })

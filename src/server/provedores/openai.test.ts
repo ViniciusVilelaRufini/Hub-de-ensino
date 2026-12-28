@@ -74,7 +74,9 @@ describe('chamarOpenAI', () => {
 
   it.each([
     ['recusa', [{ type: 'response.refusal.delta', delta: 'não' }, completo], 'refusal'],
-    ['incompleta', [delta('{'), { type: 'response.incomplete', response: { usage: uso } }], 'max_tokens'],
+    ['incompleta por limite', [delta('{'), { type: 'response.incomplete', response: { usage: uso, incomplete_details: { reason: 'max_output_tokens' } } }], 'max_tokens'],
+    ['incompleta sem motivo', [delta('{'), { type: 'response.incomplete', response: { usage: uso } }], 'max_tokens'],
+    ['barrada pelo filtro de conteúdo', [delta('{'), { type: 'response.incomplete', response: { usage: uso, incomplete_details: { reason: 'content_filter' } } }], 'refusal'],
   ])('%s', async (_, eventos, stopReason) => {
     const r = await chamar(falso(eventos).criar)
     expect(r).toMatchObject({ stopReason, uso: { entrada: 10, saida: 20 } })
@@ -105,6 +107,28 @@ describe('chamarOpenAI', () => {
     const erro = await chamar(falso([], falha).criar).catch((e) => e)
     expect(erro.tipo).toBe(tipo)
     expect(`${erro.message} ${JSON.stringify(erro)} ${aviso.mock.calls.flat().join(' ')}`).not.toMatch(/sk-segredo|SEGREDO/)
+  })
+})
+
+describe('o registro da falha', () => {
+  it('leva status, código e id do pedido; nunca a mensagem, os cabeçalhos ou a chave', async () => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const erro = OpenAI.APIError.generate(429, { error: { message: 'SEGREDO', code: 'insufficient_quota' } }, undefined, new Headers({ 'x-request-id': 'req_123', authorization: 'sk-segredo' }))
+    await chamar(falso([], erro).criar).catch(() => {})
+    const registro = aviso.mock.calls.flat().join(' ')
+    for (const parte of ['429', 'insufficient_quota', 'req_123']) expect(registro).toContain(parte)
+    expect(registro).not.toMatch(/SEGREDO|sk-segredo/)
+  })
+
+  it('na falha que vem no fluxo, leva o código e o id da resposta', async () => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const evento = { type: 'response.failed', response: { id: 'resp_9', usage: uso, error: { code: 'server_error', message: 'SEGREDO' } } }
+    const erro = await chamar(falso([evento]).criar).catch((e) => e)
+    expect(erro.uso).toEqual({ entrada: 10, saida: 20 })
+    const registro = aviso.mock.calls.flat().join(' ')
+    expect(registro).toContain('server_error')
+    expect(registro).toContain('resp_9')
+    expect(registro).not.toContain('SEGREDO')
   })
 })
 

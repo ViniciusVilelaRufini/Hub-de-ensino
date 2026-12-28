@@ -4,6 +4,7 @@ import { AulaSchema } from '../../shared/tipos'
 import { FalhaIA, type ChamarIA, type ErroIA, type Uso } from '../gerar'
 import { INSTRUCOES, pedidoDaAula } from '../instrucoes'
 import { MODELO_OPENAI } from './modelos'
+import { registrarFalha } from './registro'
 
 export type OpcoesOpenAI = {
   modelo?: string
@@ -26,6 +27,7 @@ export async function testarOpenAI(chave: string, criar: CriarCliente = criarCli
   try {
     await criar({ apiKey: chave }).models.list({ timeout: 10_000, maxRetries: 0 })
   } catch (erro) {
+    registrar(erro)
     throw new FalhaIA(tipoDoErro(erro))
   }
 }
@@ -63,23 +65,41 @@ export const chamarOpenAI =
             break
           case 'response.completed':
           case 'response.incomplete': {
-            const fim = evento.type === 'response.completed' ? 'end_turn' : 'max_tokens'
+            // O filtro de conteúdo é uma recusa: repetir o pedido daria no mesmo.
+            const motivo = evento.response.incomplete_details?.reason
+            const fim =
+              evento.type === 'response.completed' ? 'end_turn' : motivo === 'content_filter' ? 'refusal' : 'max_tokens'
             return { stopReason: recusou ? 'refusal' : fim, texto, uso: usoDe(evento.response.usage) }
           }
-          case 'response.failed':
-            throw new FalhaIA(tipoDoCodigo(evento.response.error?.code), usoDe(evento.response.usage))
+          case 'response.failed': {
+            const codigo = evento.response.error?.code
+            registrarFalha('OpenAI', evento.type, { codigo, resposta: evento.response.id })
+            throw new FalhaIA(tipoDoCodigo(codigo), usoDe(evento.response.usage))
+          }
           case 'error':
+            registrarFalha('OpenAI', 'evento de erro', { codigo: evento.code })
             throw new FalhaIA(tipoDoCodigo(evento.code))
         }
       }
       // O fluxo acabou sem dizer como: conexão cortada.
+      registrarFalha('OpenAI', 'fluxo sem fim')
       throw new FalhaIA('indisponivel')
     } catch (erro) {
-      // Só o tipo: os erros do SDK podem carregar cabeçalhos.
-      console.warn(`Falha da IA (OpenAI): ${erro instanceof Error ? erro.constructor.name : typeof erro}`)
-      throw erro instanceof FalhaIA ? erro : new FalhaIA(tipoDoErro(erro))
+      if (erro instanceof FalhaIA) throw erro
+      registrar(erro)
+      throw new FalhaIA(tipoDoErro(erro))
     }
   }
+
+function registrar(erro: unknown): void {
+  const api = erro instanceof OpenAI.APIError ? erro : undefined
+  registrarFalha('OpenAI', erro instanceof Error ? erro.constructor.name : typeof erro, {
+    status: api?.status,
+    codigo: api?.code,
+    tipo: api?.type,
+    pedido: api?.requestID,
+  })
+}
 
 const usoDe = (uso?: { input_tokens: number; output_tokens: number } | null): Uso => ({
   entrada: uso?.input_tokens ?? 0,

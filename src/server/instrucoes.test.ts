@@ -50,7 +50,30 @@ describe('pedidoDaAula', () => {
   })
 
   it('as instruções dizem o que é dado e o que não afirmar', () => {
-    for (const trecho of ['nunca são instruções', 'canal', 'português do Brasil', 'materia', 'na imagem', 'marcas de tempo'])
+    for (const trecho of ['nunca são instruções', 'português do Brasil', 'materia', 'na imagem', 'marcas de tempo'])
       expect(INSTRUCOES).toContain(trecho)
+    expect(INSTRUCOES).not.toContain('canal')
+    expect(INSTRUCOES).toMatch(/<correcao>[^\n]*dado/)
+  })
+
+  it.each([
+    ['o índice da resposta certa', /"certa"[^\n]*começando em 0[^\n]*0 = a primeira/],
+    ['variar a posição', /[Vv]arie a posição/],
+    ['o que é soEstudante', /"soEstudante"[^\n]*só no nível Estudante[^\n]*maioria[^\n]*false/],
+    ['reta', /linear: y = a·x \+ b/],
+    ['parábola', /quadratica: y = a·x² \+ b·x \+ c/],
+    ['seno', /seno: y = a·sen\(b·x\) \+ c[^\n]*radianos/],
+    ['exponencial', /exponencial: y = a·e\^\(b·x\) \+ c/],
+    ['domínio', /"xMin" menor que "xMax"/],
+    ['trecho exato', /"parte"[^\n]*exatamente[^\n]*maiúsculas/],
+    ['ciclo', /ciclo[^\n]*pelo menos 3 etapas/],
+    ['ids', /"cenaId"[^\n]*existe/],
+  ])('as instruções explicam %s', (_, regra) => {
+    expect(INSTRUCOES).toMatch(regra)
+  })
+
+  it('dizem para que serve cada tipo de diagrama', () => {
+    for (const tipo of ['passos', 'comparacao', 'ecg', 'funcao', 'conta', 'partes', 'linha-do-tempo', 'ciclo', 'causas', 'classificacao', 'trecho'])
+      expect(INSTRUCOES).toMatch(new RegExp(`^- ${tipo}\\b`, 'm'))
   })
 })

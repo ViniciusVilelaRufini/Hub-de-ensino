@@ -78,6 +78,9 @@ export const guardados = {
   remover(id: string): void {
     try {
       localStorage.removeItem(PREFIXO + id)
+      const copia = `hub:copia:v1:${id}`
+      for (const chave of Object.keys(localStorage))
+        if (chave === copia || chave.startsWith(`${copia}:`)) localStorage.removeItem(chave)
     } catch {
       // Sem armazenamento não há o que remover.
     }

@@ -83,8 +83,8 @@ export function Momentos({
                         defaultValue={momento.nota}
                         aria-label="Anotação (opcional)"
                         placeholder="Anotação (opcional)"
-                        onChange={(e) => aoAnotar(momento.id, e.target.value)}
-                        onBlur={(e) => aoAnotar(momento.id, e.target.value.trim())}
+                        // Aparar o que se guarda não mexe no campo, que não é controlado.
+                        onChange={(e) => aoAnotar(momento.id, e.target.value.trim())}
                       />
                       <button type="submit" className="botao-leve">
                         Guardar anotação

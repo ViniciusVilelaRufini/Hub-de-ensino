@@ -347,4 +347,18 @@ describe('Assistir', () => {
     expect(screen.queryByText(/O primeiro assunto aparece/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Resumo e mapa completo' })).toBeNull()
   })
+
+  it('a anotação enviada é aparada, e a de só espaços não fica', () => {
+    abrir()
+    noSegundo(140)
+    clicar('Salvar momento')
+    const campo = () => screen.getByRole('textbox', { name: 'Anotação (opcional)' })
+    fireEvent.change(campo(), { target: { value: '  com espaços  ' } })
+    fireEvent.submit(campo().closest('form')!)
+    expect(salvo().momentos[0]!.nota).toBe('com espaços')
+    clicar('Editar')
+    fireEvent.change(campo(), { target: { value: '    ' } })
+    fireEvent.submit(campo().closest('form')!)
+    expect(salvo().momentos[0]!.nota).toBe('')
+  })
 })

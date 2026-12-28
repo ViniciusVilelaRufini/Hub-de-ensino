@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { WorkloadIdentityError } from '@anthropic-ai/sdk/lib/credentials/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FalhaIA } from '../gerar'
 import { chamarClaude, testarClaude } from './claude'
@@ -16,6 +17,7 @@ function falso(
   conteudo: object[] = [{ type: 'text', text: '{}' }],
   falha?: unknown,
   usage: object = { input_tokens: 10, output_tokens: 20, cache_creation_input_tokens: 1, cache_read_input_tokens: null },
+  parcial?: object,
 ) {
   const pedidos: any[] = []
   const opcoes: unknown[] = []
@@ -28,14 +30,17 @@ function falso(
           stream(pedido: object, extras?: object) {
             pedidos.push(pedido)
             opcoesDoPedido.push(extras)
-            let ouvinte = (_: string) => {}
+            const ouvintes: Record<string, (...a: any[]) => void> = {}
             return {
-              on(_: string, f: (t: string) => void) {
-                ouvinte = f
+              on(evento: string, f: (...a: any[]) => void) {
+                ouvintes[evento] = f
               },
               async finalMessage() {
-                if (falha) throw falha
-                ouvinte('{}')
+                if (falha) {
+                  if (parcial) ouvintes.streamEvent?.({ type: 'message_start' }, { usage: parcial })
+                  throw falha
+                }
+                ouvintes.text?.('{}')
                 return {
                   stop_reason: 'end_turn',
                   content: conteudo,
@@ -134,6 +139,42 @@ describe('chamarClaude', () => {
     expect(erro.tipo).toBe(tipo)
     expect(`${erro.message} ${JSON.stringify(erro)} ${aviso.mock.calls.flat().join(' ')}`).not.toMatch(/sk-segredo|SEGREDO/)
     expect(erro.cause).toBeUndefined()
+  })
+})
+
+describe('login do computador vencido ou revogado', () => {
+  it.each([
+    ['renovação recusada', new WorkloadIdentityError('User OAuth refresh failed (HTTP 400): SEGREDO', 400), 'sem-acesso'],
+    ['token vencido sem renovação', new WorkloadIdentityError('Access token at x has expired and no refresh is available'), 'sem-acesso'],
+    ['arquivo de credencial', new Anthropic.CredentialsError('failed to read credentials file: x'), 'sem-acesso'],
+    ['outro erro do SDK sobre OAuth', new Anthropic.AnthropicError('User OAuth refresh failed (HTTP 400)'), 'sem-acesso'],
+    ['sem chegar ao servidor de login', new WorkloadIdentityError('User OAuth refresh failed to reach token endpoint: x'), 'indisponivel'],
+    ['troca de token sem rede', new WorkloadIdentityError('Failed to reach token endpoint https://x: y'), 'indisponivel'],
+    ['servidor de login fora do ar', new WorkloadIdentityError('User OAuth refresh failed (HTTP 503)', 503), 'indisponivel'],
+    ['fluxo cortado', new Anthropic.AnthropicError('stream ended without producing a Message with role=assistant'), 'indisponivel'],
+  ])('%s, na aula e no teste', async (_, falha, tipo) => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await expect(chamarClaude(null, falso([], falha).criar)(legenda, () => {})).rejects.toMatchObject({ tipo })
+    const criar = () => ({ models: { list: async () => Promise.reject(falha) } }) as never
+    await expect(testarClaude(null, criar)).rejects.toMatchObject({ tipo })
+    expect(aviso.mock.calls.flat().join(' ')).not.toContain('SEGREDO')
+  })
+})
+
+describe('o registro da falha e o gasto', () => {
+  it('leva status, tipo e id do pedido; nunca a mensagem, os cabeçalhos ou a chave', async () => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const erro = Anthropic.APIError.generate(429, { type: 'error', error: { type: 'rate_limit_error', message: 'SEGREDO' } }, undefined, new Headers({ 'request-id': 'req_42', 'x-api-key': 'sk-segredo' }), )
+    await chamarClaude(null, falso([], erro).criar)(legenda, () => {}).catch(() => {})
+    const registro = aviso.mock.calls.flat().join(' ')
+    for (const parte of ['429', 'req_42']) expect(registro).toContain(parte)
+    expect(registro).not.toMatch(/SEGREDO|sk-segredo/)
+  })
+
+  it('fluxo que falha no meio leva o uso já informado', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { criar } = falso([], new Anthropic.APIConnectionError({ message: 'x' }), {}, { input_tokens: 900, output_tokens: 1 })
+    await expect(chamarClaude(null, criar)(legenda, () => {})).rejects.toMatchObject({ uso: { entrada: 900, saida: 1 } })
   })
 })
 

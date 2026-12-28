@@ -73,9 +73,32 @@ export async function gerarAula(
     const conferida = conferir(resposta, l)
     if (conferida.ok) return { ...conferida, uso }
     if (sinal?.aborted) return { ok: false, erro: 'indisponivel', uso }
-    correcao = conferida.erro.join('\n')
+    correcao = resumirErros(conferida.erro)
   }
   return { ok: false, erro: 'resposta-invalida', uso }
+}
+
+/** Poucos erros e curtos: podem citar texto do vídeo e não precisam crescer o pedido. */
+const resumirErros = (erros: string[]) =>
+  erros
+    .slice(0, 8)
+    .map((e) => (e.length > 200 ? `${e.slice(0, 200)}…` : e))
+    .join('\n')
+
+/** Segundos de folga para uma cena começar fora das marcas da legenda. */
+const FOLGA = 5
+
+/** Cenas que começam onde a legenda não chega; vale mesmo sem a duração do vídeo. */
+function foraDaLegenda(cenas: Aula['cenas'], l: Legenda): string[] {
+  const marcas = l.falas.flatMap((f) => (f.inicio === null ? [] : [f.inicio]))
+  if (marcas.length === 0) return []
+  const primeira = Math.min(...marcas)
+  const ultima = Math.max(...marcas)
+  return cenas.flatMap(({ id, inicio }) =>
+    inicio !== null && (inicio < primeira - FOLGA || inicio > ultima + FOLGA)
+      ? [`cena "${id.slice(0, 40)}": começa em ${inicio} s, fora da legenda, que vai de ${primeira} s a ${ultima} s`]
+      : [],
+  )
 }
 
 function conferir({ stopReason, texto }: RespostaIA, l: Legenda): Resultado<Aula, string[]> {
@@ -92,9 +115,12 @@ function conferir({ stopReason, texto }: RespostaIA, l: Legenda): Resultado<Aula
   }
   const lida = AulaSchema.safeParse(dados)
   if (!lida.success)
-    return recusar(...lida.error.issues.slice(0, 8).map((i) => `${i.path.join('.')}: ${i.message}`))
+    return recusar(...lida.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`))
 
   // A IA ainda não recebe artigos: qualquer fonte que ela cite é inventada.
   const temMarcas = l.temTempos || l.falas.some((f) => f.inicio !== null)
-  return validarAula({ ...lida.data, fontes: [] }, { duracao: l.duracao, temTempos: temMarcas })
+  const fora = foraDaLegenda(lida.data.cenas, l)
+  const validada = validarAula({ ...lida.data, fontes: [] }, { duracao: l.duracao, temTempos: temMarcas })
+  if (fora.length === 0) return validada
+  return recusar(...fora, ...(validada.ok ? [] : validada.erro))
 }

@@ -105,6 +105,14 @@ describe('guardados', () => {
     expect(localStorage.getItem('hub:v1:aircAruvnKk')).toBe('{quebrado')
   })
 
+  it('remover apaga também as cópias de registros ilegíveis daquele vídeo', () => {
+    localStorage.setItem('hub:copia:v1:aircAruvnKk', 'a')
+    localStorage.setItem('hub:copia:v1:aircAruvnKk:123', 'b')
+    localStorage.setItem('hub:copia:v1:bbbbbbbbbbb:123', 'c')
+    guardados.remover('aircAruvnKk')
+    expect(Object.keys(localStorage)).toEqual(['hub:copia:v1:bbbbbbbbbbb:123'])
+  })
+
   it('remove só o vídeo pedido', () => {
     guardados.salvar(guardado())
     guardados.salvar(guardado('bbbbbbbbbbb'))
