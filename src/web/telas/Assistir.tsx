@@ -1,10 +1,10 @@
 // Assistir: o player do YouTube e, ao lado, os painéis que seguem o tempo dele.
 import { useEffect, useRef, useState, type ComponentType } from 'react'
-import { aulaPronta, videoPronto } from '../../shared/aulaPronta'
+import { videoPronto } from '../../shared/aulaPronta'
 import type { Nivel } from '../../shared/tipos'
-import { guardados, type Guardado, type Momento } from '../guardados'
-import { aulaEmMemoria } from '../preparo'
-import { registroPronto } from '../registroPronto'
+import type { Guardado, Momento } from '../guardados'
+import { registroDoVideo } from '../registroPronto'
+import { navegar } from '../rota'
 import { Assunto } from '../partes/Assunto'
 import { Controles } from '../partes/Controles'
 import { Escolha } from '../partes/Escolha'
@@ -26,13 +26,7 @@ const ERROS: Record<number, string> = {
 }
 
 export function Assistir({ videoId, busca, Player: Tocador = Player }: { videoId: string; busca: string; Player?: ComponentType<PropsDoPlayer> }) {
-  const [registro] = useState(() => {
-    // Sem espaço no navegador, a aula recém-preparada só existe nesta aba.
-    const guardado = guardados.ler(videoId) ?? aulaEmMemoria(videoId)
-    // A aula pronta vem sempre do código; do navegador, só o que é da pessoa.
-    if (videoId === videoPronto.id) return { ...(guardado ?? registroPronto()), aula: aulaPronta }
-    return guardado
-  })
+  const [registro] = useState(() => registroDoVideo(videoId))
   if (registro) return <Sessao registro={registro} busca={busca} Tocador={Tocador} />
   return (
     <main className="nao-encontrada">
@@ -61,7 +55,6 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
   const [terminou, setTerminou] = useState(registro.terminou)
   const [momentos, setMomentos] = useState<Momento[]>(registro.momentos)
   const [novoId, setNovoId] = useState<string | null>(null)
-  const [revendo, setRevendo] = useState(() => new URLSearchParams(busca).has('revisar'))
   const [erro, setErro] = useState<number | null>(null)
   const [tentativa, setTentativa] = useState(0)
   /** Só depois que o vídeo começa (ou que mandamos ir a um ponto) o tempo dele vale. */
@@ -75,6 +68,11 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
   const tocando = estado === 'tocando'
   const paineis = usePaineis(aula, t, nivel, tocando)
   const falhouAoGravar = useGravacao(registro, { nivel, momento, terminou, momentos, ...(iniciado ? { parouEm: t } : {}) })
+
+  // Depois de gravar: a revisão lê o que ficou guardado.
+  useEffect(() => {
+    if (estado === 'fim') navegar(`/revisao/${legenda.videoId}`)
+  }, [estado, legenda.videoId])
 
   const ultimo = useRef(t)
   const ler = useRef(() => {})
@@ -125,7 +123,6 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
     setNovoId(id)
   }
 
-  const fim = estado === 'fim'
   const semCenas = aula.cenas.length === 0
   const semTempos = !semCenas && aula.cenas.every((c) => c.inicio === null)
   const avisoDoResumo = semCenas
@@ -134,9 +131,7 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
       ? 'Esta aula não tem tempos: os painéis não acompanham o vídeo. Abaixo, o resumo e o mapa completo.'
       : undefined
   const aoVivo = momento === 'ao-vivo'
-  const status = fim
-    ? 'O vídeo terminou. A revisão está pronta.'
-    : semCenas
+  const status = semCenas
       ? 'Este vídeo não tem cenas para acompanhar.'
       : !aoVivo
       ? 'Só o vídeo por enquanto. Tudo fica guardado para o final.'
@@ -170,7 +165,6 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
           valor={momento}
           aoEscolher={(m) => {
             setMomento(m)
-            setRevendo(false)
             paineis.saltar(t)
           }}
         />
@@ -242,15 +236,9 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
                 <button type="button" className="botao-leve" onClick={salvarMomento}>
                   Salvar momento
                 </button>
-                {!fim && !semTempos && !semCenas && (
-                  <button type="button" className="botao-leve" onClick={() => {
-                    setRevendo(!revendo)
-                    // Na volta, os painéis aparecem prontos.
-                    paineis.saltar(t)
-                  }}>
-                    {revendo ? 'Voltar aos painéis' : 'Resumo e mapa completo'}
-                  </button>
-                )}
+                <a className="botao-leve" href={`/revisao/${legenda.videoId}`}>
+                  Resumo e mapa completo
+                </a>
               </span>
             </Controles>
           </section>
@@ -281,7 +269,7 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
           </footer>
         </div>
 
-        {fim || revendo || semTempos || semCenas ? (
+        {semTempos || semCenas ? (
           <PainelResumo aula={aula} nivel={nivel} aviso={avisoDoResumo} />
         ) : (
           aoVivo && <Paineis paineis={paineis} aula={aula} nivel={nivel} t={t} />

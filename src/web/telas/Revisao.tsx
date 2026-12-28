@@ -1,0 +1,240 @@
+// A revisão: o resumo, o mapa inteiro, as cenas, os momentos salvos e as perguntas. Nada aqui chama a IA.
+import { useEffect, useState } from 'react'
+import { videoPronto } from '../../shared/aulaPronta'
+import type { Aula, Cena, Nivel } from '../../shared/tipos'
+import type { Guardado, Momento } from '../guardados'
+import { Assunto } from '../partes/Assunto'
+import { DiagramaView } from '../partes/diagramas/DiagramaView'
+import { Escolha } from '../partes/Escolha'
+import { Explicacao, Fontes } from '../partes/Explicacao'
+import { Mapa } from '../partes/Mapa'
+import { rodape } from '../partes/rodape'
+import { emMinutos } from '../partes/tempo'
+import { registroDoVideo } from '../registroPronto'
+import { navegar } from '../rota'
+import { cenasDoNivel } from '../sincronia'
+import { Momentos } from './Momentos'
+import { useGravacao } from './useGravacao'
+
+/** Aqui não há vídeo tocando: tudo se desenha ao abrir (e já pronto, com movimento reduzido). */
+const DESENHAR = { tocando: true, pular: false }
+
+export function Revisao({ videoId }: { videoId: string }) {
+  const [registro] = useState(() => registroDoVideo(videoId))
+  useEffect(() => {
+    if (!registro) navegar('/?erro=sem-aula', { substituir: true })
+  }, [registro])
+  return registro && <Conteudo registro={registro} />
+}
+
+function CenaRevista({ cena, aula, nivel, videoId }: { cena: Cena; aula: Aula; nivel: Nivel; videoId: string }) {
+  const [outroJeito, setOutroJeito] = useState(false)
+  return (
+    <article>
+      {cena.inicio !== null && (
+        <a
+          className="ir-para-a-cena"
+          href={`/assistir/${videoId}?t=${Math.floor(cena.inicio)}`}
+          aria-label={`Voltar ao vídeo em ${emMinutos(cena.inicio)}`}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 1.5v13l11-6.5z" />
+          </svg>
+          {emMinutos(cena.inicio)}
+        </a>
+      )}
+      <div className="cena-texto">
+        <Explicacao
+          cena={cena}
+          nivel={nivel}
+          glossario={aula.glossario}
+          outroJeito={outroJeito}
+          aoTrocarJeito={() => setOutroJeito(!outroJeito)}
+          tamanho="medio"
+          fontes={aula.fontes}
+        />
+      </div>
+      {cena.diagrama[nivel] && (
+        <div className="cena-desenho">
+          <DiagramaView diagrama={cena.diagrama[nivel]} movimento={DESENHAR} />
+        </div>
+      )}
+    </article>
+  )
+}
+
+function Perguntas({
+  perguntas,
+  respostas,
+  aoResponder,
+  aoRefazer,
+}: {
+  perguntas: Aula['perguntas']
+  respostas: Record<number, number>
+  aoResponder: (pergunta: number, opcao: number) => void
+  aoRefazer: () => void
+}) {
+  return (
+    <section className="perguntas" aria-labelledby="titulo-das-perguntas">
+      <h2 id="titulo-das-perguntas">
+        Perguntas <em>de revisão</em>
+      </h2>
+      {perguntas.map((q, i) => {
+        const escolhida = respostas[i]
+        const respondida = escolhida !== undefined
+        return (
+          <article key={i}>
+            <h3>
+              {i + 1}. {q.texto}
+            </h3>
+            <div>
+              {q.opcoes.map((opcao, k) => {
+                const certa = respondida && k === q.certa
+                const errou = respondida && k === escolhida && !certa
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    className={certa ? 'certa' : errou ? 'errada' : undefined}
+                    aria-pressed={escolhida === k}
+                    onClick={() => aoResponder(i, k)}
+                  >
+                    <span>{opcao}</span>
+                    <span>{certa ? 'Certa' : errou ? 'Sua resposta' : ''}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <div aria-live="polite">{respondida && <p className="explicacao-da-resposta">{q.explicacao}</p>}</div>
+          </article>
+        )
+      })}
+      {Object.keys(respostas).length > 0 && (
+        <button type="button" className="botao-leve" onClick={aoRefazer}>
+          Refazer as perguntas
+        </button>
+      )}
+    </section>
+  )
+}
+
+function Conteudo({ registro }: { registro: Guardado }) {
+  const { aula, legenda } = registro
+  const id = legenda.videoId
+  const [nivel, setNivel] = useState<Nivel>(registro.nivel)
+  const [respostas, setRespostas] = useState(registro.respostas)
+  const [momentos, setMomentos] = useState<Momento[]>(registro.momentos)
+  const falhouAoGravar = useGravacao(registro, { nivel, respostas, momentos })
+  const cenas = cenasDoNivel(aula, nivel)
+  // As duas últimas palavras em destaque, como no design.
+  const palavras = legenda.titulo.split(' ')
+  const corte = Math.max(1, palavras.length - 2)
+
+  return (
+    <div className="tela entrada revisao">
+      <header className="topo-de-entrada">
+        <div>
+          <a className="marca" href="/">
+            <span aria-hidden="true" />
+            Hub de ensino
+          </a>
+          <a className="link-do-topo" href={`/assistir/${id}`}>
+            Voltar ao vídeo
+          </a>
+          <Escolha<Nivel>
+            rotulo="Nível"
+            opcoes={[['curioso', 'Curioso'], ['estudante', 'Estudante']]}
+            valor={nivel}
+            aoEscolher={setNivel}
+          />
+        </div>
+      </header>
+      <main>
+        {falhouAoGravar && (
+          <p className="erro-do-campo" role="alert">
+            Não deu para guardar neste navegador. As respostas e os momentos podem se perder ao sair.
+          </p>
+        )}
+        <section className="revisao-abertura">
+          <div>
+            <h1 className="surge">
+              {palavras.slice(0, corte).join(' ')}
+              {palavras.length > corte && (
+                <>
+                  {' '}
+                  <em>{palavras.slice(corte).join(' ')}</em>
+                </>
+              )}
+            </h1>
+            <Assunto area={aula.materia} />
+            <p className="surge">{aula.resumo[nivel]}</p>
+            <Fontes fontes={aula.fontes} />
+            <a className="principal" href={`/assistir/${id}?t=0`}>
+              Assistir de novo
+            </a>
+          </div>
+          <section className="cartao-do-mapa" aria-labelledby="titulo-do-mapa">
+            <h2 id="titulo-do-mapa">Mapa mental completo</h2>
+            <Mapa aula={aula} nivel={nivel} cenaAtualId={null} ate={null} movimento={DESENHAR} />
+          </section>
+        </section>
+
+        {cenas.length > 0 && (
+          <section className="cena-por-cena" aria-labelledby="titulo-das-cenas">
+            <h2 id="titulo-das-cenas">
+              Cena <em>por cena</em>
+            </h2>
+            <div>
+              {cenas.map((cena) => (
+                <CenaRevista key={cena.id} cena={cena} aula={aula} nivel={nivel} videoId={id} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {momentos.length > 0 && (
+          <div className="momentos-da-revisao">
+            <h2>
+              Momentos <em>salvos</em>
+            </h2>
+            <Momentos
+              momentos={momentos}
+              aula={aula}
+              nivel={nivel}
+              novoId={null}
+              aoIr={(t) => navegar(`/assistir/${id}?t=${Math.floor(t)}`)}
+              aoAnotar={(alvo, nota) => setMomentos((ms) => ms.map((m) => (m.id === alvo ? { ...m, nota } : m)))}
+              aoApagar={(alvo) => setMomentos((ms) => ms.filter((m) => m.id !== alvo))}
+            />
+          </div>
+        )}
+
+        {aula.perguntas.length > 0 &&
+          (nivel === 'estudante' ? (
+            <Perguntas
+              perguntas={aula.perguntas}
+              respostas={respostas}
+              aoResponder={(i, k) => setRespostas((r) => ({ ...r, [i]: k }))}
+              aoRefazer={() => setRespostas({})}
+            />
+          ) : (
+            <p className="convite-as-perguntas">
+              As perguntas de revisão aparecem no nível Estudante.{' '}
+              <button type="button" className="botao-leve" onClick={() => setNivel('estudante')}>
+                Ver como Estudante
+              </button>
+            </p>
+          ))}
+
+        <footer>
+          {id === videoPronto.id && (
+            <p>
+              Vídeo: {videoPronto.titulo}, do canal {videoPronto.canal}.
+            </p>
+          )}
+          <p>{rodape(aula)}</p>
+        </footer>
+      </main>
+    </div>
+  )
+}

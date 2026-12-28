@@ -128,7 +128,7 @@ describe('Início', () => {
     expect(screen.getByText('Parou em 2:21 de 8:42')).toBeTruthy()
     expect(screen.getByText('Assistido até o fim')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Retomar/ }).getAttribute('href')).toBe(`/assistir/${ID}`)
-    expect(screen.getByRole('link', { name: /Revisar/ }).getAttribute('href')).toBe('/assistir/bbbbbbbbbbb?revisar=1')
+    expect(screen.getByRole('link', { name: /Revisar/ }).getAttribute('href')).toBe('/revisao/bbbbbbbbbbb')
     clicar('Remover Outro')
     expect(guardados.ler('bbbbbbbbbbb')).toBeTruthy()
     clicar('Confirmar remoção de Outro')

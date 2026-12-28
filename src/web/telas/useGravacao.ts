@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { guardados, type Guardado, type Momento } from '../guardados'
 
-type Mudancas = Partial<Pick<Guardado, 'nivel' | 'momento' | 'parouEm' | 'terminou' | 'momentos'>>
+type Mudancas = Partial<Pick<Guardado, 'nivel' | 'momento' | 'parouEm' | 'terminou' | 'momentos' | 'respostas'>>
 
 /** Aplica sobre os momentos guardados só o que esta aba criou, mudou ou apagou. */
 function juntar(guardadosAgora: Momento[], antes: Momento[], atuais: Momento[]): Momento[] {
@@ -59,14 +59,14 @@ export function useGravacao(base: Guardado, atual: Mudancas): boolean {
     }
   }, [gravar])
 
-  const { nivel, momento, terminou, momentos } = atual
-  const anterior = useRef({ nivel, momento, terminou, momentos })
+  const { nivel, momento, terminou, momentos, respostas } = atual
+  const anterior = useRef([nivel, momento, terminou, momentos, respostas])
   useEffect(() => {
-    const a = anterior.current
-    if (a.nivel === nivel && a.momento === momento && a.terminou === terminou && a.momentos === momentos) return
-    anterior.current = { nivel, momento, terminou, momentos }
+    const agora = [nivel, momento, terminou, momentos, respostas]
+    if (agora.every((valor, i) => valor === anterior.current[i])) return
+    anterior.current = agora
     gravar()
-  }, [nivel, momento, terminou, momentos, gravar])
+  }, [nivel, momento, terminou, momentos, respostas, gravar])
 
   return falhou
 }

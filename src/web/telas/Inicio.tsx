@@ -31,6 +31,7 @@ const ERROS: Record<string, ReactNode> = {
     </>
   ),
   servidor: SEM_SERVIDOR,
+  'sem-aula': 'Esse vídeo ainda não tem aula. Cole o link dele para preparar uma.',
   'legenda-longa': 'Esta legenda é grande demais para virar uma aula.',
 }
 const ERRO_DESCONHECIDO = 'Não deu para ler este vídeo. Tente de novo ou escolha outro.'
@@ -71,7 +72,7 @@ function Cartao({ registro, aoRemover }: { registro: Guardado; aoRemover: () => 
         <h3>{titulo}</h3>
         <p>{onde}</p>
         <div className="acoes-do-cartao">
-          {registro.terminou ? <a href={`/assistir/${videoId}?revisar=1`}>Revisar</a> : <a href={`/assistir/${videoId}`}>Retomar</a>}
+          {registro.terminou ? <a href={`/revisao/${videoId}`}>Revisar</a> : <a href={`/assistir/${videoId}`}>Retomar</a>}
           <button
             type="button"
             aria-label={confirmando ? `Confirmar remoção de ${titulo}` : `Remover ${titulo}`}

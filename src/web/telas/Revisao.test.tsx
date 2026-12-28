@@ -1,0 +1,160 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { videoPronto } from '../../shared/aulaPronta'
+import { aulaParabola, aulaParada } from '../../shared/exemplos'
+import { App } from '../App'
+import { guardados, type Guardado } from '../guardados'
+
+const ID = 'rrrrrrrrrrr'
+const [primeira] = aulaParada.cenas
+const soEstudante = aulaParada.cenas.find((c) => c.soEstudante)!
+const [pergunta] = aulaParada.perguntas
+
+const registro = (mudancas: Partial<Guardado> = {}): Guardado => ({
+  legenda: { videoId: ID, titulo: 'Parada no pronto-socorro', duracao: 522, idioma: 'pt', temTempos: true, falas: [] },
+  aula: aulaParada,
+  nivel: 'curioso',
+  momento: 'ao-vivo',
+  parouEm: 100,
+  terminou: false,
+  respostas: {},
+  momentos: [],
+  provedor: 'claude',
+  atualizadoEm: '2026-12-28T10:00:00.000Z',
+  ...mudancas,
+})
+
+const pedir = vi.fn(() => new Promise<Response>(() => {}))
+
+beforeEach(() => {
+  localStorage.clear()
+  vi.stubGlobal('fetch', pedir)
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+})
+
+function abrir(mudancas: Partial<Guardado> = {}, endereco = `/revisao/${ID}`) {
+  guardados.salvar(registro(mudancas))
+  window.history.replaceState(null, '', endereco)
+  return render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}
+const salvo = () => guardados.ler(ID)!
+const botao = (nome: string | RegExp) => screen.getByRole('button', { name: nome })
+const clicar = (nome: string | RegExp) => fireEvent.click(botao(nome))
+const secao = (nome: RegExp) => within(screen.getByRole('region', { name: nome }))
+
+describe('Revisão', () => {
+  it('título, assunto, resumo, mapa completo, cena por cena e rodapé da área, sem chamar o servidor', () => {
+    abrir()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Parada no pronto-socorro')
+    expect(document.title).toBe('Parada no pronto-socorro · Hub de ensino')
+    expect(screen.getByText('Assunto identificado: Saúde')).toBeTruthy()
+    expect(screen.getByText(aulaParada.resumo.curioso)).toBeTruthy()
+    expect(secao(/Mapa mental completo/).getByText(aulaParada.mapa.raiz)).toBeTruthy()
+    expect(secao(/Cena por cena/).getByText(primeira!.titulo.curioso)).toBeTruthy()
+    expect(secao(/Cena por cena/).queryByText(soEstudante.titulo.curioso)).toBeNull()
+    expect(secao(/Cena por cena/).getAllByRole('figure').length).toBeGreaterThan(0)
+    expect(screen.getByText('Conteúdo educativo. Não substitui orientação médica.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Voltar ao vídeo' }).getAttribute('href')).toBe(`/assistir/${ID}`)
+    expect(screen.getByRole('link', { name: 'Assistir de novo' }).getAttribute('href')).toBe(`/assistir/${ID}?t=0`)
+    expect(pedir).not.toHaveBeenCalled()
+  })
+
+  it('matemática mostra o mapa de matemática e o rodapé geral', () => {
+    abrir({ aula: aulaParabola })
+    expect(secao(/Mapa mental completo/).getByText(aulaParabola.mapa.raiz)).toBeTruthy()
+    expect(screen.getByText('Conteúdo educativo, preparado com IA. Confira as fontes.')).toBeTruthy()
+  })
+
+  it('o botão de cada cena abre o vídeo no ponto; sem tempos, não há botão', () => {
+    abrir()
+    expect(screen.getByRole('link', { name: 'Voltar ao vídeo em 0:48' }).getAttribute('href')).toBe(`/assistir/${ID}?t=48`)
+    cleanup()
+    abrir({ aula: { ...aulaParada, cenas: aulaParada.cenas.map((c) => ({ ...c, inicio: null, fim: null })) } })
+    expect(screen.queryByRole('link', { name: /Voltar ao vídeo em/ })).toBeNull()
+    expect(secao(/Cena por cena/).getByText(primeira!.titulo.curioso)).toBeTruthy()
+  })
+
+  it('perguntas só no Estudante, com um caminho visível para trocar de nível', () => {
+    abrir()
+    expect(screen.queryByText(pergunta!.texto, { exact: false })).toBeNull()
+    clicar('Ver como Estudante')
+    expect(screen.getByText(pergunta!.texto, { exact: false })).toBeTruthy()
+    expect(botao('Estudante').getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText(aulaParada.resumo.estudante)).toBeTruthy()
+    expect(salvo().nivel).toBe('estudante')
+  })
+
+  it('a resposta mostra certa, errada e explicação, continua ao reabrir, e dá para refazer', () => {
+    abrir({ nivel: 'estudante' })
+    expect(screen.queryByText(pergunta!.explicacao)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Refazer as perguntas' })).toBeNull()
+    const errada = (pergunta!.certa + 1) % pergunta!.opcoes.length
+    fireEvent.click(botao(pergunta!.opcoes[errada]!))
+    const conferir = () => {
+      expect(botao(new RegExp(`${pergunta!.opcoes[errada]}.*Sua resposta`)).getAttribute('aria-pressed')).toBe('true')
+      expect(botao(new RegExp(`${pergunta!.opcoes[pergunta!.certa]}.*Certa`))).toBeTruthy()
+      expect(screen.getByText(pergunta!.explicacao)).toBeTruthy()
+    }
+    conferir()
+    expect(salvo().respostas).toEqual({ 0: errada })
+    cleanup()
+    render(<App />)
+    conferir()
+    clicar('Refazer as perguntas')
+    expect(screen.queryByText(pergunta!.explicacao)).toBeNull()
+    expect(salvo().respostas).toEqual({})
+  })
+
+  it('mostra os artigos da aula em qualquer nível', () => {
+    const fontes = [{ id: 'a1', titulo: 'Uma revisão', revista: 'R', ano: 2025, url: 'https://doi.org/10.1/1', tipo: 'revisao' as const }]
+    abrir({ aula: { ...aulaParada, fontes } })
+    expect(screen.getByRole('link', { name: 'Uma revisão' })).toBeTruthy()
+  })
+
+  it('momentos salvos podem ser abertos, editados e apagados', () => {
+    abrir({ momentos: [{ id: 'm', t: 140, cenaId: 'fv', nota: 'antes', criadoEm: '2026-12-28T10:00:00.000Z' }] })
+    expect(screen.getByText('antes')).toBeTruthy()
+    clicar('Editar')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Anotação (opcional)' }), { target: { value: 'depois' } })
+    clicar('Guardar anotação')
+    expect(salvo().momentos[0]!.nota).toBe('depois')
+    clicar('Apagar')
+    clicar('Confirmar exclusão')
+    expect(salvo().momentos).toEqual([])
+    cleanup()
+    abrir({ momentos: [{ id: 'm', t: 140, cenaId: 'fv', nota: '', criadoEm: '2026-12-28T10:00:00.000Z' }] })
+    clicar('Ir para o momento de 2:20')
+    expect(window.location.pathname + window.location.search).toBe(`/assistir/${ID}?t=140`)
+  })
+
+  it('vídeo sem aula leva ao início com aviso', async () => {
+    window.history.replaceState(null, '', '/revisao/zzzzzzzzzzz')
+    render(<App />)
+    expect(await screen.findByText(/ainda não tem aula/)).toBeTruthy()
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it('a aula pronta abre sem nada guardado, com o crédito', () => {
+    window.history.replaceState(null, '', `/revisao/${videoPronto.id}`)
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(videoPronto.titulo)
+    expect(screen.getByText(new RegExp(videoPronto.canal))).toBeTruthy()
+  })
+
+  it('o endereço antigo leva à revisão', async () => {
+    abrir({}, `/assistir/${ID}?revisar=1`)
+    await waitFor(() => expect(window.location.pathname).toBe(`/revisao/${ID}`))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Parada no pronto-socorro')
+    act(() => {})
+  })
+})

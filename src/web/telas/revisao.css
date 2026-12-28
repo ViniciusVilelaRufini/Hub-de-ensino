@@ -1,0 +1,35 @@
+/* A revisão (design/Revisao.dc.html), sobre a mesma base das telas de entrada. */
+.revisao .topo-de-entrada > div { flex-wrap: wrap; }
+.revisao .topo-de-entrada .marca { margin-right: auto; }
+.entrada.revisao main { max-width: 1200px; margin: 0 auto; padding: 52px 24px 40px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 60px; }
+.revisao h1 { font-size: clamp(44px, 5.4vw, 72px); line-height: 0.98; text-wrap: balance; overflow-wrap: anywhere; }
+.revisao h2 em, .revisao h1 em { color: var(--laranja); }
+.revisao-abertura { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 36px 48px; align-items: center; }
+.revisao-abertura > div { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; min-width: 0; }
+.revisao-abertura > div > p.surge { font-size: 19px; }
+.cartao-do-mapa { min-width: 0; padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 18px; background: var(--cartao); border: 1.5px solid var(--tinta); border-radius: 10px; box-shadow: 6px 6px 0 var(--azul-claro); }
+.cartao-do-mapa h2 { font-family: var(--mono); font-weight: 600; font-size: 14px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--cinza); }
+.cena-por-cena, .momentos-da-revisao, .perguntas { display: flex; flex-direction: column; align-items: stretch; gap: 22px; }
+.cena-por-cena > h2, .momentos-da-revisao > h2, .perguntas > h2 { font-family: var(--serifa); font-weight: 400; font-size: 48px; line-height: 1.03; }
+.cena-por-cena > div { background: var(--cartao); border: 1.5px solid var(--tinta); border-radius: 10px; overflow: hidden; }
+.cena-por-cena article { padding: 28px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px 36px; }
+.cena-por-cena article + article { border-top: 1.5px dashed var(--linha); }
+.ir-para-a-cena { flex: none; width: 118px; height: 48px; display: flex; align-items: center; justify-content: center; gap: 9px; border: 1.5px solid var(--tinta); border-radius: 8px; color: var(--tinta); font-family: var(--mono); font-weight: 600; font-size: 17px; text-decoration: none; }
+.ir-para-a-cena svg { width: 13px; height: 13px; fill: var(--azul); }
+.cena-texto { flex: 1 1 340px; min-width: 0; }
+.cena-desenho { flex: 1 1 340px; min-width: 0; max-width: 440px; }
+.momentos-da-revisao ul { max-height: none; }
+.perguntas article { padding: 24px 28px 26px; display: flex; flex-direction: column; gap: 16px; background: var(--cartao); border: 1.5px solid var(--tinta); border-radius: 10px; }
+.perguntas h3 { font-size: 20px; line-height: 1.35; }
+.perguntas article > div:nth-of-type(1) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; }
+.perguntas article button { min-height: 56px; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; border: 1.5px solid var(--linha); border-radius: 8px; background: var(--fundo); }
+.perguntas article button span:last-child { flex: none; font-family: var(--mono); font-weight: 600; font-size: 13px; }
+.perguntas article button.certa { border-color: var(--azul); background: var(--azul-claro); }
+.perguntas article button.certa span:last-child { color: var(--azul-escuro); }
+.perguntas article button.errada { border: 1.5px dashed var(--laranja); background: var(--laranja-claro); }
+.perguntas article button.errada span:last-child { color: var(--laranja-escuro); }
+.explicacao-da-resposta { padding-top: 14px; border-top: 1px dashed var(--linha); max-width: 75ch; animation: surgir 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.perguntas > .botao-leve { align-self: flex-start; }
+.revisao footer { padding-top: 16px; border-top: 1.5px solid var(--tinta); font-family: var(--mono); font-size: 13px; color: var(--cinza); }
+a.botao-leve { display: inline-flex; align-items: center; color: var(--tinta); text-decoration: none; }
+@media (prefers-reduced-motion: reduce) { .explicacao-da-resposta { animation: none; } }

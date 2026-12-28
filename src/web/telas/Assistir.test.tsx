@@ -186,7 +186,6 @@ describe('Assistir', () => {
 
     it.each([
       ['"No final" para "Ao vivo"', 'No final', 'Ao vivo'],
-      ['o mapa completo', 'Resumo e mapa completo', 'Voltar aos painéis'],
     ])('voltando de %s', (_, ir, voltar) => {
       abrir()
       noSegundo(fv!.inicio! - 2)
@@ -203,27 +202,22 @@ describe('Assistir', () => {
     })
   })
 
-  it('"No final" esconde os painéis; o fim mostra o resumo e o mapa completo', () => {
+  it('"No final" esconde os painéis; o fim leva à revisão', () => {
+    window.history.replaceState(null, '', `/assistir/${ID}`)
     abrir()
     noSegundo(140)
     clicar('No final')
     expect(screen.queryByRole('complementary')).toBeNull()
     expect(salvo().momento).toBe('no-final')
     estado('fim')
-    const paineis = within(screen.getByRole('complementary'))
-    expect(paineis.getByText(aulaParada.resumo.curioso)).toBeTruthy()
-    expect(paineis.getByText('Pulso de volta', { exact: false })).toBeTruthy()
-    expect(screen.getByText('O vídeo terminou. A revisão está pronta.')).toBeTruthy()
-    expect(salvo().terminou).toBe(true)
+    expect(window.location.pathname).toBe(`/revisao/${ID}`)
+    expect(salvo()).toMatchObject({ terminou: true, parouEm: 522 })
   })
 
-  it('a revisão pode ser aberta antes do fim, e fechada', () => {
+  it('a revisão pode ser aberta antes do fim', () => {
     abrir()
     noSegundo(60)
-    clicar('Resumo e mapa completo')
-    expect(screen.getByText(aulaParada.resumo.curioso)).toBeTruthy()
-    clicar('Voltar aos painéis')
-    expect(titulo()).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Resumo e mapa completo' }).getAttribute('href')).toBe(`/revisao/${ID}`)
   })
 
   it('aula sem tempos avisa e mostra o resumo e o mapa completo', () => {

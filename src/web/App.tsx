@@ -2,12 +2,13 @@ import { useEffect, useRef } from 'react'
 import { videoPronto } from '../shared/aulaPronta'
 import { guardados } from './guardados'
 import { aulaEmMemoria, cancelar, esquecerTranscricoes, lerPreparo } from './preparo'
-import { interceptarLinks, useEndereco } from './rota'
+import { interceptarLinks, navegar, useEndereco } from './rota'
 import { Assistir } from './telas/Assistir'
 import { ConectarIA } from './telas/ConectarIA'
 import { Demonstracao } from './telas/Demonstracao'
 import { Inicio } from './telas/Inicio'
 import { Preparacao } from './telas/Preparacao'
+import { Revisao } from './telas/Revisao'
 
 const NOME = 'Hub de ensino'
 
@@ -17,12 +18,19 @@ export function App() {
   const rota = caminho.replace(/(?<=.)\/$/, '')
   const busca = consulta ? `?${consulta}` : ''
   const video = /^\/assistir\/([A-Za-z0-9_-]{11})$/.exec(rota)?.[1]
+  const emRevisao = /^\/revisao\/([A-Za-z0-9_-]{11})$/.exec(rota)?.[1]
+  /** O endereço antigo da revisão. */
+  const revisaoAntiga = video && new URLSearchParams(consulta).has('revisar') ? video : null
   const emPreparo = /^\/preparar\/([A-Za-z0-9_-]{11})$/.exec(rota)?.[1]
 
   useEffect(() => {
     document.addEventListener('click', interceptarLinks)
     return () => document.removeEventListener('click', interceptarLinks)
   }, [])
+
+  useEffect(() => {
+    if (revisaoAntiga) navegar(`/revisao/${revisaoAntiga}`, { substituir: true })
+  }, [revisaoAntiga])
 
   const anterior = useRef(rota)
   useEffect(() => {
@@ -39,10 +47,9 @@ export function App() {
   }, [rota])
 
   useEffect(() => {
-    const tituloDoVideo = () =>
-      (guardados.ler(video!) ?? aulaEmMemoria(video!))?.legenda.titulo ?? (video === videoPronto.id ? videoPronto.titulo : 'Vídeo')
-    const pagina = video
-      ? tituloDoVideo()
+    const id = video ?? emRevisao
+    const pagina = id
+      ? ((guardados.ler(id) ?? aulaEmMemoria(id))?.legenda.titulo ?? (id === videoPronto.id ? videoPronto.titulo : 'Vídeo'))
       : emPreparo
         ? 'Preparação'
         : rota === '/conectar'
@@ -53,11 +60,13 @@ export function App() {
               ? ''
               : 'Página não encontrada'
     document.title = pagina ? `${pagina} · ${NOME}` : NOME
-  }, [rota, video, emPreparo])
+  }, [rota, video, emRevisao, emPreparo])
 
   if (rota === '/') return <Inicio key={endereco} busca={busca} />
   if (rota === '/demonstracao') return <Demonstracao />
   if (rota === '/conectar') return <ConectarIA busca={busca} />
+  if (revisaoAntiga) return null
+  if (emRevisao) return <Revisao key={emRevisao} videoId={emRevisao} />
   if (video) return <Assistir key={video} videoId={video} busca={busca} />
   if (emPreparo) return <Preparacao key={emPreparo} id={emPreparo} busca={busca} />
 
