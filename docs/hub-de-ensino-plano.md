@@ -23,6 +23,7 @@
 - Toda tela segue o padrão visual de `design/`. Tela nova sem desenho próprio reutiliza as cores, fontes, cartões e botões das existentes, sem criar outro estilo.
 - Duas IAs, à escolha da pessoa: Claude (`claude-opus-5-6`, que exige retenção de dados por 30 dias) e OpenAI (modelo principal da documentação oficial no dia da construção).
 - Diagramas, mapa, explicações e anotações são animados conforme a seção "Animações" da especificação: construção por partes em até 4 s, só `transform`, `opacity` e traço de SVG, pausa junto com o vídeo, "Ver de novo" e estado final com `prefers-reduced-motion`.
+- Ordem de execução (o usuário quer ver as telas cedo): 1, 2, 6, 8, 9, 3, 3B, 3C, 5, 7, 7B, 4, 10, 10B, 10C, 10D, 10E, 10G, 10F, 11, 12.
 - Testes automáticos nunca chamam a IA nem o YouTube.
 - Construção contínua (pedido do usuário em 28/12/2026): não parar entre tarefas. A Tarefa 4 só é executada com os links e o ok do usuário para o gasto; enquanto isso, as Tarefas 5 a 12 seguem com as aulas de exemplo.
 - Toda tarefa que entrega tela ou rota (5, 7 a 12) também é testada no site aberto em `127.0.0.1`, com o Playwright: cada função nova, erros do console, teclado e as larguras 1280 e 1920. Nenhum desses testes gera aula com a IA paga.
@@ -291,7 +292,7 @@ expect(cenaVisivel(aulaParada, 230, 'curioso', 'massagem')?.id).toBe('fv')
 
 ### Task 7: Início e Preparação
 
-**Files:** Create: `index.html`, `src/web/main.tsx`, `src/web/App.tsx`, `src/web/estilo.css`, `src/web/api.ts`, `src/web/telas/Inicio.tsx`, `src/web/telas/Preparacao.tsx` · Test: `src/web/telas/entrada.test.tsx`
+**Files:** Modify: `src/web/App.tsx`, `src/web/estilo.css` · Create: `src/web/api.ts`, `src/web/telas/Inicio.tsx`, `src/web/telas/Preparacao.tsx` · Test: `src/web/telas/entrada.test.tsx`
 
 **Interfaces**
 - Consumes: rotas da Tarefa 5, `guardados`
@@ -327,7 +328,7 @@ expect(cenaVisivel(aulaParada, 230, 'curioso', 'massagem')?.id).toBe('fv')
 
 ### Task 8: Explicação, diagramas e mapa mental
 
-**Files:** Create: `src/web/partes/Explicacao.tsx`, `src/web/partes/Mapa.tsx`, `src/web/partes/diagramas/*.tsx`, `src/web/partes/diagramas/calculos.ts` · Test: `src/web/partes/partes.test.tsx`
+**Files:** Create: `index.html`, `src/web/main.tsx`, `src/web/App.tsx`, `src/web/estilo.css`, `src/web/telas/Demonstracao.tsx`, `src/web/partes/Explicacao.tsx`, `src/web/partes/Mapa.tsx`, `src/web/partes/diagramas/*.tsx`, `src/web/partes/diagramas/calculos.ts` · Test: `src/web/partes/partes.test.tsx`
 
 **Interfaces — Produces:**
 ```ts
@@ -354,7 +355,8 @@ function raizes(d: DiagramaFuncao): number[]
 - [ ] **Step 2:** Rodar `npm test -- partes`. Esperado: falha.
 - [ ] **Step 3:** Implementar em SVG e React, a partir de `Explicacao`, `Diagrama` e `Mapa` do design. Textos longos quebram linha sem sair da caixa.
 - [ ] **Step 4:** Rodar `npm test`. Esperado: tudo passa. Conferir no navegador as aulas geradas na Tarefa 4.
-- [ ] **Step 5:** Commit: `feat: adiciona painéis de conteúdo`.
+- [ ] **Step 5:** Criar a base do site (cores, fontes e fundo do design, com as fontes servidas localmente) e a página `/demonstracao`: escolhe entre as três aulas de exemplo e o nível, e usa um relógio simulado com tocar, pausar e barra de tempo no lugar do vídeo. A página diz "Demonstração, sem vídeo". Enquanto a Tarefa 7 não existe, `/` abre a demonstração. `npm run dev` funciona sem o servidor de API.
+- [ ] **Step 6:** Commit: `feat: adiciona painéis de conteúdo e demonstração`.
 
 ### Task 9: Tela de assistir
 
