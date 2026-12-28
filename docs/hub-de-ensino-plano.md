@@ -23,7 +23,7 @@
 - Toda tela segue o padrão visual de `design/`. Tela nova sem desenho próprio reutiliza as cores, fontes, cartões e botões das existentes, sem criar outro estilo.
 - Duas IAs, à escolha da pessoa: Claude (`claude-opus-5-6`, que exige retenção de dados por 30 dias) e OpenAI (modelo principal da documentação oficial no dia da construção).
 - Diagramas, mapa, explicações e anotações são animados conforme a seção "Animações" da especificação: construção por partes em até 4 s, só `transform`, `opacity` e traço de SVG, pausa junto com o vídeo, "Ver de novo" e estado final com `prefers-reduced-motion`.
-- Ordem de execução (o usuário quer ver as telas cedo): 1, 2, 6, 8, 9, 3, 3B, 3C, 5, 7, 7B, 4, 10, 10B, 10C, 10D, 10E, 10G, 10F, 11, 12.
+- Ordem de execução (o usuário quer ver as telas cedo): 1, 2, 6, 8, 9, 3, 3B, 3C, 5, 7, 7B, 3D, 4, 10, 10B, 10C, 10D, 10E, 10G, 10F, 11, 12.
 - Testes automáticos nunca chamam a IA nem o YouTube.
 - Construção contínua (pedido do usuário em 28/12/2026): não parar entre tarefas. A Tarefa 4 só é executada com os links e o ok do usuário para o gasto; enquanto isso, as Tarefas 5 a 12 seguem com as aulas de exemplo.
 - Toda tarefa que entrega tela ou rota (5, 7 a 12) também é testada no site aberto em `127.0.0.1`, com o Playwright: cada função nova, erros do console, teclado e as larguras 1280 e 1920. Nenhum desses testes gera aula com a IA paga.
@@ -208,6 +208,29 @@ function criarConexoes(pasta?: string): Conexoes   // padrão: pasta .hub-de-ens
 - [ ] **Step 3:** Implementar. `testar` lista os modelos do provedor, sem gerar texto.
 - [ ] **Step 4:** Rodar `npm test` e `npm run typecheck`. Esperado: tudo passa.
 - [ ] **Step 5:** Commit: `feat: guarda conexões com Claude e OpenAI`.
+
+### Task 3D: Entrar com ChatGPT
+
+**Files:** Create: `src/server/chatgpt.ts` · Modify: `src/server/conexoes.ts` · Test: `src/server/chatgpt.test.ts`
+
+Fonte: páginas oficiais "Sign in with ChatGPT", em `developers.openai.com/siwc/token-sharing-open-source` (vale para aplicativos de código aberto e locais). Um site pago ou hospedado precisa antes de aprovação da OpenAI.
+
+**Interfaces — Produces:**
+```ts
+function criarEntradaChatGPT(o: { pasta: string; buscar?: typeof fetch; agora?: () => number }): {
+  comecar(): Promise<{ url: string }>            // abre o ouvinte em 127.0.0.1 e devolve o endereço de entrada
+  situacao(): 'parado' | 'esperando' | 'conectado' | 'recusado' | 'erro'
+  cancelar(): Promise<void>
+  tokenValido(): Promise<string | null>          // renova antes de vencer; null pede nova entrada
+  sair(): Promise<void>
+}
+// `usarLogin` passa a aceitar 'openai'
+```
+
+- [ ] **Step 1:** Testes com `fetch` falso, sem rede: `state` errado é recusado; `error=access_denied` vira "recusado" e não troca o código; sem `client_id` na volta, o registro é incompleto; assinatura, emissor, público, validade e `nonce` do ID token são conferidos; sem `chatgpt.tokens.use.direct`, não conecta; a renovação troca os dois tokens juntos, e duas renovações ao mesmo tempo viram uma; nenhum token aparece em retorno, erro ou log; o ouvinte fecha ao terminar, cancelar ou passar do prazo.
+- [ ] **Step 2:** Implementar com PKCE S256, volta em `http://127.0.0.1:<porta>/auth/callback` e `ext_agent_host_id` do tipo `urn:uuid:`, criado uma vez. Os pedidos usam `store: false`, `stream: true`, `input` em lista e omitem os campos que a página "Preview limitations" lista, como `max_output_tokens`. O modelo vem da lista da própria conta.
+- [ ] **Step 3:** O botão se chama "Continuar com ChatGPT" e segue as regras de marca da página "UI/UX guidelines". A entrada real só é testada pelo usuário, no navegador dele.
+- [ ] **Step 4:** Rodar `npm test` e `npm run typecheck`. Commit: `feat: permite entrar com ChatGPT`.
 
 ### Task 3C: Artigos científicos
 
