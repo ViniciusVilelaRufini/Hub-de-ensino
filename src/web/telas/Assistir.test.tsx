@@ -157,6 +157,17 @@ describe('Assistir', () => {
     expect(screen.getByText(/com base no resumo/i)).toBeTruthy()
   })
 
+  it('abrir os artigos fixa a cena, como o "Não entendi"', () => {
+    const fontes = [{ id: 'a1', titulo: 'Uma revisão', revista: 'Revista', ano: 2025, url: 'https://doi.org/10.1/1', tipo: 'revisao' as const }]
+    abrir({ aula: { ...aulaParada, fontes, cenas: aulaParada.cenas.map((c) => ({ ...c, fonteIds: ['a1'] })) } })
+    noSegundo(140)
+    fireEvent.click(screen.getByText('Baseado em 1 artigo'))
+    noSegundo(320)
+    expect(titulo()).toBe(fv!.titulo.curioso)
+    expect(screen.getByText(/Fixado em 2:15/)).toBeTruthy()
+    expect(document.querySelector<HTMLDetailsElement>('details.fontes')!.open).toBe(true)
+  })
+
   describe('abrir no meio, com o vídeo parado, mostra o estado final', () => {
     const esperando = () => document.querySelectorAll('.parte.espera, .mapa .brota').length
 

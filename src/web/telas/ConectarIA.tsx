@@ -220,7 +220,8 @@ export function ConectarIA({ busca }: { busca: string }) {
               className="secundario"
               // Entrar pelo login apaga a chave do Claude guardada: só com a pessoa sabendo.
               confirmacao={conexoes?.some((c) => c.provedor === 'claude' && c.modo === 'chave') ? 'Confirmar: apagar a chave guardada do Claude' : null}
-              ocupado={ocupado}
+              // Sem saber o que há guardado, não dá para avisar do que seria apagado.
+              ocupado={ocupado || conexoes === null}
               aoConfirmar={() =>
                 fazer(async () => {
                   if (await mudar('login', 'login', { provedor: 'claude' })) await testar('login', 'claude')

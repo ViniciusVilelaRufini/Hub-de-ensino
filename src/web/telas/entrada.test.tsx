@@ -42,6 +42,7 @@ beforeEach(() => {
   pedidos = []
   rotas = {
     '/api/conexoes': () => json(ativa),
+    '/api/video': () => json({ ok: true, valor: { videoId: ID, titulo: legenda.titulo } }),
     '/api/legenda': () => json({ ok: true, valor: legenda }),
     '/api/aula': () => linhas({ etapa: 'assuntos' }, { etapa: 'diagramas' }, pronta),
   }
@@ -210,7 +211,11 @@ describe('Preparação', () => {
     abrir(`/preparar/${ID}?nivel=estudante&momento=no-final`)
     expect(botao('Preparar a aula')).toBeTruthy()
     expect(screen.getByText(/usa a sua conta de IA/)).toBeTruthy()
-    expect(pedidos).toEqual([])
+    // Qual vídeo é: só a capa e o título, que não custam nada.
+    expect(await screen.findByRole('heading', { name: legenda.titulo })).toBeTruthy()
+    expect(document.querySelector('img')!.getAttribute('src')).toContain(`/vi/${ID}/`)
+    expect(screen.getByText('Estudante · No final')).toBeTruthy()
+    expect(new Set(pedidos.map((p) => p.caminho))).toEqual(new Set(['/api/video']))
     clicar('Preparar a aula')
     expect(await screen.findByText('Assunto identificado: Saúde')).toBeTruthy()
     expect(guardados.ler(ID)).toMatchObject({ nivel: 'estudante', momento: 'no-final' })
@@ -391,5 +396,39 @@ describe('cuidados da entrada', () => {
     expect(chamadas('/api/aula')).toEqual([])
     clicar('Preparar mesmo assim')
     await waitFor(() => expect(chamadas('/api/aula')).toHaveLength(1))
+  })
+})
+
+describe('transcrição colada e desistência', () => {
+  const OUTRO = 'ddddddddddd'
+  async function atePedirAIA() {
+    rotas['/api/legenda'] = () => json({ ok: false, erro: 'sem-legenda' })
+    rotas['/api/transcricao'] = () => json({ ok: true, valor: { ...legenda, videoId: OUTRO } })
+    rotas['/api/aula'] = () => linhas({ erro: 'sem-acesso' })
+    abrir()
+    colar(`https://youtu.be/${OUTRO}`)
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Transcrição do vídeo' }), { target: { value: '0:48 oi' } })
+    clicar('Usar a transcrição')
+    await screen.findByRole('link', { name: 'Conectar IA' })
+  }
+
+  it.each([
+    ['Cancelar', () => clicar('Cancelar')],
+    ['Trocar de vídeo', () => fireEvent.click(screen.getByRole('link', { name: 'Trocar de vídeo' }))],
+  ])('%s esquece a transcrição', async (_, desistir) => {
+    await atePedirAIA()
+    desistir()
+    colar(`https://youtu.be/${OUTRO}`)
+    expect(await screen.findByRole('textbox', { name: 'Transcrição do vídeo' })).toBeTruthy()
+    expect(chamadas('/api/aula')).toHaveLength(1)
+  })
+
+  it('sair de Conectar IA para o início também esquece', async () => {
+    await atePedirAIA()
+    fireEvent.click(screen.getByRole('link', { name: 'Conectar IA' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Voltar ao início' }))
+    colar(`https://youtu.be/${OUTRO}`)
+    expect(await screen.findByRole('textbox', { name: 'Transcrição do vídeo' })).toBeTruthy()
+    expect(chamadas('/api/aula')).toHaveLength(1)
   })
 })

@@ -62,6 +62,13 @@ function salvar(nome: RegExp, chave: string) {
   fireEvent.click(cartao(nome).getByRole('button', { name: 'Salvar' }))
 }
 
+/** O botão só vale depois que se sabe o que há guardado. */
+async function entrarPeloLogin() {
+  const botao = cartao(LOGIN).getByRole<HTMLButtonElement>('button', { name: 'Usar o login deste computador' })
+  await waitFor(() => expect(botao.disabled).toBe(false))
+  fireEvent.click(botao)
+}
+
 describe('Conectar IA', () => {
   it('login primeiro, depois as chaves, com os passos e os links oficiais em aba nova', async () => {
     abrir()
@@ -134,7 +141,7 @@ describe('Conectar IA', () => {
   it('o login só aparece funcionando depois do teste; sem acesso, manda entrar de novo', async () => {
     rotas['/api/conexoes/testar'] = () => json({ ok: false, erro: 'sem-acesso' })
     abrir()
-    fireEvent.click(cartao(LOGIN).getByRole('button', { name: 'Usar o login deste computador' }))
+    await entrarPeloLogin()
     expect((await cartao(LOGIN).findByRole('alert')).textContent).toMatch(/ant auth login.*de novo/)
     expect(cartao(LOGIN).queryByText(/Funcionando/)).toBeNull()
     rotas['/api/conexoes/testar'] = () => json({ ok: true, valor: null })
@@ -145,7 +152,7 @@ describe('Conectar IA', () => {
   it('a chave do Claude substitui o login, e o aviso do login some', async () => {
     rotas['/api/conexoes/testar'] = () => json({ ok: false, erro: 'sem-acesso' })
     abrir()
-    fireEvent.click(cartao(LOGIN).getByRole('button', { name: 'Usar o login deste computador' }))
+    await entrarPeloLogin()
     await cartao(LOGIN).findByRole('alert')
     salvar(CLAUDE, CHAVE)
     await cartao(CLAUDE).findByText(/termina em AAAA/)
@@ -224,5 +231,13 @@ describe('Conectar IA: cuidados', () => {
     await act(async () => responder(json(lista)))
     expect(window.location.pathname).toBe('/')
     expect(pedidos.some((p) => p.caminho === '/api/legenda')).toBe(false)
+  })
+})
+
+describe('Conectar IA: antes de saber o que há guardado', () => {
+  it('não dá para usar o login', async () => {
+    rotas['/api/conexoes'] = () => new Promise(() => {})
+    abrir()
+    expect(cartao(LOGIN).getByRole<HTMLButtonElement>('button', { name: 'Usar o login deste computador' }).disabled).toBe(true)
   })
 })

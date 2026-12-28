@@ -26,6 +26,7 @@ export function Paineis({ paineis, aula, nivel, t }: { paineis: ReturnType<typeo
             aoTrocarJeito={paineis.trocarJeito}
             tamanho="medio"
             fontes={aula.fontes}
+            aoAbrirFontes={paineis.fixar}
             movimento={movimento}
           />
         </section>

@@ -376,3 +376,13 @@ describe('o site construído', () => {
     expect((await pedir('/', { cabecalhos: { host: 'outro.com' } })).status).toBe(403)
   })
 })
+
+describe('/api/video', () => {
+  it('devolve o título, sem ler legenda nem gerar', async () => {
+    const conferirVideo = vi.fn(async () => ({ ok: true as const, valor: { videoId: 'abcdefghijk', titulo: 'T' } }))
+    await abrir({ conferirVideo })
+    const resposta = await pedir('/api/video', { corpo: { url: 'https://youtu.be/abcdefghijk' } })
+    expect(JSON.parse(resposta.texto)).toEqual({ ok: true, valor: { videoId: 'abcdefghijk', titulo: 'T' } })
+    expect((await pedir('/api/video', { corpo: {} })).status).toBe(400)
+  })
+})

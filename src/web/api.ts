@@ -40,6 +40,16 @@ async function legenda(caminho: string, corpo: unknown, sinal: AbortSignal): Pro
 
 export const lerLegenda = (url: string, sinal: AbortSignal) => legenda('/api/legenda', { url }, sinal)
 
+/** O título do vídeo, sem custo; nulo se não deu para saber. */
+export async function lerTitulo(url: string): Promise<string | null> {
+  try {
+    const dados = await json(await pedir('/api/video', { url }))
+    return dados.ok ? String(dados.valor.titulo) || null : null
+  } catch {
+    return null
+  }
+}
+
 export const enviarTranscricao = (url: string, texto: string, sinal: AbortSignal) =>
   legenda('/api/transcricao', { url, texto }, sinal)
 

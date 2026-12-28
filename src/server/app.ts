@@ -125,6 +125,13 @@ export function criarApp(dep: Dependencias = {}) {
     res.json(await lerLegenda(url))
   })
 
+  /** Qual é o vídeo: para mostrar antes de a pessoa mandar preparar. Não custa nada. */
+  app.post('/api/video', async (req, res) => {
+    const { url } = campos(req)
+    if (typeof url !== 'string') return recusar(res, 400, 'pedido-invalido')
+    res.json(await conferirVideo(url))
+  })
+
   app.post('/api/transcricao', async (req, res) => {
     const { url, texto } = campos(req)
     if (typeof url !== 'string' || typeof texto !== 'string') return recusar(res, 400, 'pedido-invalido')

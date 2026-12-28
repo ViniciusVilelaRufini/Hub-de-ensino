@@ -76,11 +76,16 @@ const TIPOS: Record<Aula['fontes'][number]['tipo'], string> = {
 }
 
 /** Os artigos que sustentam a cena. A IA leu só o resumo de cada um. */
-export function Fontes({ fontes }: { fontes: Aula['fontes'] }) {
+export function Fontes({ fontes, aoAbrir }: { fontes: Aula['fontes']; aoAbrir?: () => void }) {
   if (fontes.length === 0) return null
   return (
     <details className="fontes">
-      <summary>{`Baseado em ${fontes.length} ${fontes.length === 1 ? 'artigo' : 'artigos'}`}</summary>
+      <summary
+        onClick={(e) => {
+          // O clique chega antes de o bloco mudar.
+          if (!(e.currentTarget.parentElement as HTMLDetailsElement).open) aoAbrir?.()
+        }}
+      >{`Baseado em ${fontes.length} ${fontes.length === 1 ? 'artigo' : 'artigos'}`}</summary>
       <p>Com base no resumo de cada artigo, não no texto completo.</p>
       <ul>
         {fontes.map((f) => (
@@ -105,8 +110,11 @@ export function Explicacao({
   tamanho,
   movimento = { tocando: true, pular: false },
   fontes = [],
+  aoAbrirFontes,
 }: {
   fontes?: Aula['fontes']
+  /** Para a cena não trocar enquanto se lê. */
+  aoAbrirFontes?: () => void
   cena: Cena
   nivel: Nivel
   glossario: Aula['glossario']
@@ -133,7 +141,7 @@ export function Explicacao({
             <span>{cena.naVidaReal}</span>
           </div>
         )}
-        <Fontes fontes={fontes.filter((f) => cena.fonteIds.includes(f.id))} />
+        <Fontes fontes={fontes.filter((f) => cena.fonteIds.includes(f.id))} aoAbrir={aoAbrirFontes} />
       </Trocar>
       <button type="button" className="botao-leve" onClick={aoTrocarJeito}>
         {outroJeito ? 'Ver explicação original' : 'Não entendi'}

@@ -1,6 +1,7 @@
 // Preparação: as etapas reais do servidor, os avisos antes de gastar e as falhas.
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { videoPronto } from '../../shared/aulaPronta'
+import { lerTitulo } from '../api'
 import { guardados } from '../guardados'
 import { aulaEmMemoria, assinar, cancelar, enviarTranscricao, gerar, lerPreparo, tentarDeNovo, urlDoVideo, type Escolhas, type Preparo } from '../preparo'
 import { Assunto } from '../partes/Assunto'
@@ -72,6 +73,32 @@ function Relogio({ desde }: { desde: number }) {
   return <p className="tempo-de-preparo">Tempo: {emMinutos(Math.max(0, agora - desde) / 1000)}</p>
 }
 
+const nomeDas = (e: Escolhas) =>
+  `${e.nivel === 'curioso' ? 'Curioso' : 'Estudante'} · ${e.momento === 'ao-vivo' ? 'Ao vivo' : 'No final'}`
+
+function Capa({ id, lendo, children }: { id: string; lendo?: boolean; children: ReactNode }) {
+  return (
+    <div className="video-em-preparo">
+      <div className={lendo ? 'capa lendo' : 'capa'}>
+        <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" />
+      </div>
+      <div>{children}</div>
+    </div>
+  )
+}
+
+/** Antes de a pessoa mandar preparar: qual vídeo é, com o que já escolheu. */
+function VideoEscolhido({ id, escolhas }: { id: string; escolhas: Escolhas }) {
+  const [titulo, setTitulo] = useState<string | null>(null)
+  useEffect(() => void lerTitulo(urlDoVideo(id)).then(setTitulo), [id])
+  return (
+    <Capa id={id}>
+      {titulo && <h2>{titulo}</h2>}
+      <p>{nomeDas(escolhas)}</p>
+    </Capa>
+  )
+}
+
 export function Preparacao({ id, busca }: { id: string; busca: string }) {
   const atual = useSyncExternalStore(assinar, lerPreparo)
   const preparo = atual?.id === id ? atual : null
@@ -96,9 +123,11 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
   if (jaTemAula || preparo?.fase === 'recusado') return null
 
   // Recarregar ou abrir o endereço direto nunca gasta sozinho.
-  if (!preparo)
+  if (!preparo) {
+    const escolhas = escolhasDoEndereco(busca)
     return (
       <Moldura>
+        <VideoEscolhido id={id} escolhas={escolhas} />
         <div className="lado-do-preparo">
           <h1>
             Preparar <em>a aula</em>
@@ -110,7 +139,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
             disabled={ocupado}
             onClick={async () => {
               setOcupado(true)
-              setSemServidor((await comecar(id, escolhasDoEndereco(busca))) !== null)
+              setSemServidor((await comecar(id, escolhas)) !== null)
               setOcupado(false)
             }}
           >
@@ -124,6 +153,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
         </div>
       </Moldura>
     )
+  }
 
   const { legenda, escolhas } = preparo
   const passo = preparo.fase === 'gerando' ? PASSO_DA_ETAPA[preparo.etapa] : 0
@@ -139,18 +169,13 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
 
   return (
     <Moldura>
-      <div className="video-em-preparo">
-        <div className={preparo.fase === 'lendo' || preparo.fase === 'gerando' ? 'capa lendo' : 'capa'}>
-          <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" />
-        </div>
-        <div>
-          {legenda && <h2>{legenda.titulo}</h2>}
-          <p>
-            {legenda?.duracao ? `${emMinutos(legenda.duracao)} · ` : ''}
-            {escolhas.nivel === 'curioso' ? 'Curioso' : 'Estudante'} · {escolhas.momento === 'ao-vivo' ? 'Ao vivo' : 'No final'}
-          </p>
-        </div>
-      </div>
+      <Capa id={id} lendo={preparo.fase === 'lendo' || preparo.fase === 'gerando'}>
+        {legenda && <h2>{legenda.titulo}</h2>}
+        <p>
+          {legenda?.duracao ? `${emMinutos(legenda.duracao)} · ` : ''}
+          {nomeDas(escolhas)}
+        </p>
+      </Capa>
 
       <div className="lado-do-preparo">
         {(preparo.fase === 'lendo' || preparo.fase === 'gerando') && (
