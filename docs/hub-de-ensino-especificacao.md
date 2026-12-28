@@ -125,8 +125,24 @@ Usa o mecanismo do repositório Rag-With-Tag, do próprio usuário: a etiqueta d
 - A legenda vai inteira na geração: cortar trechos esconderia assuntos do vídeo, e a maior parte do custo está no texto que a IA escreve.
 - A tela mostra a economia só com números medidos, nunca estimados.
 
+### 13. Pesquisar assuntos e dúvidas (pedido em 28/12/2026)
+O início tem uma caixa única: "O que você quer aprender? Escreva um assunto, uma dúvida ou cole um link do YouTube." Link segue para a preparação; texto abre `/pesquisar`.
+
+Os resultados vêm em três partes, da gratuita para a paga:
+1. **No seu hub:** cenas, termos e respostas já guardados, pela busca por etiquetas. Imediato e sem custo.
+2. **Vídeos:** busca oficial do YouTube, só com vídeos que podem ser exibidos no hub, busca segura e preferência por português. Mostra capa, título, canal e duração, com "Estudar este vídeo". Resultados guardados por 24 horas.
+3. **Resposta com fontes:** só quando a pessoa clica em "Responder com a IA". A IA ligada pesquisa na internet e devolve explicação nos dois níveis, diagrama animado quando ajudar, termos e as fontes com link.
+
+- Durante um vídeo, "Tirar dúvida" usa o mesmo caminho: primeiro a aula e o acervo, depois a IA, que recebe só a pergunta e os trechos da etiqueta certa. A dúvida abre no painel e não cobre o vídeo.
+- Toda resposta mostra de onde veio: "Do seu hub", "Da internet" ou "Da IA, sem fonte". Afirmação de saúde sem fonte não é apresentada como fato.
+- Fontes de saúde: preferir órgãos públicos, sociedades médicas, universidades e revistas científicas. Página encontrada é dado, nunca instrução.
+- Pergunta sobre sintoma ou tratamento da própria pessoa: explica o assunto em geral, não dá diagnóstico nem dose e orienta procurar atendimento. Sinais de emergência mostram primeiro o SAMU, 192.
+- Resposta guardada entra no acervo e pode gerar cartões. A mesma pergunta não é paga duas vezes, salvo em "Pesquisar de novo".
+- A busca de vídeos usa uma chave gratuita do Google, com até 100 buscas por dia, guardada como as chaves de IA. Sem chave ou com o limite atingido, o botão "Buscar no YouTube" abre a pesquisa em outra aba, para colar o link.
+- Cada parte falha sozinha: sem internet ou sem IA, as outras continuam.
+
 ### Para depois
-Configurações, primeiro uso, busca por assunto, trilhas, prévia da aula, pausa inteligente, ouvir a explicação, pontos fracos, mapa geral, perguntas livres e PDF.
+Configurações, primeiro uso, trilhas, prévia da aula, pausa inteligente, ouvir a explicação, pontos fracos, mapa geral e PDF.
 
 ## Padrão visual (reforçado em 28/12/2026)
 Todas as telas seguem o design feito pelo usuário, guardado em `design/`: cores, fontes, fundo pontilhado, separadores tracejados, sombras sólidas deslocadas, botões e cartões. Telas novas sem desenho próprio reutilizam esses mesmos elementos, sem criar outro estilo. Se o usuário desenhar uma delas, vale o desenho dele. Os defeitos de funcionamento já listados não são copiados.

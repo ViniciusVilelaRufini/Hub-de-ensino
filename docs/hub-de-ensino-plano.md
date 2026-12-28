@@ -423,6 +423,48 @@ O formato pedido à IA ganha `temaId: string | null` por cena, só no servidor. 
 - [ ] **Step 4:** Rodar `npm test` e `npm run typecheck`. Esperado: tudo passa.
 - [ ] **Step 5:** Commit: `feat: reaproveita temas por etiqueta`.
 
+### Task 10E: Pesquisa no hub e no YouTube
+
+**Files:** Create: `src/server/videos.ts`, `src/web/telas/Pesquisar.tsx`, `src/shared/entrada.ts` · Modify: `src/server/app.ts`, `src/server/conexoes.ts`, `src/web/telas/Inicio.tsx`, `src/web/telas/ConectarIA.tsx` · Test: ao lado de cada arquivo
+
+**Interfaces**
+- Consumes: `Acervo.buscar`, `extrairVideoId`, tela de Preparação
+- Produces:
+```ts
+type Entrada = { tipo: 'video'; videoId: string } | { tipo: 'link-invalido' } | { tipo: 'pesquisa'; texto: string }
+function lerEntrada(texto: string): Entrada
+type VideoAchado = { videoId: string; titulo: string; canal: string; duracao: number; capa: string }
+type ErroBusca = 'sem-chave' | 'chave-recusada' | 'limite' | 'indisponivel'
+function buscarVideos(texto: string, chave: string, pedir?: typeof fetch): Promise<Resultado<VideoAchado[], ErroBusca>>
+```
+Rotas: `GET /api/pesquisa/hub?q=`, `GET /api/pesquisa/videos?q=`, `PUT` e `DELETE /api/conexoes/youtube`.
+
+- [ ] **Step 1:** Testes: link, link de outro site e texto são distinguidos; `search.list` vai com `type=video`, `videoEmbeddable=true`, `safeSearch=strict`, `relevanceLanguage=pt`; a duração vem de `videos.list`; textos com entidades HTML aparecem corretos e nunca como HTML; a mesma busca em 24 horas não repete o pedido, sem diferenciar acentos e maiúsculas; 403 por limite vira `limite`; a chave não aparece em log, erro nem resposta; as partes carregam e falham de forma independente; resposta de busca antiga não substitui a nova; sem chave aparece "Buscar no YouTube".
+- [ ] **Step 2:** Rodar `npm test -- entrada videos Pesquisar`. Esperado: falha.
+- [ ] **Step 3:** Implementar. A capa vem de `i.ytimg.com`. Não gastar busca a cada letra: só com Enter ou no botão.
+- [ ] **Step 4:** Rodar `npm test` e `npm run typecheck`. Esperado: tudo passa.
+- [ ] **Step 5:** Commit: `feat: pesquisa assuntos no hub e no YouTube`.
+
+### Task 10F: Resposta com fontes e Tirar dúvida
+
+**Files:** Create: `src/server/responder.ts`, `src/web/partes/Resposta.tsx`, `src/web/partes/TirarDuvida.tsx` · Modify: `src/server/provedores/*.ts`, `src/server/app.ts`, `src/server/acervo.ts`, `src/web/telas/Pesquisar.tsx`, `Assistir.tsx` · Test: ao lado de cada arquivo
+
+**Interfaces — Produces:**
+```ts
+type Fonte = { titulo: string; url: string }
+type RespostaEstudo = { titulo: string; explicacao: Textos; diagrama: Cena['diagrama']; glossario: Aula['glossario']
+  cartoes: { frente: string; verso: string; soEstudante: boolean }[]; fontes: Fonte[]; origem: 'hub' | 'internet' | 'ia'; emergencia: boolean }
+type Contexto = { videoId: string; cenaId: string | null } | null
+function responder(pergunta: string, contexto: Contexto, deps: { acervo: Acervo; perguntar: PerguntarIA }): Promise<Resultado<RespostaEstudo, ErroIA>>
+```
+Rota: `POST /api/pergunta` com `{ pergunta, contexto, deNovo }`.
+
+- [ ] **Step 1:** Testes com IA falsa: dúvida respondida pela aula ou pelo acervo não chama a IA; a IA recebe só os trechos escolhidos, no máximo 5; `fontes` só aceita endereços `https` que vieram da pesquisa da IA, nunca os inventados no texto; sem fonte, `origem` é `ia` e o aviso aparece; pergunta repetida não chama a IA; "Pesquisar de novo" chama; pergunta vazia ou com mais de 500 letras é recusada; emergência mostra o 192 antes de tudo; dois cliques geram uma chamada; fonte abre em outra aba com `noopener noreferrer`.
+- [ ] **Step 2:** Rodar `npm test -- responder Resposta TirarDuvida`. Esperado: falha.
+- [ ] **Step 3:** Implementar com a ferramenta oficial de pesquisa na internet de cada provedor, conferida na documentação no dia, com no máximo 3 pesquisas por pergunta. Mostrar antes do clique que usa a IA paga.
+- [ ] **Step 4:** Rodar `npm test` e `npm run typecheck`. Esperado: tudo passa. Nenhuma chamada paga sem novo ok do usuário.
+- [ ] **Step 5:** Commit: `feat: responde dúvidas com fontes`.
+
 ### Task 11: Segunda janela
 
 **Files:** Create: `src/web/canal.ts`, `src/web/telas/Paineis.tsx` · Modify: `src/web/telas/Assistir.tsx` · Test: `src/web/canal.test.ts`
