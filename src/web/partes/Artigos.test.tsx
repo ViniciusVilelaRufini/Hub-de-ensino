@@ -24,6 +24,15 @@ describe('Artigos', () => {
     expect(vi.mocked(fetch).mock.calls[0]![0]).toBe('/api/pesquisa/artigos?q=infla%C3%A7%C3%A3o+%26+juros')
   })
 
+  it('título todo em maiúsculas vira frase; o original fica no atributo title', async () => {
+    const grito = 'EFEITO DA INFLAÇÃO NOS JUROS: UMA REVISÃO. PARTE 2'
+    responder({ ok: true, valor: [{ ...artigo, titulo: grito }, { ...artigo, id: 'b', titulo: 'O papel do DNA' }] })
+    render(<Artigos texto="x" />)
+    const link = await screen.findByRole('link', { name: 'Efeito da inflação nos juros: Uma revisão. Parte 2' })
+    expect(link.getAttribute('title')).toBe(grito)
+    expect(screen.getByRole('link', { name: 'O papel do DNA' }).getAttribute('title')).toBeNull()
+  })
+
   it.each([
     [{ ok: true, valor: [] }, 'Nenhum artigo encontrado.'],
     [{ ok: false, erro: 'limite' }, 'Não deu para buscar os artigos agora.'],

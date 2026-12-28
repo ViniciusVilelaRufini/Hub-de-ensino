@@ -221,8 +221,12 @@ const doaj: Base = {
     }),
 }
 
-/** A OpenAlex atende tudo; cada área tem mais uma base. */
-function basesDe(area: Area): Base[] {
+/**
+ * A OpenAlex atende tudo; cada área tem mais uma base. Sem área é a pesquisa geral: três bases, e o
+ * arXiv só quando a vez dele está livre (ele pede 3 s entre pedidos).
+ */
+function basesDe(area: Area | undefined): Base[] {
+  if (!area) return [openalex, doaj, europepmc, ...(Date.now() >= ultimoDoArxiv + INTERVALO_DO_ARXIV ? [arxiv] : [])]
   if (area === 'saude' || area === 'biologia') return [europepmc, openalex]
   if (area === 'matematica' || area === 'fisica' || area === 'tecnologia') return [arxiv, openalex]
   return [openalex, doaj]
@@ -279,7 +283,12 @@ async function consultar(
 }
 
 const simples = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-const VAZIAS = new Set(['and', 'the', 'of', 'in', 'on', 'for', 'to', 'an', 'with'])
+/** Nunca exigidas num artigo: ligação em inglês, português e espanhol (já sem acento). */
+const VAZIAS = new Set(
+  ('and the of in on for to an with ' +
+    'de da do das dos em no na nos nas um uma uns umas que se por para com sem ao aos as os entre foi foram ser sao como quem qual quais quando onde porque sobre mais ' +
+    'el la los las del en con sin una unos unas cual cuales quien fue son cuando donde').split(' '),
+)
 
 /** A palavra no singular e no plural. Curta, só inteira: "war" não é "warming". */
 function formasDe(termo: string) {
@@ -287,7 +296,19 @@ function formasDe(termo: string) {
   const comY = /^(..+[^aeiou])(y|ies)$/.exec(termo)
   if (comY) return new RegExp(`${inicio}${comY[1]}(y|ies)`, 'u')
   const raiz = termo.length > 3 ? termo.replace(/s$/, '') : termo
-  return new RegExp(`${inicio}${raiz}${raiz.length > 3 ? '' : '(e?s)?(?![\\p{L}\\p{N}])'}`, 'u')
+  const simples = `${raiz}${raiz.length > 3 ? '' : '(e?s)?(?![\\p{L}\\p{N}])'}`
+  return new RegExp(`${inicio}(${[simples, ...outrosNumeros(termo)].join('|')})`, 'u')
+}
+
+/** Plurais do português e do espanhol que não são só um "s": pão/pães, industrial/industriais. */
+function outrosNumeros(termo: string): string[] {
+  const nasal = /^(.+?)(ao|oes|aes|aos)$/.exec(termo)
+  if (nasal) return [`${nasal[1]}(ao|oes|aes|aos)(?![\\p{L}\\p{N}])`]
+  const liquida = /^(.{2,}?)([aeo])(l|is)$/.exec(termo)
+  if (liquida) return [`${liquida[1]}${liquida[2]}(l|is)(?![\\p{L}\\p{N}])`]
+  // "inflación" e "inflaciones".
+  const espanhol = /^(.+on)es$/.exec(termo)
+  return espanhol ? [espanhol[1]!] : []
 }
 
 /** Os termos principais do assunto, procurados no singular ou no plural. */
@@ -327,19 +348,25 @@ export function ordenar(artigos: Artigo[], relevancia: (a: Artigo) => number = (
 
 /** Junta as bases sem repetir DOI nem título; a cópia com resumo vale mais. */
 export function semRepetidos(artigos: Artigo[]): Artigo[] {
-  const vistos = new Set<string>()
-  return [...artigos]
-    .sort((a, b) => Number(!a.resumo) - Number(!b.resumo))
-    .filter((a) => {
-      const chaves = [a.doi, a.titulo.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')].filter((c) => c !== null && c !== '') as string[]
-      if (chaves.some((c) => vistos.has(c))) return false
-      chaves.forEach((c) => vistos.add(c))
-      return true
-    })
+  return primeiraDeCada([...artigos].sort((a, b) => Number(!a.resumo) - Number(!b.resumo)))
 }
 
+function primeiraDeCada(artigos: Artigo[]): Artigo[] {
+  const vistos = new Set<string>()
+  return artigos.filter((a) => {
+    const chaves = [a.doi, a.titulo.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')].filter((c) => c !== null && c !== '') as string[]
+    if (chaves.some((c) => vistos.has(c))) return false
+    chaves.forEach((c) => vistos.add(c))
+    return true
+  })
+}
+
+/** Um de cada lista por vez. */
+export const revezar = <T>(listas: T[][]): T[] =>
+  Array.from({ length: Math.max(0, ...listas.map((l) => l.length)) }, (_, i) => listas.flatMap((l) => l.slice(i, i + 1))).flat()
+
 export async function buscarArtigos(
-  a: Assunto,
+  a: Omit<Assunto, 'area'> & { area?: Area },
   limite = 8,
   pedir: typeof fetch = fetch,
   sinal?: AbortSignal,
@@ -355,21 +382,26 @@ export async function buscarArtigos(
     /** O que já há, a cada base que responde: uma base lenta não perde o trabalho das outras. */
     aoChegar?: (artigos: Artigo[]) => void
   } = {},
-): Promise<Resultado<Artigo[], Falha>> {
+): Promise<Resultado<Artigo[], Falha> & { incompleto?: true }> {
   // Aspas, vírgulas e outros sinais têm sentido nas consultas: ficam só letras, números e hífen.
   const termo = a.en.replace(/[^\p{L}\p{N}'-]+/gu, ' ').trim().slice(0, 80)
   if (!termo) return { ok: true, valor: [] }
   const { cobre, noTitulo } = termosDe(termo)
-  const chegaram: Artigo[] = []
+  const bases = basesDe(a.area)
+  const porBase: Artigo[][] = bases.map(() => [])
+  const servem = (lista: Artigo[]) => lista.filter((x) => cobre(x) && (!soComResumo || x.resumo))
   const escolher = () => {
-    const servem = chegaram.filter((x) => cobre(x) && (!soComResumo || x.resumo))
-    return ordenar(semRepetidos(servem), noTitulo).slice(0, limite)
+    // Na pesquisa geral, uma base de cada vez, para nenhuma encher a página sozinha.
+    const escolhidos = a.area
+      ? ordenar(semRepetidos(servem(porBase.flat())), noTitulo)
+      : primeiraDeCada(revezar(porBase.map((l) => ordenar(servem(l), noTitulo))))
+    return escolhidos.slice(0, limite)
   }
   const respostas = await Promise.all(
-    basesDe(a.area).map(async (base) => {
+    bases.map(async (base, i) => {
       const r = await consultar(base, termo, pedir, sinal, ate)
       if (r.ok) {
-        chegaram.push(...r.valor)
+        porBase[i] = r.valor
         aoChegar?.(escolher())
       }
       return r
@@ -377,5 +409,6 @@ export async function buscarArtigos(
   )
   if (!respostas.some((r) => r.ok))
     return { ok: false, erro: respostas.some((r) => !r.ok && r.erro === 'limite') ? 'limite' : 'indisponivel' }
-  return { ok: true, valor: escolher() }
+  const faltou = !a.area && respostas.some((r) => !r.ok)
+  return { ok: true, valor: escolher(), ...(faltou ? { incompleto: true as const } : {}) }
 }

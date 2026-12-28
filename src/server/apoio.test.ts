@@ -35,6 +35,17 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('juntarApoio', () => {
+  it('vídeo sem assunto não é falha; assunto que não saiu é', async () => {
+    const falhou = vi.fn()
+    const legenda = { videoId: 'aaaaaaaaaaa', titulo: 'T', duracao: 10, idioma: 'pt', temTempos: true, falas: [] }
+    const chamar = (texto: string) => Object.assign(async () => ({ texto, uso: { entrada: 1, saida: 1 } }), { modelo: 'm' }) as ChamarCurto
+    await juntarApoio(legenda, chamar('{"assuntos":[]}'), undefined, () => {}, vi.fn(), falhou)
+    expect(falhou).not.toHaveBeenCalled()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await juntarApoio(legenda, chamar('não é JSON'), undefined, () => {}, vi.fn(), falhou)
+    expect(falhou).toHaveBeenCalled()
+  })
+
   it('uma base presa não descarta o que a outra já trouxe, mesmo com os assuntos demorando', async () => {
     const { feito } = juntar(() => new Response(obra), 9000)
     await vi.advanceTimersByTimeAsync(12_100)

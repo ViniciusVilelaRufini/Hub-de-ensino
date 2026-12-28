@@ -95,3 +95,15 @@ describe('buscarVideos', () => {
     expect(pedir).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('quando a duração falha', () => {
+  it('mostra os vídeos achados, sem duração', async () => {
+    esquecerVideos()
+    const pedir = vi.fn(async (url: string | URL | Request) =>
+      String(url).includes('/search?')
+        ? new Response(JSON.stringify({ items: [{ id: { videoId: 'aaaaaaaaaaa' }, snippet: { title: 'T', channelTitle: 'C' } }] }))
+        : new Response('', { status: 500 }),
+    )
+    expect(await buscarVideos('x', 'chave', pedir as unknown as typeof fetch)).toMatchObject({ ok: true, valor: [{ titulo: 'T', duracao: 0 }] })
+  })
+})

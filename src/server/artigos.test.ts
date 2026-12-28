@@ -355,3 +355,43 @@ describe('buscarArtigos: aula, tipos e dados estranhos', () => {
     expect(r[0]!.resumo).toBe('cardiac arrest')
   })
 })
+
+describe('pesquisa geral, sem área', () => {
+  const geral = { pt: 'cardiac arrest', en: 'cardiac arrest' }
+  const muitos = (n: number) => openalex(...Array.from({ length: n }, (_, i) => ({ display_name: `Cardiac arrest ${i}` })))
+  const doaj = JSON.stringify({ results: [{ id: 'd1', bibjson: { title: 'Cardiac arrest no DOAJ', abstract: 'x', year: '2020' } }] })
+
+  it('consulta OpenAlex, DOAJ, Europe PMC e, sem fila, o arXiv', async () => {
+    const b = bases()
+    await achar(geral, 8, b.pedir)
+    expect(b.hosts()).toEqual(['api.openalex.org', 'doaj.org', 'export.arxiv.org', 'www.ebi.ac.uk'])
+    const outra = bases()
+    await achar({ pt: 'x', en: 'outra coisa' }, 8, outra.pedir)
+    expect(outra.hosts()).toEqual(['api.openalex.org', 'doaj.org', 'www.ebi.ac.uk'])
+  })
+
+  it('uma base não enche a página', async () => {
+    const b = bases({ openalex: muitos(20), doaj })
+    const titulos = (await achar(geral, 3, b.pedir)).map((a) => a.titulo)
+    expect(titulos).toContain('Cardiac arrest no DOAJ')
+  })
+
+  it('com uma base fora, diz que pode estar incompleto', async () => {
+    expect(await buscarArtigos(geral, 8, bases({ openalex: 429, doaj }).pedir)).toMatchObject({ ok: true, incompleto: true })
+    esquecerBuscas()
+    expect(await buscarArtigos({ pt: 'y', en: 'yy zz' }, 8, bases().pedir)).not.toHaveProperty('incompleto')
+  })
+})
+
+describe('palavras em português e espanhol', () => {
+  const com = (titulo: string) => bases({ openalex: openalex({ display_name: titulo, abstract_inverted_index: null }) }).pedir
+  it.each([
+    ['a guerra entre quem foi', 'Guerra'],
+    ['la inflación de los precios', 'Inflación y precios'],
+    ['revoluções industriais', 'A revolução industrial'],
+    ['pão', 'Os pães'],
+    ['animal', 'Animais'],
+  ])('"%s" acha "%s"', async (termo, titulo) => {
+    expect(await achar({ pt: termo, en: termo, area: 'historia' }, 8, com(titulo))).toHaveLength(1)
+  })
+})

@@ -21,10 +21,20 @@ const AULAS = [
 /** A aula abre pouco antes da primeira cena, para o play mostrar logo a animação. */
 const abertura = (aula: Aula) => Math.max(0, (aula.cenas[0]?.inicio ?? 0) - 3)
 
+/** A pesquisa no hub abre numa aula e num momento: `?aula=2&t=120`. */
+function pedido() {
+  const busca = new URLSearchParams(window.location.search)
+  const indice = Number(busca.get('aula'))
+  const t = Number(busca.get('t') ?? NaN)
+  const valido = Number.isInteger(indice) && indice >= 0 && indice < AULAS.length
+  return { indice: valido ? indice : 0, t: valido && Number.isFinite(t) && t >= 0 ? Math.min(t, AULAS[indice]!.duracao) : null }
+}
+
 export function Demonstracao() {
-  const [indiceDaAula, setIndiceDaAula] = useState(0)
+  const [vindo] = useState(pedido)
+  const [indiceDaAula, setIndiceDaAula] = useState(vindo.indice)
   const { aula, duracao } = AULAS[indiceDaAula]!
-  const relogio = useRelogio(duracao, abertura(aula))
+  const relogio = useRelogio(duracao, vindo.t ?? abertura(aula))
   const [nivel, setNivel] = useState<Nivel>('curioso')
   const paineis = usePaineis(aula, relogio.t, nivel, relogio.tocando)
   const { situacao, cena, cenas } = paineis

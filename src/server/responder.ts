@@ -138,7 +138,7 @@ async function artigosSobre(pergunta: string, buscar: typeof buscarArtigos, sina
   try {
     // Às bases vai o assunto, sem o "como funciona…".
     const assunto = semPergunta(pergunta)
-    const r = await buscar({ pt: assunto, en: assunto, area: 'saude' }, MAXIMO_DE_ARTIGOS, undefined, sinal)
+    const r = await buscar({ pt: assunto, en: assunto }, MAXIMO_DE_ARTIGOS, undefined, sinal)
     return r.ok ? r.valor.slice(0, MAXIMO_DE_ARTIGOS) : []
   } catch {
     return []

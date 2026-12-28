@@ -2,17 +2,21 @@
 // sozinha. O que vem do YouTube é texto de fora: aparece só como texto.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { lerEntrada } from '../../shared/entrada'
+import { extrairTempo } from '../../shared/link'
 import type { Nivel } from '../../shared/tipos'
-import type { ItemDoHub } from '../api'
 import { Artigos } from '../partes/Artigos'
 import { Cabecalho } from '../partes/Cabecalho'
 import { Escolha } from '../partes/Escolha'
+import { NoSeuHub } from '../partes/NoSeuHub'
 import { Andamento, AVISO_DA_PERGUNTA, AvisoDeEmergencia, usePergunta } from '../partes/Resposta'
 import { Secao, useParte } from '../partes/Parte'
 import { emMinutos } from '../partes/tempo'
+import type { Guardado } from '../guardados'
 import { navegar } from '../rota'
+import { enderecoDePreparo } from './comecar'
 import { RODAPE_GERAL } from './mensagens'
 
+type Escolhas = { nivel: Nivel; momento: Guardado['momento'] }
 type Video = { videoId: string; titulo: string; canal: string; duracao: number; capa: string }
 type ErroDeVideo = 'sem-chave' | 'chave-recusada' | 'limite'
 
@@ -32,10 +36,9 @@ const FALHA_DOS_VIDEOS: Record<ErroDeVideo | 'indisponivel', ReactNode> = {
 }
 
 /** A resposta escrita, com fontes. Só com o clique: pode ser cobrada. */
-function ComFontes({ q }: { q: string }) {
+function ComFontes({ q, inicial, conectar }: { q: string; inicial: Nivel; conectar: string }) {
   const pergunta = usePergunta(null)
-  const [nivel, setNivel] = useState<Nivel>('curioso')
-  const conectar = `/conectar?voltar=${encodeURIComponent(`/pesquisar?${new URLSearchParams({ q })}`)}`
+  const [nivel, setNivel] = useState<Nivel>(inicial)
   return (
     <section className="parte-da-pesquisa" aria-label="Resposta com fontes">
       <h2>Resposta com fontes</h2>
@@ -60,38 +63,8 @@ function ComFontes({ q }: { q: string }) {
   )
 }
 
-function DoHub({ q }: { q: string }) {
-  const parte = useParte<ItemDoHub>('hub', q)
-  return (
-    <Secao nome="No seu hub">
-      {parte === null ? (
-        <p>Procurando no seu hub…</p>
-      ) : 'erro' in parte ? (
-        <p>Não deu para procurar no seu hub.</p>
-      ) : parte.itens.length === 0 ? (
-        <p>Nada no seu hub sobre isso ainda.</p>
-      ) : (
-        <ul className="achados-do-hub">
-          {parte.itens.map((item) => (
-            <li key={item.id}>
-              <h3>{item.titulo}</h3>
-              <p>{item.texto.curioso || item.texto.estudante}</p>
-              {item.termos.map((t) => (
-                <p key={t.termo} className="termo-achado">
-                  <strong>{t.termo}</strong>: {t.significado}
-                </p>
-              ))}
-              <a href={`/assistir/${item.videoId}`}>Ver no vídeo</a>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Secao>
-  )
-}
-
-function Videos({ q }: { q: string }) {
-  const parte = useParte<Video, ErroDeVideo>('videos', q)
+function Videos({ q, vez, escolhas }: { q: string; vez: number; escolhas: Escolhas }) {
+  const parte = useParte<Video, ErroDeVideo>('videos', q, vez)
   return (
     <Secao nome="Vídeos">
       {parte === null ? (
@@ -113,7 +86,7 @@ function Videos({ q }: { q: string }) {
                 </p>
                 <div className="acoes-do-cartao">
                   {/* A preparação mostra o que será usado e só gasta com o clique. */}
-                  <a href={`/preparar/${v.videoId}?nivel=curioso&momento=ao-vivo`} aria-label={`Estudar este vídeo: ${v.titulo}`}>
+                  <a href={enderecoDePreparo(v.videoId, { ...escolhas, t: null })} aria-label={`Estudar este vídeo: ${v.titulo}`}>
                     Estudar este vídeo
                   </a>
                 </div>
@@ -134,17 +107,37 @@ function Videos({ q }: { q: string }) {
   )
 }
 
+/** O nível e o momento escolhidos no Início acompanham a pesquisa; os de sempre não vão no endereço. */
+export function enderecoDaPesquisa(q: string, { nivel, momento }: Escolhas): string {
+  const busca = new URLSearchParams(q ? { q } : {})
+  if (nivel !== 'curioso') busca.set('nivel', nivel)
+  if (momento !== 'ao-vivo') busca.set('momento', momento)
+  return `/pesquisar?${busca}`
+}
+
 export function Pesquisar({ busca }: { busca: string }) {
-  const q = (new URLSearchParams(busca).get('q') ?? '').trim().slice(0, 300)
+  const vindo = new URLSearchParams(busca)
+  const q = (vindo.get('q') ?? '').trim().slice(0, 300)
+  const escolhas: Escolhas = {
+    nivel: vindo.get('nivel') === 'estudante' ? 'estudante' : 'curioso',
+    momento: vindo.get('momento') === 'no-final' ? 'no-final' : 'ao-vivo',
+  }
   const [texto, setTexto] = useState(q)
+  const [erro, setErro] = useState<ReactNode>(null)
+  /** Sobe quando a mesma busca é pedida de novo. */
+  const [vez, setVez] = useState(0)
   useEffect(() => setTexto(q), [q])
 
   // Só Enter ou o botão buscam: cada busca de vídeos gasta uma das do dia.
   const enviar = (e: FormEvent) => {
     e.preventDefault()
     const entrada = lerEntrada(texto)
-    if (entrada.tipo === 'video') navegar(`/preparar/${entrada.videoId}?nivel=curioso&momento=ao-vivo`)
-    else if (entrada.tipo === 'pesquisa' && entrada.texto) navegar(`/pesquisar?${new URLSearchParams({ q: entrada.texto.slice(0, 300) })}`)
+    if (entrada.tipo === 'link-invalido') return setErro('Este link não é de um vídeo do YouTube.')
+    if (entrada.tipo === 'video') return navegar(enderecoDePreparo(entrada.videoId, { ...escolhas, t: extrairTempo(texto) }))
+    const nova = entrada.texto.slice(0, 300)
+    if (!nova) return setErro('Escreva um assunto ou cole um link.')
+    if (nova === q) setVez((v) => v + 1)
+    else navegar(enderecoDaPesquisa(nova, escolhas))
   }
 
   return (
@@ -156,18 +149,23 @@ export function Pesquisar({ busca }: { busca: string }) {
         </h1>
         <AvisoDeEmergencia pergunta={q} />
         <form className="campo-da-pesquisa" role="search" onSubmit={enviar}>
-          <input type="search" aria-label="Assunto ou dúvida" value={texto} maxLength={300} onChange={(e) => setTexto(e.target.value)} />
+          <input type="search" aria-label="Assunto ou dúvida" value={texto} maxLength={300} onChange={(e) => {
+              setTexto(e.target.value)
+              setErro(null)
+            }}
+          />
           <button type="submit" className="principal">
             Pesquisar
           </button>
         </form>
+        <div aria-live="polite">{erro && <p className="erro-do-campo">{erro}</p>}</div>
         {q && (
           // A chave descarta as respostas da pergunta anterior.
           <div className="partes-da-pesquisa" key={q}>
-            <DoHub q={q} />
-            <Videos q={q} />
-            <ComFontes q={q} />
-            <Artigos texto={q} />
+            <NoSeuHub q={q} vez={vez} />
+            <Videos q={q} vez={vez} escolhas={escolhas} />
+            <ComFontes q={q} inicial={escolhas.nivel} conectar={`/conectar?voltar=${encodeURIComponent(enderecoDaPesquisa(q, escolhas))}`} />
+            <Artigos texto={q} vez={vez} />
           </div>
         )}
         <footer>

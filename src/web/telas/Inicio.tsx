@@ -13,6 +13,7 @@ import { revisaoDeHoje } from '../revisaoDeHoje'
 import { navegar } from '../rota'
 import { comecar } from './comecar'
 import { AVISO_DA_CONTA, RODAPE_GERAL, SEM_SERVIDOR } from './mensagens'
+import { enderecoDaPesquisa } from './Pesquisar'
 
 const ERROS: Record<string, ReactNode> = {
   vazio: 'Escreva um assunto ou cole um link antes de começar.',
@@ -85,7 +86,7 @@ export function Inicio({ busca }: { busca: string }) {
     const entrada = lerEntrada(link)
     if (entrada.tipo === 'link-invalido') return setErro('link-invalido')
     if (entrada.tipo === 'pesquisa')
-      return entrada.texto ? navegar(`/pesquisar?${new URLSearchParams({ q: entrada.texto.slice(0, 300) })}`) : setErro('vazio')
+      return entrada.texto ? navegar(enderecoDaPesquisa(entrada.texto.slice(0, 300), { nivel, momento })) : setErro('vazio')
     setErro(null)
     setConferindo(true)
     const falha = await comecar(entrada.videoId, { nivel, momento, t: extrairTempo(link) })

@@ -30,6 +30,7 @@ export async function tirarAssuntos(
   chamar: ChamarCurto,
   sinal?: AbortSignal,
   aoGastar: (uso: Uso) => void = () => {},
+  aoFalhar: () => void = () => {},
 ): Promise<Assunto[]> {
   const falas = semMarcas(l.falas.map((f) => f.texto).join(' ')).slice(0, MAXIMO_DE_LETRAS)
   const pedido = `<titulo>${semMarcas(l.titulo).slice(0, 300)}</titulo>\n<legenda>\n${falas}\n</legenda>`
@@ -42,6 +43,7 @@ export async function tirarAssuntos(
   } catch (erro) {
     // Só o tipo: a mensagem pode citar a legenda ou a chave.
     console.warn(`Não deu para tirar os assuntos: ${erro instanceof Error ? erro.constructor.name : typeof erro}`)
+    aoFalhar()
     return []
   }
 }

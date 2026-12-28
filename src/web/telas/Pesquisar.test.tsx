@@ -2,7 +2,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { aulaRevolucao } from '../../shared/exemplos'
 import { App } from '../App'
+import { guardados } from '../guardados'
 
 const tema = { id: 'abc123', titulo: 'Fotossíntese na folha', texto: { curioso: 'A planta faz comida com luz.', estudante: 'longo' }, termos: [{ termo: 'clorofila', significado: 'pigmento verde' }], videoId: 'bbbbbbbbbbb' }
 const video = { videoId: 'aaaaaaaaaaa', titulo: '<img src=x onerror=alert(1)>', canal: 'Canal', duracao: 605, capa: 'https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg' }
@@ -140,5 +142,117 @@ describe('Pesquisar', () => {
     fireEvent.change(campo, { target: { value: 'https://youtu.be/aaaaaaaaaaa' } })
     fireEvent.submit(campo.closest('form')!)
     await waitFor(() => expect(window.location.pathname).toBe('/preparar/aaaaaaaaaaa'))
+  })
+})
+
+describe('No seu hub: as aulas deste navegador', () => {
+  const cena = aulaRevolucao.cenas[1]!
+  const guardar = () =>
+    guardados.salvar({
+      legenda: { videoId: 'rrrrrrrrrrr', titulo: 'A Revolução Industrial', duracao: 420, idioma: 'pt', temTempos: true, falas: [] },
+      aula: aulaRevolucao, nivel: 'curioso', momento: 'ao-vivo', parouEm: 0, terminou: false,
+      respostas: {}, momentos: [], provedor: 'claude', atualizadoEm: '2026-12-28T10:00:00.000Z',
+    })
+
+  it('aparece na hora, sem esperar o servidor', () => {
+    guardar()
+    rotas['/api/pesquisa/hub'] = () => new Promise(() => {})
+    abrir('/pesquisar?q=revolução industrial')
+    const hub = parte('No seu hub')
+    expect(hub.getAllByText('A Revolução Industrial').length).toBeGreaterThan(0)
+    expect(hub.queryByText(/Nada no seu hub/)).toBeNull()
+  })
+
+  it('funciona com o servidor fora do ar e abre a cena no tempo dela', async () => {
+    guardar()
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('sem rede')
+    })
+    abrir(`/pesquisar?${new URLSearchParams({ q: cena.titulo.estudante })}`)
+    await act(async () => {})
+    const links = parte('No seu hub').getAllByRole('link', { name: /Abrir/ })
+    expect(links[0]!.getAttribute('href')).toBe(`/assistir/rrrrrrrrrrr?t=${cena.inicio}`)
+    expect(parte('No seu hub').queryByText(/Não deu para procurar/)).toBeNull()
+  })
+
+  it('o tema do servidor que repete uma cena achada não aparece duas vezes', async () => {
+    guardar()
+    rotas['/api/pesquisa/hub'] = () =>
+      json({ ok: true, valor: [{ ...tema, id: 'r1', titulo: cena.titulo.estudante, videoId: 'rrrrrrrrrrr' }, tema] })
+    abrir(`/pesquisar?${new URLSearchParams({ q: cena.titulo.estudante })}`)
+    await screen.findByText('A planta faz comida com luz.')
+    expect(parte('No seu hub').getAllByRole('heading', { name: cena.titulo.estudante })).toHaveLength(1)
+  })
+
+  it('mostra até 8 e o resto em "Ver mais"', async () => {
+    guardar()
+    rotas['/api/pesquisa/hub'] = () => json({ ok: true, valor: [] })
+    abrir('/pesquisar?q=fábrica')
+    await act(async () => {})
+    const antes = parte('No seu hub').getAllByRole('link', { name: /Abrir/ }).length
+    expect(antes).toBeLessThanOrEqual(8)
+    const mais = parte('No seu hub').queryByRole('button', { name: 'Ver mais' })
+    if (mais) fireEvent.click(mais)
+    expect(parte('No seu hub').getAllByRole('link', { name: /Abrir/ }).length).toBeGreaterThanOrEqual(antes)
+  })
+})
+
+describe('Pesquisar: entrada e nova tentativa', () => {
+  const buscar = (texto: string) => {
+    const campo = screen.getByRole('searchbox', { name: 'Assunto ou dúvida' })
+    fireEvent.change(campo, { target: { value: texto } })
+    fireEvent.submit(campo.closest('form')!)
+  }
+
+  it('link que não é de vídeo e campo vazio mostram um aviso', () => {
+    abrir('/pesquisar')
+    buscar('  ')
+    expect(screen.getByText('Escreva um assunto ou cole um link.')).toBeTruthy()
+    buscar('https://vimeo.com/1')
+    expect(screen.getByText('Este link não é de um vídeo do YouTube.')).toBeTruthy()
+    expect(onde()).toBe('/pesquisar')
+  })
+
+  it('o nível e o momento escolhidos no Início seguem até o vídeo', async () => {
+    abrir('/')
+    fireEvent.click(screen.getByRole('radio', { name: /^Estudante/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /^No final/ }))
+    fireEvent.change(screen.getByRole('textbox', { name: /escreva um assunto/i }), { target: { value: 'luz' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Começar' }))
+    expect(onde()).toBe('/pesquisar?q=luz&nivel=estudante&momento=no-final')
+    const link = await screen.findByRole('link', { name: /Estudar este vídeo/ })
+    expect(link.getAttribute('href')).toBe('/preparar/aaaaaaaaaaa?nivel=estudante&momento=no-final')
+  })
+
+  it('o tempo de um link colado não se perde', async () => {
+    abrir('/pesquisar?nivel=estudante')
+    buscar('https://youtu.be/aaaaaaaaaaa?t=90')
+    await waitFor(() => expect(onde()).toBe('/preparar/aaaaaaaaaaa?nivel=estudante&momento=ao-vivo&t=90'))
+  })
+
+  it('a mesma busca de novo refaz só o que falhou', async () => {
+    rotas['/api/pesquisa/videos'] = () => json({ ok: false, erro: 'indisponivel' })
+    abrir('/pesquisar?q=luz')
+    await screen.findByText('Não deu para buscar os vídeos agora.')
+    const antes = pedidos.filter((p) => p.includes('/artigos')).length
+    rotas['/api/pesquisa/videos'] = () => json({ ok: true, valor: [video] })
+    buscar('luz')
+    expect(await screen.findByText(video.titulo)).toBeTruthy()
+    expect(pedidos.filter((p) => p.includes('/artigos'))).toHaveLength(antes)
+  })
+
+  it('artigos com uma base fora avisam que o resultado pode estar incompleto', async () => {
+    rotas['/api/pesquisa/artigos'] = () => json({ ok: true, valor: [], incompleto: true })
+    abrir('/pesquisar?q=luz')
+    expect(await screen.findByText('Uma das bases não respondeu: o resultado pode estar incompleto.')).toBeTruthy()
+  })
+})
+
+describe('a demonstração aberta pela pesquisa', () => {
+  it('abre a aula e o momento pedidos', () => {
+    abrir(`/demonstracao?aula=2&t=${aulaRevolucao.cenas[1]!.inicio}`)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(aulaRevolucao.mapa.raiz)
+    expect(document.querySelector('.relogio-grande')!.textContent).not.toBe('0:00')
+    expect(document.querySelector('.assunto')!.textContent).toBe(aulaRevolucao.cenas[1]!.titulo.curioso)
   })
 })

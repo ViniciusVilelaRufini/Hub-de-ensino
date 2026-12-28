@@ -260,11 +260,12 @@ export function criarApp(dep: Dependencias = {}) {
   app.get('/api/pesquisa/artigos', async (req, res) => {
     const q = pergunta(req, res)
     if (q === null) return
-    // Sem IA não há tradução: vai como foi escrita. "saude" é o que consulta o Europe PMC e o OpenAlex.
+    // Sem IA não há tradução nem área: vai como foi escrita, às bases da pesquisa geral.
     const termo = semPergunta(q)
-    const r = await buscarArtigos({ pt: termo, en: termo, area: 'saude' }, 10)
+    const r = await buscarArtigos({ pt: termo, en: termo }, 10)
     if (!r.ok) return void res.json(r)
-    res.json({ ok: true, valor: r.valor.map(({ id, titulo, revista, ano, url, tipo, gratuito }) => ({ id, titulo, revista, ano, url, tipo, gratuito })) })
+    const valor = r.valor.map(({ id, titulo, revista, ano, url, tipo, gratuito }) => ({ id, titulo, revista, ano, url, tipo, gratuito }))
+    res.json({ ok: true, valor, incompleto: r.incompleto })
   })
 
   /** Da chave só saem os 4 últimos caracteres. */

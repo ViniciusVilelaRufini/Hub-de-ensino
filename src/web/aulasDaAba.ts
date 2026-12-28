@@ -19,6 +19,8 @@ export function aulaEmMemoria(id: string): Guardado | null {
   if (!naAba) return null
   const { base, registro } = naAba
   const salvo = guardados.ler(id)
+  // Estava no navegador e sumiu: foi apagado em outra aba, e a cópia daqui não o traz de volta.
+  if (base && !salvo && guardados.sumiu(id)) return null
   if (!salvo || igual(salvo, base)) return registro
   // Sem saber de onde a aba partiu, vale o mais novo da mesma aula; uma aula só da aba não se perde.
   if (!base) return salvo.atualizadoEm > registro.atualizadoEm && igual(salvo.aula, registro.aula) ? salvo : registro
@@ -29,6 +31,9 @@ export function aulaEmMemoria(id: string): Guardado | null {
   }
   return { ...aplicar(salvo, base, registro, base.aula), atualizadoEm: registro.atualizadoEm }
 }
+
+/** Os vídeos cujo registro mais novo pode estar só nesta aba. */
+export const idsDaAba = () => [...daAba.keys()]
 
 export const esquecerDaAba = (id: string) => void daAba.delete(id)
 

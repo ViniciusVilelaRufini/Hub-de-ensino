@@ -480,7 +480,7 @@ describe('pesquisa de artigos', () => {
     const buscarArtigos = achar()
     await abrir({ buscarArtigos })
     const r = await pedir(`/api/pesquisa/artigos?q=${encodeURIComponent('O que é a fotossíntese?')}`)
-    expect(buscarArtigos).toHaveBeenCalledWith({ pt: 'fotossíntese', en: 'fotossíntese', area: 'saude' }, 10)
+    expect(buscarArtigos).toHaveBeenCalledWith({ pt: 'fotossíntese', en: 'fotossíntese' }, 10)
     expect(JSON.parse(r.texto)).toEqual({ ok: true, valor: [artigo] })
   })
 
@@ -492,7 +492,7 @@ describe('pesquisa de artigos', () => {
     const buscarArtigos = achar()
     await abrir({ buscarArtigos })
     await pedir(`/api/pesquisa/artigos?q=${encodeURIComponent(q)}`)
-    expect(buscarArtigos.mock.calls[0]).toEqual([{ pt: termo, en: termo, area: 'saude' }, 10])
+    expect(buscarArtigos.mock.calls[0]).toEqual([{ pt: termo, en: termo }, 10])
   })
 
   it('base fora do ar vira erro da parte; outro site não busca', async () => {

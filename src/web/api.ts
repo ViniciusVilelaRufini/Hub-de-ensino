@@ -128,7 +128,7 @@ export type ItemDoHub = {
 export async function pesquisar<T, E = never>(parte: 'hub' | 'videos' | 'artigos', q: string, sinal: AbortSignal) {
   const dados = await json(await pedir(`/api/pesquisa/${parte}?${new URLSearchParams({ q })}`, undefined, sinal))
   if (typeof dados?.ok !== 'boolean') throw new SemServidor()
-  return dados as Resultado<T[], E | 'indisponivel'>
+  return dados as Resultado<T[], E | 'indisponivel'> & { incompleto?: true }
 }
 
 export type FimDaPergunta = ({ ok: true; valor: RespostaEstudo } | { ok: false; erro: ErroAula }) & { custo?: number }

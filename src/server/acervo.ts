@@ -47,7 +47,7 @@ export type RegistroDeUso = Uso & {
 
 export type Acervo = {
   buscar(texto: string, limite?: number): Promise<Tema[]>
-  guardar(aula: Aula, legenda: Legenda): Promise<void>
+  guardar(aula: Aula, legenda: Legenda, opcoes?: { substituir?: boolean }): Promise<void>
   aulaPronta(legenda: Legenda, provedor: Provedor): Promise<Aula | null>
   guardarAula(legenda: Legenda, provedor: Provedor, aula: Aula): Promise<void>
   registrarUso(uso: RegistroDeUso): Promise<void>
@@ -187,13 +187,18 @@ export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'a
       return encontrar((await lerTemas()).temas, texto, limite)
     },
 
-    guardar(aula, legenda) {
+    guardar(aula, legenda, { substituir = false } = {}) {
       return naFila(async () => {
-        const { temas, estragado } = await lerTemas()
+        const lidos = await lerTemas()
+        const { estragado } = lidos
+        const novos = temasDaAula(aula, legenda.videoId)
+        // Ao refazer, a aula nova vale mais que o tema guardado de mesmo id, venha de onde vier.
+        const trocados = new Set(substituir ? novos.map((t) => t.id) : [])
+        const temas = lidos.temas.filter((t) => !trocados.has(t.id))
         const ids = new Set(temas.map((t) => t.id))
         // Cena que veio de um tema repete o material dele: não vira outro.
         const textos = new Set(temas.map((t) => t.outroJeito.estudante))
-        for (const tema of temasDaAula(aula, legenda.videoId)) {
+        for (const tema of novos) {
           if (ids.has(tema.id) || textos.has(tema.outroJeito.estudante)) continue
           ids.add(tema.id)
           textos.add(tema.outroJeito.estudante)

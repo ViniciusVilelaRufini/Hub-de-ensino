@@ -365,6 +365,17 @@ describe('gerarAula com acervo', () => {
     expect(acervo.registrarUso).toHaveBeenCalledWith({ provedor: 'claude', ok: true, entrada: 100, saida: 50, temasEnviados: 1, temasUsados: 1 })
   })
 
+  it('o tema não troca gráfico, conta nem trecho escritos pela IA', async () => {
+    const conta = { tipo: 'conta', linhas: ['1 + 1'], resultado: 'Conta da IA' }
+    const passos = { tipo: 'passos', itens: ['Do tema'] }
+    const dados = JSON.parse(comTema('abc123'))
+    dados.cenas[1].diagrama = { curioso: conta, estudante: null }
+    const acervo = acervoFalso()
+    acervo.buscar.mockResolvedValue([{ ...tema, diagrama: { curioso: passos, estudante: null } } as never])
+    const { r } = await comAcervo(acervo, JSON.stringify(dados))
+    expect(cenaFv(r)!.diagrama.curioso).toMatchObject({ resultado: 'Conta da IA' })
+  })
+
   it('temaId que não foi enviado é ignorado: vale o que a IA escreveu', async () => {
     const { r } = await comAcervo(acervoFalso(), comTema('outro'))
     expect(cenaFv(r).outroJeito.curioso).toBe('da IA')

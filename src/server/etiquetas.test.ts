@@ -32,3 +32,13 @@ describe('encontrar', () => {
     expect(achados[0]!.id).toBe('melhor')
   })
 })
+
+describe('português e espanhol', () => {
+  const tema = { titulo: 'Revolução industrial', etiquetas: ['papel', 'guerra'], palavras: [] }
+  it.each(['revoluções industriais', 'os papéis', 'quem foi que fez a guerra', 'como fue la guerra'])('%s', (q) => {
+    expect(encontrar([tema], q)).toHaveLength(1)
+  })
+  it('só palavras vazias não acham nada', () => {
+    expect(encontrar([tema], 'quem foi entre los que')).toEqual([])
+  })
+})

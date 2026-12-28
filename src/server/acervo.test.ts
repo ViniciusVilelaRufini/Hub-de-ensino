@@ -176,3 +176,16 @@ describe('acervo: cuidados', () => {
     expect(nomes).not.toContain('aaaaaaaaaaa-0.json')
   })
 })
+
+describe('refazer', () => {
+  it('troca o tema de mesmo id, mesmo vindo de outro vídeo', async () => {
+    const acervo = criarAcervo(pasta)
+    await acervo.guardar(aula(), legenda)
+    const nova = aula()
+    nova.cenas = nova.cenas.map((c) => ({ ...c, outroJeito: { curioso: 'novo', estudante: `novo ${c.id}` } }))
+    await acervo.guardar(nova, { ...legenda, videoId: 'zzzzzzzzzzz' }, { substituir: true })
+    const temas = JSON.parse(await readFile(join(pasta, 'temas.json'), 'utf8')) as { videoId: string; outroJeito: { curioso: string } }[]
+    expect(temas).toHaveLength(nova.cenas.length)
+    expect(temas.every((t) => t.videoId === 'zzzzzzzzzzz' && t.outroJeito.curioso === 'novo')).toBe(true)
+  })
+})

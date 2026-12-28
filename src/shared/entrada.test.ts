@@ -14,6 +14,9 @@ describe('lerEntrada', () => {
       expect(lerEntrada(`  ${t} `)).toEqual({ tipo: 'pesquisa', texto: t })
     },
   )
+  it.each(['ASP.NET', 'Socket.io'])('nome com ponto é assunto: %s', (t) => {
+    expect(lerEntrada(t)).toEqual({ tipo: 'pesquisa', texto: t })
+  })
   it('vazio é uma pesquisa vazia', () => {
     expect(lerEntrada('   ')).toEqual({ tipo: 'pesquisa', texto: '' })
   })

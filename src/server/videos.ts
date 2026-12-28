@@ -65,7 +65,8 @@ async function buscar(texto: string, chave: string, pedir: typeof fetch): Promis
     )
     const videos = achados.filter((v) => /^[A-Za-z0-9_-]{11}$/.test(v?.id?.videoId ?? ''))
     if (videos.length === 0) return { ok: true, valor: [] }
-    const detalhes = await consultar('videos', { part: 'contentDetails', id: videos.map((v) => v.id.videoId).join(',') }, chave, pedir)
+    // Sem as durações, os vídeos achados ainda servem.
+    const detalhes = await consultar('videos', { part: 'contentDetails', id: videos.map((v) => v.id.videoId).join(',') }, chave, pedir).catch(() => [])
     const duracoes = new Map(detalhes.map((d) => [d.id, segundos(d.contentDetails?.duration)]))
     return {
       ok: true,

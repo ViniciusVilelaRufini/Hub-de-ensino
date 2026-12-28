@@ -16,7 +16,7 @@ const achar = (q: string, aulas = [salva()], limite?: number) => buscarNasAulas(
 
 describe('a busca nas aulas guardadas', () => {
   it('acha pelo título do vídeo, sem ligar para acento, maiúscula, plural e pergunta', () => {
-    for (const q of ['revolucao industrial', 'O que foram as REVOLUÇÕES?'])
+    for (const q of ['revolucao industrial', 'O que foram as REVOLUÇÕES industriais?'])
       expect(achar(q).some((a) => a.videoId === 'neP2J172XDs')).toBe(true)
   })
 

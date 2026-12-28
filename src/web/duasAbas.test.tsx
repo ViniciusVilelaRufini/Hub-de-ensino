@@ -163,3 +163,18 @@ describe('o que é igual', () => {
     expect(aulaEmMemoria(ID)).toMatchObject({ parouEm: 300 })
   })
 })
+
+describe('cópia da aba de um vídeo apagado em outra', () => {
+  it('não volta quando a tela é montada depois', () => {
+    guardados.salvar(registro())
+    cheio()
+    guardarOuManter(registro({ nivel: 'estudante' }))
+    liberar()
+    guardados.remover(ID)
+    window.history.replaceState(null, '', `/revisao/${ID}`)
+    render(<App />)
+    sair()
+    cleanup()
+    expect(guardados.ler(ID)).toBeNull()
+  })
+})

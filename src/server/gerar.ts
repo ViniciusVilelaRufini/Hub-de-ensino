@@ -107,7 +107,7 @@ export async function gerarAula(
     const { acervo, provedor, refazer } = reuso
     // Refeita, o que o acervo tinha deste vídeo sai antes.
     if (refazer) await tentar(() => acervo.esquecerVideo(l.videoId))
-    await tentar(() => acervo.guardar(resultado.valor, l))
+    await tentar(() => acervo.guardar(resultado.valor, l, { substituir: !!refazer }))
     // Sem os artigos por uma falha passageira, a aula não vira a definitiva.
     if (!(buscaFalhou && artigos.length === 0)) await tentar(() => acervo.guardarAula(l, provedor, resultado.valor))
   }
@@ -194,6 +194,9 @@ const resumirErros = (erros: string[]) =>
 /** Gráfico, conta e trecho comentado são de um exemplo só: cada aula escreve os seus. */
 const DE_UM_CASO_SO = new Set(['funcao', 'conta', 'trecho'])
 const reaproveitavel = (d: Aula['cenas'][number]['diagrama']['curioso']) => (d && !DE_UM_CASO_SO.has(d.tipo) ? d : null)
+/** O que a IA escreveu de um caso só fica; no resto, vale o do tema. */
+const escolhido = (daAula: Aula['cenas'][number]['diagrama']['curioso'], doTema: Aula['cenas'][number]['diagrama']['curioso']) =>
+  daAula && DE_UM_CASO_SO.has(daAula.tipo) ? daAula : (reaproveitavel(doTema) ?? daAula)
 
 function oferecer(tema: Tema): TemaOferecido {
   const { id, titulo, materia, resumo, diagrama, cartoes, naVidaReal } = tema
@@ -228,8 +231,8 @@ function completar(aula: Aula, temaIds: unknown[], temas: Tema[]): { aula: Aula;
       // Em saúde, o "Na vida real" é sempre o desta aula, sustentado pelas fontes dela.
       naVidaReal: aula.materia === 'saude' ? cena.naVidaReal : (tema.naVidaReal ?? cena.naVidaReal),
       diagrama: {
-        curioso: reaproveitavel(tema.diagrama.curioso) ?? cena.diagrama.curioso,
-        estudante: reaproveitavel(tema.diagrama.estudante) ?? cena.diagrama.estudante,
+        curioso: escolhido(cena.diagrama.curioso, tema.diagrama.curioso),
+        estudante: escolhido(cena.diagrama.estudante, tema.diagrama.estudante),
       },
     }
   })
