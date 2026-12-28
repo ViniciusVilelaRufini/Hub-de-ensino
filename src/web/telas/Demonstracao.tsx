@@ -70,12 +70,6 @@ export function Demonstracao() {
 
       <main>
         <div className="coluna-palco">
-          <p className="convite">
-            <a href={`/assistir/${videoPronto.id}`}>Assistir com vídeo de verdade</a>
-            <span>
-              {videoPronto.titulo}, do canal {videoPronto.canal}
-            </span>
-          </p>
           <section className="palco" aria-label="Vídeo simulado">
             <TelaDoVideo
               cena={cena}
@@ -102,6 +96,12 @@ export function Demonstracao() {
               />
             </Controles>
           </section>
+          <p className="convite">
+            <a href={`/assistir/${videoPronto.id}`}>Assistir com vídeo de verdade</a>
+            <span>
+              {videoPronto.titulo}, do canal {videoPronto.canal}
+            </span>
+          </p>
           <footer>{rodape(aula)}</footer>
         </div>
 

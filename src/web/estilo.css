@@ -78,7 +78,17 @@ button:disabled { cursor: default; opacity: 0.5; }
 .escolha button[aria-pressed='true'] { background: var(--azul); color: #fff; }
 
 .tela main { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 20px; padding: 20px 24px 28px; }
-.coluna-palco { flex: 999 1 560px; min-width: 0; max-width: 1240px; display: flex; flex-direction: column; gap: 14px; }
+.coluna-palco {
+  /* O vídeo é limitado também pela altura da janela, para os controles caberem sem rolar.
+     A reserva é o cabeçalho, as margens e a barra de controles; o que sobra na largura vai aos painéis. */
+  --reservado: 270px;
+  flex: 999 1 560px;
+  min-width: 0;
+  max-width: min(1240px, max(520px, calc((100vh - var(--reservado)) * 16 / 9)));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 @media (min-width: 1040px) and (min-height: 640px) {
   .coluna-palco { position: sticky; top: 16px; }
 }
