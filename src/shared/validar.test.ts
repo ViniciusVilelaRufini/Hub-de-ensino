@@ -57,7 +57,7 @@ describe.each([
 })
 
 describe('exemplos', () => {
-  it('citam o artigo só na cena de massagem', () => {
+  it('citam o artigo só na cena dos cuidados depois da parada', () => {
     expect(aulaParada.fontes).toEqual([
       {
         id: 'jama-2019-1696',
@@ -71,18 +71,20 @@ describe('exemplos', () => {
     expect(aulaParada.cenas.map((c) => [c.id, c.fonteIds])).toEqual([
       ['sinais', []],
       ['fv', []],
-      ['massagem', ['jama-2019-1696']],
+      ['massagem', []],
       ['assistolia', []],
-      ['pulso', []],
+      ['pulso', ['jama-2019-1696']],
     ])
     expect(aulaParabola.fontes).toEqual([])
     expect(aulaParabola.cenas.every((c) => c.fonteIds.length === 0)).toBe(true)
   })
 
-  it('não afirmam o que a série mostra', () => {
-    expect(JSON.stringify([aulaParada, aulaParabola])).not.toMatch(/s[ée]rie (erra|mostra)|epis[óo]dio/i)
+  it('falam do assunto, sem afirmar o que um vídeo mostra', () => {
+    expect(JSON.stringify([aulaParada, aulaParabola, aulaRevolucao])).not.toMatch(
+      /v[íi]deo|s[ée]rie|epis[óo]dio|(essa|esta|nessa|nesta|na) cena|na tela|um paciente para|linha do meio/i,
+    )
     expect(aulaParada.cenas[3]!.naVidaReal).toBe(
-      'Na ficção, essa cena costuma mostrar um choque numa linha reta. Na vida real, a assistolia não leva choque: o tratamento é compressão e adrenalina.',
+      'Na ficção, é comum um choque numa linha reta. Na vida real, a assistolia não leva choque: o tratamento é compressão e adrenalina.',
     )
   })
 

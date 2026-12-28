@@ -30,8 +30,8 @@ export const aulaParada: Aula = {
     },
   ],
   resumo: textos(
-    'O coração de um paciente para. A equipe faz massagem, dá um choque quando o coração treme e segue cuidando até o pulso voltar.',
-    'O vídeo acompanha uma parada em fibrilação ventricular, ritmo chocável, que evolui para assistolia, não chocável. As compressões atravessam todo o atendimento, até o retorno da circulação espontânea.',
+    'Quando o coração para, a massagem mantém o sangue circulando. Se ele treme, um choque pode devolver o ritmo, e o cuidado continua depois que o pulso volta.',
+    'Na parada cardíaca, a fibrilação ventricular é um ritmo chocável e a assistolia não é. As compressões atravessam todo o atendimento, até o retorno da circulação espontânea.',
   ),
   cenas: [
     {
@@ -100,7 +100,7 @@ export const aulaParada: Aula = {
         'Funciona como uma bomba manual: a compressão ejeta o sangue e o retorno do tórax permite o reenchimento. A cada pausa a pressão cai e leva várias compressões para se recuperar.',
       ),
       naVidaReal: null,
-      fonteIds: ['jama-2019-1696'],
+      fonteIds: [],
       diagrama: {
         curioso: null,
         estudante: {
@@ -124,7 +124,7 @@ export const aulaParada: Aula = {
         'O choque serve para zerar uma atividade elétrica desorganizada, e aqui não há o que zerar. Por isso o foco é circulação com compressões, adrenalina e correção da causa.',
       ),
       naVidaReal:
-        'Na ficção, essa cena costuma mostrar um choque numa linha reta. Na vida real, a assistolia não leva choque: o tratamento é compressão e adrenalina.',
+        'Na ficção, é comum um choque numa linha reta. Na vida real, a assistolia não leva choque: o tratamento é compressão e adrenalina.',
       fonteIds: [],
       diagrama: {
         curioso: {
@@ -156,7 +156,7 @@ export const aulaParada: Aula = {
         'É como um incêndio apagado: a emergência imediata passou, mas é preciso vigiar para que não volte e investigar o que o causou.',
       ),
       naVidaReal: 'É raro acordar conversando logo depois. A recuperação continua na UTI.',
-      fonteIds: [],
+      fonteIds: ['jama-2019-1696'],
       diagrama: {
         curioso: {
           tipo: 'ecg',
@@ -302,8 +302,8 @@ export const aulaParabola: Aula = {
   materia: 'matematica',
   fontes: [],
   resumo: textos(
-    'Toda equação do 2º grau desenha uma curva. O vídeo mostra como descobrir em que pontos ela cruza a linha do meio.',
-    'O vídeo resolve x² − 4x + 3 = 0 em três passos: identifica os coeficientes, calcula o discriminante e encontra as raízes, 1 e 3, onde a parábola cruza o eixo x.',
+    'Toda equação do 2º grau desenha uma curva. Dá para descobrir em que pontos ela cruza o eixo horizontal, quando cruza.',
+    'Resolver x² − 4x + 3 = 0 em três passos: identificar os coeficientes, calcular o discriminante e encontrar as raízes, 1 e 3, onde a parábola cruza o eixo x.',
   ),
   cenas: [
     {
