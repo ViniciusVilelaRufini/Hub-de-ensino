@@ -1,0 +1,90 @@
+import { AulaSchema, type Aula, type Legenda, type Resultado } from '../shared/tipos'
+import { validarAula } from '../shared/validar'
+
+export type Etapa = 'assuntos' | 'diagramas'
+export type ErroIA = 'sem-acesso' | 'sem-credito' | 'limite' | 'recusada' | 'indisponivel' | 'resposta-invalida'
+/** Tokens gastos, somando todas as tentativas. */
+export type Uso = { entrada: number; saida: number }
+export type RespostaIA = { stopReason: string | null; texto: string; uso: Uso }
+/** `correcao`: o que a conferência recusou na resposta anterior. */
+export type ChamarIA = (l: Legenda, aoReceber: (trecho: string) => void, correcao?: string) => Promise<RespostaIA>
+export type ResultadoDaAula = Resultado<Aula, ErroIA> & { uso: Uso }
+
+/** Cada provedor traduz os próprios erros. A mensagem nunca leva chave, token nem legenda. */
+export class FalhaIA extends Error {
+  readonly tipo: ErroIA
+  readonly uso: Uso | undefined
+
+  constructor(tipo: ErroIA, uso?: Uso) {
+    super(`falha da IA: ${tipo}`)
+    this.name = 'FalhaIA'
+    this.tipo = tipo
+    this.uso = uso
+  }
+}
+
+export async function gerarAula(l: Legenda, aoAvancar: (e: Etapa) => void, chamar: ChamarIA): Promise<ResultadoDaAula> {
+  const uso: Uso = { entrada: 0, saida: 0 }
+  const somar = (parcela?: Uso) => {
+    uso.entrada += parcela?.entrada ?? 0
+    uso.saida += parcela?.saida ?? 0
+  }
+  let nosDiagramas = false
+  let correcao: string | undefined
+
+  aoAvancar('assuntos')
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    let recebido = ''
+    let resposta: RespostaIA
+    try {
+      resposta = await chamar(
+        l,
+        (trecho) => {
+          if (nosDiagramas) return
+          recebido += trecho
+          if (recebido.includes('"cenas"')) {
+            nosDiagramas = true
+            aoAvancar('diagramas')
+          }
+        },
+        correcao,
+      )
+    } catch (erro) {
+      if (erro instanceof FalhaIA) {
+        somar(erro.uso)
+        return { ok: false, erro: erro.tipo, uso }
+      }
+      // Só o tipo: a mensagem de um erro desconhecido pode levar a chave ou a legenda.
+      console.warn(`Falha inesperada ao gerar a aula: ${erro instanceof Error ? erro.constructor.name : typeof erro}`)
+      return { ok: false, erro: 'indisponivel', uso }
+    }
+
+    somar(resposta.uso)
+    if (resposta.stopReason === 'refusal') return { ok: false, erro: 'recusada', uso }
+    const conferida = conferir(resposta, l)
+    if (conferida.ok) return { ...conferida, uso }
+    correcao = conferida.erro.join('\n')
+  }
+  return { ok: false, erro: 'resposta-invalida', uso }
+}
+
+function conferir({ stopReason, texto }: RespostaIA, l: Legenda): Resultado<Aula, string[]> {
+  const recusar = (...erro: string[]) => ({ ok: false as const, erro })
+  if (stopReason === 'max_tokens' || stopReason === 'model_context_window_exceeded')
+    return recusar('a resposta ficou incompleta por falta de espaço: escreva de forma mais curta')
+  if (stopReason === 'schema_enforcement_failed') return recusar('a resposta não seguiu o formato pedido')
+
+  let dados: unknown
+  try {
+    dados = JSON.parse(texto)
+  } catch {
+    return recusar('a resposta não é um JSON válido')
+  }
+  const lida = AulaSchema.safeParse(dados)
+  if (!lida.success)
+    return recusar(...lida.error.issues.slice(0, 8).map((i) => `${i.path.join('.')}: ${i.message}`))
+
+  // A IA ainda não recebe artigos: qualquer fonte que ela cite é inventada.
+  const temMarcas = l.temTempos || l.falas.some((f) => f.inicio !== null)
+  return validarAula({ ...lida.data, fontes: [] }, { duracao: l.duracao, temTempos: temMarcas })
+}
