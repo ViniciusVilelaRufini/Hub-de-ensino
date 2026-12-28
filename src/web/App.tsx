@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { videoPronto } from '../shared/aulaPronta'
 import { guardados } from './guardados'
+import { AvisoDeGeracao } from './partes/AvisoDeGeracao'
 import { aulaEmMemoria, cancelar, esquecerTranscricoes, lerPreparo } from './preparo'
 import { interceptarLinks, navegar, useEndereco } from './rota'
 import { Assistir } from './telas/Assistir'
@@ -8,6 +9,7 @@ import { Biblioteca } from './telas/Biblioteca'
 import { ConectarIA } from './telas/ConectarIA'
 import { Demonstracao } from './telas/Demonstracao'
 import { Inicio } from './telas/Inicio'
+import { JanelaDosPaineis } from './telas/Paineis'
 import { Pesquisar } from './telas/Pesquisar'
 import { Preparacao } from './telas/Preparacao'
 import { Revisao } from './telas/Revisao'
@@ -24,6 +26,7 @@ export function App() {
   const emRevisao = /^\/revisao\/([A-Za-z0-9_-]{11})$/.exec(rota)?.[1]
   /** O endereço antigo da revisão. */
   const revisaoAntiga = video && new URLSearchParams(consulta).has('revisar') ? video : null
+  const soPaineis = /^\/paineis\/([A-Za-z0-9_-]{11})$/.exec(rota)?.[1]
   const emPreparo = /^\/preparar\/([A-Za-z0-9_-]{11})$/.exec(rota)?.[1]
 
   useEffect(() => {
@@ -38,9 +41,10 @@ export function App() {
   const anterior = useRef(rota)
   useEffect(() => {
     if (anterior.current === rota) return
-    // Sair da preparação interrompe a geração.
-    const de = lerPreparo()?.id
-    if (de && anterior.current === `/preparar/${de}`) cancelar()
+    // Sair da preparação desiste do que ainda não custou. Uma geração em andamento segue: o
+    // Voltar do navegador não pode jogar fora uma aula já sendo paga (os botões de cancelar chamam `cancelar`).
+    const preparo = lerPreparo()
+    if (preparo && preparo.fase !== 'gerando' && anterior.current === `/preparar/${preparo.id}`) cancelar()
     // A transcrição colada só sobrevive à ida a Conectar IA: quem desiste não a encontra de volta.
     if (rota !== '/conectar' && !rota.startsWith('/preparar/')) esquecerTranscricoes()
     anterior.current = rota
@@ -55,7 +59,9 @@ export function App() {
       ? ((guardados.ler(id) ?? aulaEmMemoria(id))?.legenda.titulo ?? (id === videoPronto.id ? videoPronto.titulo : 'Vídeo'))
       : emPreparo
         ? 'Preparação'
-        : rota === '/conectar'
+        : soPaineis
+          ? 'Painéis'
+          : rota === '/conectar'
           ? 'Conectar IA'
           : rota === '/demonstracao'
             ? 'Demonstração'
@@ -69,23 +75,33 @@ export function App() {
               ? ''
               : 'Página não encontrada'
     document.title = pagina ? `${pagina} · ${NOME}` : NOME
-  }, [rota, video, emRevisao, emPreparo])
-
-  if (rota === '/') return <Inicio key={endereco} busca={busca} />
-  if (rota === '/demonstracao') return <Demonstracao />
-  if (rota === '/hoje') return <RevisaoDoDia />
-  if (rota === '/biblioteca') return <Biblioteca />
-  if (rota === '/pesquisar') return <Pesquisar busca={busca} />
-  if (rota === '/conectar') return <ConectarIA busca={busca} />
-  if (revisaoAntiga) return null
-  if (emRevisao) return <Revisao key={emRevisao} videoId={emRevisao} />
-  if (video) return <Assistir key={video} videoId={video} busca={busca} />
-  if (emPreparo) return <Preparacao key={emPreparo} id={emPreparo} busca={busca} />
+  }, [rota, video, emRevisao, emPreparo, soPaineis])
 
   return (
-    <main className="nao-encontrada">
-      <h1>Página não encontrada</h1>
-      <a href="/">Ir para o início</a>
-    </main>
+    <>
+      <AvisoDeGeracao rota={rota} />
+      {tela()}
+    </>
   )
+
+  function tela() {
+    if (rota === '/') return <Inicio key={endereco} busca={busca} />
+    if (rota === '/demonstracao') return <Demonstracao />
+    if (soPaineis) return <JanelaDosPaineis key={soPaineis} videoId={soPaineis} />
+    if (rota === '/hoje') return <RevisaoDoDia />
+    if (rota === '/biblioteca') return <Biblioteca />
+    if (rota === '/pesquisar') return <Pesquisar busca={busca} />
+    if (rota === '/conectar') return <ConectarIA busca={busca} />
+    if (revisaoAntiga) return null
+    if (emRevisao) return <Revisao key={emRevisao} videoId={emRevisao} />
+    if (video) return <Assistir key={video} videoId={video} busca={busca} />
+    if (emPreparo) return <Preparacao key={emPreparo} id={emPreparo} busca={busca} />
+
+    return (
+      <main className="nao-encontrada">
+        <h1>Página não encontrada</h1>
+        <a href="/">Ir para o início</a>
+      </main>
+    )
+  }
 }

@@ -53,6 +53,15 @@ export function usePaineis(aula: Aula, t: number, nivel: Nivel, tocando: boolean
       setOutroDe(null)
       saltar(t, nivel, null)
     },
+    /** O que a outra janela pediu, ou o que a do vídeo mostra. */
+    fixarEm: (id: string | null) => {
+      if (id === fixada) return
+      setFixada(id)
+      if (id !== null) return
+      setOutroDe(null)
+      saltar(t, nivel, null)
+    },
+    fixadaId: fixada,
     /** Trocar o texto fixa a cena, para ele não sumir durante a leitura. */
     trocarJeito: () => {
       if (!cena) return

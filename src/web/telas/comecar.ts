@@ -2,7 +2,7 @@ import { videoPronto } from '../../shared/aulaPronta'
 import { lerConexoes } from '../api'
 import { guardarOuManter } from '../aulasDaAba'
 import { guardados, type Guardado } from '../guardados'
-import { aulaEmMemoria, preparar, refazer, type Escolhas } from '../preparo'
+import { aulaEmMemoria, lerPreparo, preparar, refazer, type Escolhas } from '../preparo'
 import { registroPronto } from '../registroPronto'
 import { navegar } from '../rota'
 
@@ -30,7 +30,10 @@ export async function comecar(id: string, escolhas: Escolhas): Promise<'servidor
   const destino = enderecoDePreparo(id, escolhas)
   if (!conectada) irConectar(destino)
   else {
-    preparar(id, escolhas)
+    // Outra aula em preparo (e talvez já cobrada) só é trocada com o clique na tela desta.
+    const outra = lerPreparo()
+    const cancelaOutra = outra?.fase === 'gerando' && outra.id !== id && window.location.pathname !== `/preparar/${id}`
+    if (!cancelaOutra) preparar(id, escolhas)
     navegar(destino)
   }
   return null

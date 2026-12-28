@@ -14,6 +14,7 @@ import { Player, type ControlePlayer, type PropsDoPlayer } from '../partes/Playe
 import { rodape } from '../partes/rodape'
 import { TirarDuvida } from '../partes/TirarDuvida'
 import { usePaineis } from '../partes/usePaineis'
+import { useSegundaJanela } from '../partes/useSegundaJanela'
 import { Momentos } from './Momentos'
 import { AVISO_DE_REMOVIDO, useGravacao } from './useGravacao'
 
@@ -121,6 +122,19 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
     return () => document.removeEventListener('keydown', tecla)
   }, [])
 
+  const temCenasNoTempo = aula.cenas.some((c) => c.inicio !== null)
+  const segunda = useSegundaJanela(
+    legenda.videoId,
+    { t, nivel, fixadaId: paineis.fixadaId, tocando, aoVivo: momento === 'ao-vivo' },
+    (c) => {
+      if (c.tipo === 'fixar') paineis.fixarEm(c.cenaId)
+      if (c.tipo === 'nivel') {
+        setNivel(c.nivel)
+        paineis.saltar(t, c.nivel)
+      }
+    },
+  )
+
   const salvarMomento = () => {
     const id = crypto.randomUUID()
     const cenaId = paineis.situacao.cena?.id ?? null
@@ -147,7 +161,7 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
           : 'Aguardando o primeiro assunto.'
 
   return (
-    <div className="tela assistir">
+    <div className={`tela assistir${segunda.separados ? ' separado' : ''}`}>
       <header className="topo">
         <a className="marca" href="/">
           <span aria-hidden="true" />
@@ -242,12 +256,22 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
                 <button type="button" className="botao-leve" onClick={salvarMomento}>
                   Salvar momento
                 </button>
+                {temCenasNoTempo && aoVivo && (
+                  <button type="button" className="botao-leve" onClick={segunda.separados ? segunda.juntar : segunda.abrir}>
+                    {segunda.separados ? 'Juntar os painéis' : 'Abrir painéis em outra janela'}
+                  </button>
+                )}
                 <a className="botao-leve" href={`/revisao/${legenda.videoId}`}>
                   Resumo e mapa completo
                 </a>
               </span>
             </Controles>
           </section>
+          {segunda.bloqueada && !segunda.separados && (
+            <p className="alerta-de-gravacao" role="alert">
+              O navegador bloqueou a janela. Permita janelas deste site e tente de novo; os painéis continuam aqui.
+            </p>
+          )}
           <TirarDuvida
             videoId={legenda.videoId}
             aula={aula}
@@ -296,7 +320,7 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
         {semTempos || semCenas ? (
           <PainelResumo aula={aula} nivel={nivel} aviso={avisoDoResumo} />
         ) : (
-          aoVivo && <Paineis paineis={paineis} aula={aula} nivel={nivel} t={t} />
+          aoVivo && !segunda.separados && <Paineis paineis={paineis} aula={aula} nivel={nivel} t={t} />
         )}
       </main>
     </div>

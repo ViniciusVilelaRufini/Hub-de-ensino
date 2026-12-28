@@ -94,6 +94,15 @@ button:disabled { cursor: default; opacity: 0.5; }
 }
 .coluna-palco footer, .nao-encontrada a { font-family: var(--mono); font-size: 12.5px; color: var(--cinza); }
 
+/* Sem os painéis ao lado, o vídeo fica com a largura que sobrou, até onde a altura deixa. */
+.separado .coluna-palco { max-width: max(520px, calc((100vh - var(--reservado)) * 16 / 9)); }
+/* A janela só de painéis. */
+.so-paineis main { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+.so-paineis .paineis { flex: none; }
+
+.aviso-de-geracao { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; padding: 10px 24px; border-bottom: 2px solid var(--laranja); background: var(--cartao); font-weight: 600; font-size: 14px; }
+.aviso-de-geracao a { display: inline-flex; align-items: center; min-height: 40px; }
+
 .palco { border: 1.5px solid var(--tinta); border-radius: 10px; background: var(--cartao); }
 .quadro-do-video {
   aspect-ratio: 16 / 9;

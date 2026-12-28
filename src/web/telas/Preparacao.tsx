@@ -74,7 +74,14 @@ function Moldura({ children, gerando = false }: { children: ReactNode; gerando?:
             <button type="button" className="principal" onClick={() => setSaindo(false)}>
               Continuar preparando
             </button>
-            <button type="button" className="botao-leve" onClick={() => navegar('/')}>
+            <button
+              type="button"
+              className="botao-leve"
+              onClick={() => {
+                cancelar()
+                navegar('/')
+              }}
+            >
               Sair e cancelar
             </button>
           </div>
