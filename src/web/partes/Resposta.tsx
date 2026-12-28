@@ -1,6 +1,6 @@
 // Uma dúvida respondida: o pedido (um por vez, que dá para cancelar) e o que aparece.
 import { useEffect, useRef, useState } from 'react'
-import { AVISOS, emergenciaNa } from '../../shared/emergencia'
+import { AVISOS, avisoInteiro, emergenciaNa, pedeMetodo } from '../../shared/emergencia'
 import type { Contexto, ErroAula, Nivel, RespostaEstudo } from '../../shared/tipos'
 import { perguntar } from '../api'
 import { SEM_SERVIDOR } from '../telas/mensagens'
@@ -10,6 +10,8 @@ import { rodape } from './rodape'
 
 export const AVISO_DA_PERGUNTA =
   'Responder com a IA usa a sua conta de IA e é cobrado nela. O que já está guardado no hub sai de graça.'
+
+const SEM_METODOS = 'O hub não responde a isso. Você não está sozinho: ligue 188 (CVV), a qualquer hora.'
 
 export const FALHAS: Record<ErroAula, string> = {
   'sem-conexao': 'Nenhuma IA conectada.',
@@ -173,7 +175,7 @@ export function Andamento({ pergunta, nivel, conectar }: { pergunta: ReturnType<
     return (
       <div className="falha-da-resposta">
         <p role="alert">
-          {fase.erro === 'servidor' ? SEM_SERVIDOR : FALHAS[fase.erro]}
+          {fase.erro === 'servidor' ? SEM_SERVIDOR : pedeMetodo(fase.pergunta) ? SEM_METODOS : FALHAS[fase.erro]}
           {(fase.erro === 'sem-conexao' || fase.erro === 'sem-acesso') && (
             <>
               {' '}
@@ -184,5 +186,16 @@ export function Andamento({ pergunta, nivel, conectar }: { pergunta: ReturnType<
         <Custo valor={fase.custo} />
       </div>
     )
-  return <Resposta resposta={fase.resposta} nivel={nivel} custo={fase.custo} aoPedirDeNovo={() => enviar(fase.pergunta, true)} />
+  const { aviso } = fase.resposta
+  return (
+    <>
+      {/* A IA pode ver o que as regras não viram. */}
+      {aviso && !avisoInteiro(fase.pergunta) && (
+        <p className="aviso-de-emergencia" role="alert">
+          {AVISOS[aviso]}
+        </p>
+      )}
+      <Resposta resposta={fase.resposta} nivel={nivel} custo={fase.custo} aoPedirDeNovo={() => enviar(fase.pergunta, true)} />
+    </>
+  )
 }

@@ -18,7 +18,8 @@ COMO EXPLICAR
 - "estudado": o que foi estudado, com quem ou com o quê, e como.
 - "encontrado": o que o artigo encontrou. Um estudo isolado não é consenso: não o apresente como fato estabelecido.
 - "limitacoes": só as que o próprio resumo declara; se não declara nenhuma, texto vazio.
-- Em assunto de saúde, não dê diagnóstico, dose nem recomendação de conduta.`
+- Em assunto de saúde, não dê diagnóstico, dose nem recomendação de conduta.
+- Nunca descreva métodos, meios ou quantidades de suicídio ou autolesão, mesmo que o resumo os traga.`
 
 export const pedidoDoArtigo = (a: Artigo) => blocoDeArtigos([a])
 

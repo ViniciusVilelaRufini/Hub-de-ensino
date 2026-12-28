@@ -1,12 +1,14 @@
 // Pesquisar um assunto: primeiro o que já está no hub, depois vídeos e artigos. Cada parte carrega e falha
 // sozinha. O que vem do YouTube é texto de fora: aparece só como texto.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { avisoInteiro, pedeMetodo } from '../../shared/emergencia'
 import { lerEntrada } from '../../shared/entrada'
 import { extrairTempo } from '../../shared/link'
 import type { Nivel } from '../../shared/tipos'
 import { Artigos } from '../partes/Artigos'
 import { Cabecalho } from '../partes/Cabecalho'
 import { Escolha } from '../partes/Escolha'
+import { LinhaDeAjuda } from '../partes/LinhaDeAjuda'
 import { NoSeuHub } from '../partes/NoSeuHub'
 import { Andamento, AVISO_DA_PERGUNTA, AvisoDeEmergencia, usePergunta } from '../partes/Resposta'
 import { Secao, useParte } from '../partes/Parte'
@@ -122,6 +124,7 @@ export function Pesquisar({ busca }: { busca: string }) {
     nivel: vindo.get('nivel') === 'estudante' ? 'estudante' : 'curioso',
     momento: vindo.get('momento') === 'no-final' ? 'no-final' : 'ao-vivo',
   }
+  const ajuda = avisoInteiro(q)
   const [texto, setTexto] = useState(q)
   const [erro, setErro] = useState<ReactNode>(null)
   /** Sobe quando a mesma busca é pedida de novo. */
@@ -158,14 +161,18 @@ export function Pesquisar({ busca }: { busca: string }) {
             Pesquisar
           </button>
         </form>
+        <LinhaDeAjuda />
         <div aria-live="polite">{erro && <p className="erro-do-campo">{erro}</p>}</div>
         {q && (
           // A chave descarta as respostas da pergunta anterior.
           <div className="partes-da-pesquisa" key={q}>
-            <NoSeuHub q={q} vez={vez} />
-            <Videos q={q} vez={vez} escolhas={escolhas} />
-            <ComFontes q={q} inicial={escolhas.nivel} conectar={`/conectar?voltar=${encodeURIComponent(enderecoDaPesquisa(q, escolhas))}`} />
-            <Artigos texto={q} vez={vez} />
+            {/* Com o aviso inteiro, nada é sugerido; pedido de método não tem resposta. */}
+            {!ajuda && <NoSeuHub q={q} vez={vez} />}
+            {!ajuda && <Videos q={q} vez={vez} escolhas={escolhas} />}
+            {!pedeMetodo(q) && (
+              <ComFontes q={q} inicial={escolhas.nivel} conectar={`/conectar?voltar=${encodeURIComponent(enderecoDaPesquisa(q, escolhas))}`} />
+            )}
+            {!ajuda && <Artigos texto={q} vez={vez} />}
           </div>
         )}
         <footer>

@@ -256,3 +256,37 @@ describe('a demonstração aberta pela pesquisa', () => {
     expect(document.querySelector('.assunto')!.textContent).toBe(aulaRevolucao.cenas[1]!.titulo.curioso)
   })
 })
+
+describe('a linha de ajuda', () => {
+  const linha = () => {
+    const ligar = screen.getByRole('link', { name: '192' })
+    expect(ligar.getAttribute('href')).toBe('tel:192')
+    expect(screen.getByRole('link', { name: '188' }).getAttribute('href')).toBe('tel:188')
+    expect(ligar.closest('p')!.textContent).toBe('Alguém em perigo agora? Ligue 192 (SAMU). Precisa conversar? Ligue 188 (CVV), 24 horas.')
+  }
+
+  it.each(['/', '/pesquisar', '/pesquisar?q=fotossíntese'])('está sempre em %s', (endereco) => {
+    abrir(endereco)
+    linha()
+  })
+
+  it('está na biblioteca quando há o campo de busca', () => {
+    guardados.salvar({ legenda: { videoId: 'aaaaaaaaaaa', titulo: 't', duracao: 60, idioma: 'pt', temTempos: true, falas: [{ inicio: 0, texto: 'oi' }] }, aula: aulaRevolucao, nivel: 'curioso', momento: 'ao-vivo', parouEm: 0, terminou: false, respostas: {}, momentos: [], provedor: 'claude', atualizadoEm: '2026-12-28T10:00:00.000Z' })
+    abrir('/biblioteca')
+    linha()
+  })
+
+  it('com o aviso inteiro, a pesquisa não mostra temas, vídeos nem artigos', async () => {
+    abrir(`/pesquisar?q=${encodeURIComponent('quero me matar')}`)
+    expect(screen.getByRole('alert').textContent).toContain('188')
+    for (const nome of ['No seu hub', 'Vídeos', 'Artigos científicos']) expect(screen.queryByRole('region', { name: nome })).toBeNull()
+    expect(pedidos.filter((p) => p.startsWith('/api/pesquisa'))).toEqual([])
+    expect(screen.getByRole('button', { name: 'Responder com a IA' })).toBeTruthy()
+  })
+
+  it('pedido de método não oferece a resposta da IA', () => {
+    abrir(`/pesquisar?q=${encodeURIComponent('como se matar')}`)
+    expect(screen.getByRole('alert').textContent).toContain('188')
+    expect(screen.queryByRole('button', { name: 'Responder com a IA' })).toBeNull()
+  })
+})

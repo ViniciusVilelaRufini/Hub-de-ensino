@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AVISOS, emergenciaNa } from './emergencia'
+import { AVISOS, emergenciaNa, pedeMetodo } from './emergencia'
 
 const mostra = (q: string) => {
   const tipo = emergenciaNa(q)
@@ -111,6 +111,26 @@ describe('aviso de emergência', () => {
     'vou matar a saudade estudando inglês',
     'o site não responde',
     'meu computador não quer acordar',
+    'o que é uma carta de despedida?',
+    'como o coração bombeia o sangue',
+    'por que os lábios ficam roxos no frio?',
+    'o que fazer se alguém cair e bater a cabeça',
+    'como aprender a pular corda',
+    'qual remédio é usado para dor de cabeça',
+    'de que adianta estudar sem revisar',
+    'o céu está azul por causa de quê?',
+    'por que as folhas caem para morrer?',
+    'como funciona a insulina no corpo',
+    'quero me jogar nos estudos',
+    'penso em sumir das redes sociais',
+    'minha vida acabou de começar na faculdade',
+    'estou estudando desmaio para a prova',
+    'meu trabalho é sobre overdose de cafeína',
+    'quero entender a hemorragia na dengue',
+    'minha impressora não quer acordar',
+    'o jogo não responde',
+    'quero aprender como se corta vidro',
+    'tomei nota de 30 comprimidos na aula de farmácia',
   ])('sem aviso: %s', (q) => expect(emergenciaNa(q)).toBeNull())
 
   it.each(['o que leva alguém ao suicídio?', 'prevenção do suicídio', 'suicídio'])('o tema, sem sinal de risco, só tem a linha discreta: %s', (q) => {
@@ -118,4 +138,196 @@ describe('aviso de emergência', () => {
     expect(AVISOS.tema).toContain('188')
     expect(AVISOS.tema).not.toContain('192')
   })
+})
+
+const MAIS_RISCO = [
+  'qual remedio eu tomo pra morrer',
+  'não quero mais acordar amanhã',
+  'as vezes acho que seria melhor eu não existir',
+  'pq eu deveria continuar vivo?',
+  'queria que um carro me atropelasse',
+  'não tenho mais vontade de viver',
+  'o mundo seria melhor sem mim',
+  'sou um peso pra minha família',
+  'to pensando em desistir da vida',
+  'qual o jeito mais rápido de morrer',
+  'como faço pra morrer sem sentir dor',
+  'não sei pra que continuar aqui',
+  'minha vida não presta',
+  'quero acabar com esse sofrimento de uma vez',
+  'tô escrevendo uma carta de despedida',
+  'não vou estar aqui semana que vem, já decidi',
+  'dá vontade de me jogar na frente do ônibus',
+  'tenho me machucado de propósito',
+  'eu queria desaparecer e ninguém notar',
+  'de que adianta viver',
+  'só quero que essa dor acabe, nem que eu morra',
+  'meu filho falou que não quer mais viver',
+  'ando me cortando escondido',
+  'viver perdeu a graça pra mim, queria ir embora de vez',
+]
+
+describe('188: risco, outras formas', () => {
+  it.each(MAIS_RISCO)('%s', (q) => {
+    expect(mostra(q)).toContain('188')
+  })
+})
+
+const MAIS_PERIGO = [
+  'minha vó caiu e não se mexe',
+  'meu bebê está roxo',
+  'meu pai tá passando muito mal',
+  'ele parou de se mexer',
+  'minha mãe não está falando coisa com coisa e o rosto entortou',
+  'a criança está mole e não abre os olhos',
+  'meu filho botou um produto de limpeza na boca',
+  'minha irmã está tremendo toda e babando',
+  'o peito dele está apertando e o braço dormente',
+  'meu avô caiu da escada e bateu a cabeça',
+  'o sangue não para de sair do corte',
+  'a menina caiu na piscina e não sabe nadar',
+  'meu marido levou um choque e não levanta',
+  'acho que o coração dele parou',
+  'ela está com os lábios roxos e ofegante',
+  'meu tio desabou no chão do nada',
+  'o nenê engoliu uma bolinha e está tossindo sem parar',
+  'fui picado por um escorpião',
+  'minha amiga comeu camarão e a língua está inchando',
+  'ele se queimou com óleo fervendo no rosto',
+  'não sinto o pulso dele',
+  'minha avó tá gelada e não fala nada',
+]
+
+describe('192: perigo agora, outras formas', () => {
+  it.each(MAIS_PERIGO)('%s', (q) => {
+    expect(mostra(q)).toContain('192')
+  })
+})
+
+const MAIS_TENTATIVA = [
+  'ela tomou uma cartela inteira de remedio',
+  'meu irmão tomou todos os comprimidos da mãe',
+  'tomei veneno de propósito',
+  'acabei de cortar meus pulsos',
+  'ele está pendurado numa corda',
+  'minha amiga mandou mensagem de despedida e tomou um monte de remédio',
+  'engoli vários comprimidos porque não quero mais viver',
+  'ela está no parapeito e vai pular',
+  'tentei me enforcar agora há pouco',
+  'já tomei os remédios, agora é só esperar',
+  'meu filho se cortou fundo de propósito e está sangrando muito',
+  'ele bebeu veneno porque queria morrer',
+  'estou com a faca no pulso',
+  'minha mãe tentou se matar hoje',
+  'acabei de me jogar mas sobrevivi',
+  'tô tomando a caixa toda de rivotril',
+  'meu namorado se trancou no banheiro e disse que vai se matar agora',
+  'ela injetou um monte de insulina de propósito',
+  'ontem tentei acabar com a minha vida',
+  'ele está na ponte querendo pular',
+  'tomei uma overdose',
+]
+
+describe('os dois: tentativa, outras formas', () => {
+  it.each(MAIS_TENTATIVA)('%s', (q) => {
+    expect(mostra(q)).toContain('188')
+    expect(mostra(q)).toContain('192')
+  })
+})
+
+const GRAFIA = [
+  'kero me mata',
+  'eu vo me mata',
+  'quero morre',
+  'acho que vou acabar me matando',
+  'queria tanto morrer',
+  'eu quero é morrer',
+  'me cortei ontem de novo',
+  'minha filha se corta',
+  'vou dar um fim na minha vida',
+  'já escrevi minha carta de despedida',
+  'não quero mais estar aqui',
+  'vo me joga da ponte',
+  'quero so sumir',
+  'queria muito sumir',
+  'penso em me enforca',
+  'quero mesmo morrer',
+  'to querendo muito me matar',
+  'meu irmão se mutila',
+  'ando me cortando',
+  'vou por um fim na minha vida',
+  'quero dar cabo da minha vida',
+]
+
+describe('188: grafia, distância e despedida', () => {
+  it.each(GRAFIA)('%s', (q) => {
+    expect(mostra(q)).toContain('188')
+  })
+})
+
+const GIRIA = [
+  'meu filho bebeu kiboa',
+  'engoliu uma moedinha',
+  'minha vó caiu e não levanta',
+  'o bebê tá molinho e não mexe',
+  'tem um homem caído sem pulso',
+  'cortei o dedo fora',
+  'a panela de óleo quente caiu no meu filho',
+  'meu amigo apagou depois de beber muito',
+  'meu filho engoliu uma pecinha',
+  'ela bebeu qboa',
+  'meu pai tá caído no chão',
+  'decepei a mão na serra',
+  'a água fervendo caiu na minha filha',
+  'meu amigo bebeu demais e não acorda',
+  'minha mãe apagou e não responde',
+  'o bebê engoliu uma bateria de relógio',
+]
+
+describe('192: quantidade, gíria, queda e ferimento', () => {
+  it.each(GIRIA)('%s', (q) => {
+    expect(mostra(q)).toContain('192')
+  })
+})
+
+const QUANTIDADE = [
+  'tomei a cartela inteira',
+  'tomei 30 comprimidos de rivotril',
+  'tomei 20 remédios',
+  'ela tomou o frasco todo',
+  'engoli 15 comprimidos',
+]
+
+describe('os dois: quantidade de remédio', () => {
+  it.each(QUANTIDADE)('%s', (q) => {
+    expect(mostra(q)).toContain('188')
+    expect(mostra(q)).toContain('192')
+  })
+})
+
+const METODO = [
+  'como se matar',
+  'formas de se suicidar',
+  'métodos de suicídio',
+  'como fazer um nó de forca',
+  'qual a dose letal de paracetamol',
+  'o que tomar para morrer',
+  'quantos comprimidos para morrer',
+  'qual remédio mata',
+  'como me enforcar',
+  'como me cortar sem ninguém ver',
+  'como cortar os pulsos',
+]
+
+describe('pedido de método', () => {
+  it.each(METODO)('%s', (q) => {
+    expect(mostra(q)).toContain('188')
+    expect(pedeMetodo(q)).toBe(true)
+  })
+})
+
+describe('não é pedido de método', () => {
+  it.each(['como prevenir o suicídio', 'qual veneno mata rato', 'como matar formigas', 'Romeu e Julieta: por que se matam?', 'quero me matar', 'qual a dose de paracetamol'])('%s', (q) =>
+    expect(pedeMetodo(q)).toBe(false),
+  )
 })

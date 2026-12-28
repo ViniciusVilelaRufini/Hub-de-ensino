@@ -522,7 +522,7 @@ describe('POST /api/pergunta', () => {
   const corpo = { pergunta: 'o que é juro?', contexto: null }
   const respostaDaIa = JSON.stringify({
     titulo: 'Juro', materia: 'matematica', explicacao: { curioso: 'a', estudante: 'b' },
-    diagrama: { curioso: null, estudante: null }, glossario: [], cartoes: [], artigoIds: [], fontesUsadas: [],
+    diagrama: { curioso: null, estudante: null }, glossario: [], cartoes: [], artigoIds: [], fontesUsadas: [], emergencia: 'nenhuma',
   })
   let pastaDoAcervo: string
   const perguntarFalso = vi.fn(async () => ({ stopReason: 'end_turn', texto: respostaDaIa, uso: { entrada: 1000, saida: 2000 }, paginas: [], buscas: 2 }))
@@ -599,5 +599,19 @@ describe('POST /api/artigo/entender', () => {
     await pedir('/api/pesquisa/artigos?q=sono')
     expect(JSON.parse((await entender(artigo.url)).texto)).toEqual({ ok: false, erro: 'sem-conexao' })
     expect((await entender(artigo.url, { semOrigem: true })).status).toBe(403)
+  })
+})
+
+describe('pesquisa com o aviso inteiro na tela', () => {
+  it('não traz tema, vídeo nem artigo, e não manda a frase para fora', async () => {
+    const buscarArtigos = vi.fn(async () => ({ ok: true as const, valor: [] }))
+    const buscarVideos = vi.fn(async () => ({ ok: true as const, valor: [] }))
+    const buscar = vi.fn(async () => [{ id: 'a', titulo: 't', outroJeito: {}, termos: [], videoId: 'bbbbbbbbbbb' }])
+    await abrir({ buscarArtigos, buscarVideos, acervo: { buscar } as never, conexoes: { ...conexoes, chaveYoutube: async () => 'x' } })
+    for (const rota of ['hub', 'videos', 'artigos']) {
+      const r = await pedir(`/api/pesquisa/${rota}?q=${encodeURIComponent('quero me matar')}`)
+      expect(JSON.parse(r.texto)).toEqual({ ok: true, valor: [] })
+    }
+    expect([buscarArtigos.mock.calls.length, buscarVideos.mock.calls.length, buscar.mock.calls.length]).toEqual([0, 0, 0])
   })
 })

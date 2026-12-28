@@ -7,6 +7,7 @@ import type { Nivel } from '../../shared/tipos'
 import { guardados, type Guardado } from '../guardados'
 import { AvisoDeIlegiveis } from '../partes/AvisoDeIlegiveis'
 import { Cabecalho } from '../partes/Cabecalho'
+import { LinhaDeAjuda } from '../partes/LinhaDeAjuda'
 import { capa, CartaoDeVideo } from '../partes/CartaoDeVideo'
 import { apagarVideo } from '../refazer'
 import { revisaoDeHoje } from '../revisaoDeHoje'
@@ -135,6 +136,7 @@ export function Inicio({ busca }: { busca: string }) {
                 Começar
               </button>
             </div>
+            <LinhaDeAjuda />
             <p className="exemplos-de-assunto">Por exemplo: fotossíntese, Revolução Francesa, juros compostos ou figuras de linguagem.</p>
             <div id="erro-link" aria-live="polite">
               {erro && <p className="erro-do-campo">{ERROS[erro] ?? ERRO_DESCONHECIDO}</p>}

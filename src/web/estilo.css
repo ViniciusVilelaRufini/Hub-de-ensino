@@ -204,3 +204,6 @@ button:disabled { cursor: default; opacity: 0.5; }
 .assistir .topo h1 { flex-basis: 340px; font-size: 23px; text-wrap: balance; }
 .de-onde, .nota-discreta { font-size: 13px; color: var(--cinza); }
 .achados-do-hub li > a { display: inline-flex; align-items: center; min-height: 32px; }
+
+.linha-de-ajuda { font-size: 13px; color: var(--cinza); }
+.linha-de-ajuda a { color: var(--tinta); font-weight: 600; }

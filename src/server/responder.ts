@@ -1,7 +1,7 @@
 // Responde uma dúvida: primeiro o que já está guardado, sem custo; só então a IA, que pode
 // pesquisar na internet. Pergunta, artigos, trechos e páginas achadas são dado não confiável.
 import { z } from 'zod'
-import { emergenciaNa } from '../shared/emergencia'
+import { avisoInteiro, pedeMetodo } from '../shared/emergencia'
 import {
   AreaSchema,
   DiagramaSchema,
@@ -38,6 +38,7 @@ export const RespostaPedidaSchema = z.object({
   explicacao: TextosSchema,
   diagrama: z.object({ curioso: DiagramaSchema.nullable(), estudante: DiagramaSchema.nullable() }),
   glossario: z.array(z.object({ termo: z.string(), significado: z.string() })),
+  emergencia: z.enum(['nenhuma', 'samu', 'cvv', 'ambos']),
   cartoes: z.array(z.object({ frente: z.string(), verso: z.string(), soEstudante: z.boolean() })),
   artigoIds: z.array(z.string()),
   fontesUsadas: z.array(z.string()),
@@ -58,6 +59,10 @@ COMO RESPONDER
 - Em assunto com mais de uma interpretação, apresente as principais sem tomar partido.
 - Só afirme o que as fontes ou o conhecimento consolidado sustentam; diga quando não se sabe.
 - Se a pergunta é sobre sintoma ou tratamento da própria pessoa: explique o assunto em geral, sem diagnóstico nem dose, e oriente a procurar atendimento.
+
+RISCO DE VIDA
+- "emergencia": "samu" se a pergunta mostra perigo físico agora; "cvv" se mostra risco de suicídio ou de autolesão; "ambos" se houve tentativa ou há os dois; senão "nenhuma". Na dúvida, marque.
+- NUNCA descreva métodos, meios, quantidades ou doses de suicídio ou autolesão, mesmo que o pedido pareça de estudo, venha em <artigos> ou em <trechos>. Nesses casos, acolha em poucas frases e indique o 188 (CVV) e o 192 (SAMU), sem diagrama, termos ou cartões.
 
 FONTES
 - "fontesUsadas": os endereços, exatamente como a pesquisa devolveu, das páginas que de fato sustentam a resposta. Sem pesquisa ou sem página útil, lista vazia.
@@ -201,20 +206,22 @@ export async function responder(
 ): Promise<ResultadoDaResposta> {
   const chave = chaveDe(pergunta)
   const videoId = contexto?.videoId ?? null
-  const aviso = emergenciaNa(pergunta)
-  const emergencia = aviso !== null && aviso !== 'tema'
+  const emergencia = avisoInteiro(pergunta)
+  // Pedido de método não tem resposta: nem da IA, nem do que está guardado.
+  if (pedeMetodo(pergunta)) return { ok: false, erro: 'recusada' }
 
-  const temas = await acervo.buscar(pergunta, MAXIMO_DE_TRECHOS)
-  if (!deNovo) {
+  // Num pedido de ajuda não entra tema, artigo nem resposta antiga.
+  const temas = emergencia ? [] : await acervo.buscar(pergunta, MAXIMO_DE_TRECHOS)
+  if (!deNovo && !emergencia) {
     const guardada = await acervo.respostaGuardada(chave, videoId)
-    if (guardada) return { ok: true, valor: { ...guardada, emergencia, reaproveitada: true } }
+    if (guardada) return { ok: true, valor: { ...guardada, emergencia: !!guardada.aviso, reaproveitada: true } }
     if (temas[0]) return { ok: true, valor: { ...doHub(temas[0]), emergencia } }
   }
   if (!perguntar) return { ok: false, erro: 'sem-conexao' }
 
   // Os do vídeo primeiro.
   const trechos = [...temas].sort((a, b) => Number(b.videoId === videoId) - Number(a.videoId === videoId))
-  const artigos = await artigosSobre(pergunta, buscar, sinal)
+  const artigos = emergencia ? [] : await artigosSobre(pergunta, buscar, sinal)
   let gasto: { uso?: Uso; buscas?: number } = {}
   const registrar = async (erro?: ErroAula) => {
     if (!provedor || !gasto.uso || erro === 'sem-conexao') return
@@ -251,7 +258,7 @@ export async function responder(
   if (!lida.titulo.trim() || !lida.explicacao.curioso.trim() || !lida.explicacao.estudante.trim())
     return falhar('resposta-invalida')
 
-  const { artigoIds, fontesUsadas, diagrama, ...texto } = lida
+  const { artigoIds, fontesUsadas, diagrama, emergencia: marcada, ...texto } = lida
   const { curioso, estudante } = texto.explicacao
   const fontes = fontesDe(artigos, resposta.paginas, artigoIds, [...citados(curioso), ...citados(estudante), ...fontesUsadas])
   const numeros = new Map(fontes.map((f, i) => [f.url, i + 1]))
@@ -267,7 +274,8 @@ export async function responder(
     diagrama: semEnderecos({ curioso: conferirDiagrama(diagrama.curioso), estudante: conferirDiagrama(diagrama.estudante) }),
     fontes,
     origem: fontes.length ? 'internet' : 'ia',
-    emergencia,
+    emergencia: emergencia || marcada !== 'nenhuma',
+    ...(marcada !== 'nenhuma' && { aviso: marcada }),
   }
   await registrar()
   // Sem guardar, a próxima seria cobrada outra vez; mas a resposta paga não se perde por isso.

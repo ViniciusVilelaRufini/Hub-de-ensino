@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { AVISOS } from '../../shared/emergencia'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aulaRevolucao } from '../../shared/exemplos'
@@ -171,10 +172,36 @@ describe('avisos e resposta reaproveitada', () => {
     abrir()
     escrever('o que leva alguém ao suicídio?')
     enviar()
-    expect(screen.getByText(/188/).className).toBe('aviso-discreto')
+    expect(screen.getByText(AVISOS.tema).className).toBe('aviso-discreto')
     expect(screen.queryByRole('alert')).toBeNull()
     escrever('tentei me matar ontem')
     enviar()
     expect(screen.getByRole('alert').textContent).toMatch(/192.*188|188.*192/)
+  })
+})
+
+describe('ajuda sempre à vista', () => {
+  it('a linha com os telefones está antes de qualquer pergunta', () => {
+    abrir()
+    expect(screen.getByRole('link', { name: '188' }).getAttribute('href')).toBe('tel:188')
+    expect(screen.getByRole('link', { name: '192' }).getAttribute('href')).toBe('tel:192')
+  })
+
+  it('com o aviso inteiro, nenhuma cena da aula aparece', () => {
+    const aula = { ...aulaRevolucao, cenas: [{ ...cena, titulo: { curioso: 'quero morrer', estudante: 'quero morrer' } }, ...aulaRevolucao.cenas.slice(1)] }
+    render(<TirarDuvida videoId="abcdefghijk" aula={aula} temTempos cenaId={cena.id} nivel="curioso" video={video} />)
+    escrever('quero morrer')
+    enviar()
+    expect(screen.queryByText(/Nesta aula/)).toBeNull()
+  })
+
+  it('o aviso que a IA marcou fica acima da resposta', async () => {
+    abrir()
+    escrever('como rende a poupança hoje')
+    enviar()
+    await chegar({ ok: true, valor: { ...resposta, emergencia: true, aviso: 'samu' } })
+    const aviso = screen.getByRole('alert')
+    expect(aviso.textContent).toContain('192')
+    expect(aviso.compareDocumentPosition(screen.getByRole('article')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })

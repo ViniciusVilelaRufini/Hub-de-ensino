@@ -1,8 +1,10 @@
 // "Tirar dúvida" ao lado da aula: primeiro a própria aula, de graça; depois o hub e a IA.
+import { avisoInteiro } from '../../shared/emergencia'
 import { useState, type FormEvent } from 'react'
 import type { Aula, Nivel } from '../../shared/tipos'
 import { buscarNasAulas, type Achado } from '../buscaNasAulas'
 import { emMinutos } from './tempo'
+import { LinhaDeAjuda } from './LinhaDeAjuda'
 import { Andamento, AVISO_DA_PERGUNTA, AvisoDeEmergencia, usePergunta } from './Resposta'
 
 export type VideoDaDuvida = {
@@ -44,7 +46,7 @@ export function TirarDuvida({
     if (pergunta.fase.fase === 'enviando') return
     pergunta.limpar()
     // As cenas desta aula que já falam disso: sem servidor e sem custo.
-    const achados = buscarNasAulas(q, [{ videoId, titulo: '', aula, temTempos, momentos: [] }], 3).filter((a) => a.cena !== null)
+    const achados = avisoInteiro(q) ? [] : buscarNasAulas(q, [{ videoId, titulo: '', aula, temTempos, momentos: [] }], 3).filter((a) => a.cena !== null)
     setNaAula(achados)
     // Numa emergência não se espera: a resposta segue, e o aviso já está na tela.
     if (achados.length === 0) pergunta.enviar(q)
@@ -74,6 +76,7 @@ export function TirarDuvida({
         </button>
         <p className="aviso-da-cobranca">{AVISO_DA_PERGUNTA}</p>
       </form>
+      <LinhaDeAjuda />
       {pausado && (
         <p className="video-pausado">
           O vídeo foi pausado.{' '}

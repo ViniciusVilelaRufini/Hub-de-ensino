@@ -6,7 +6,7 @@ import { aulaParada, aulaRevolucao } from '../shared/exemplos'
 import { criarAcervo } from './acervo'
 import type { Artigo } from './artigos'
 import { FalhaIA } from './gerar'
-import { responder, type PerguntarIA } from './responder'
+import { INSTRUCOES_DA_RESPOSTA, responder, type PerguntarIA } from './responder'
 
 const artigo: Artigo = {
   id: 'oa-1', titulo: 'Juros e inflação', revista: 'Revista', ano: 2024, url: 'https://doi.org/10.1/x',
@@ -21,6 +21,7 @@ const corpo = {
   cartoes: [{ frente: 'O que é?', verso: 'Juro sobre juro.', soEstudante: false }],
   artigoIds: ['oa-1', 'inventado'],
   fontesUsadas: ['https://www.bcb.gov.br/juros', 'https://inventada.example/pagina', 'http://sem-https.example/a'],
+  emergencia: 'nenhuma',
 }
 const paginas = [
   { titulo: 'Banco Central', url: 'https://www.bcb.gov.br/juros' },
@@ -181,5 +182,44 @@ describe('a resposta reaproveitada', () => {
   it('o tema de suicídio não conta como emergência', async () => {
     const r = await perguntar('o que leva alguém ao suicídio?', ia())
     expect(r).toMatchObject({ ok: true, valor: { emergencia: false } })
+  })
+})
+
+describe('com o aviso inteiro na tela', () => {
+  const legenda = { videoId: 'bbbbbbbbbbb', titulo: 't', duracao: 420, idioma: 'pt', temTempos: true, falas: [] }
+
+  it('pedido de método não vai à IA, nem a artigos, nem a temas guardados', async () => {
+    buscar.mockClear()
+    const chamar = ia()
+    const r = await perguntar('como se matar', chamar)
+    expect(r).toEqual({ ok: false, erro: 'recusada' })
+    expect(chamar).not.toHaveBeenCalled()
+    expect(buscar).not.toHaveBeenCalled()
+  })
+
+  it('pedido de ajuda não recebe tema do hub nem resposta guardada, e não busca artigos', async () => {
+    await acervo.guardar(aulaRevolucao, legenda)
+    buscar.mockClear()
+    const q = `quero morrer ${aulaRevolucao.cenas[0]!.titulo.estudante}`
+    const chamar = ia()
+    const r = await perguntar(q, chamar)
+    expect(r).toMatchObject({ ok: true, valor: { emergencia: true, fontes: [expect.objectContaining({ url: 'https://www.bcb.gov.br/juros' })] } })
+    expect(chamar.mock.calls[0]![0]).toMatchObject({ artigos: [], trechos: [] })
+    expect(buscar).not.toHaveBeenCalled()
+    await perguntar(q, chamar)
+    expect(chamar).toHaveBeenCalledTimes(2)
+    expect(await perguntar(q, null)).toEqual({ ok: false, erro: 'sem-conexao' })
+  })
+
+  it('a marca de emergência da IA vale mesmo quando as regras não viram nada, também na reaproveitada', async () => {
+    const chamar = ia({ ...corpo, emergencia: 'cvv' })
+    const r = await perguntar('uma frase que as regras não pegam', chamar)
+    expect(r).toMatchObject({ ok: true, valor: { emergencia: true, aviso: 'cvv' } })
+    expect(await perguntar('uma frase que as regras não pegam', chamar)).toMatchObject({ ok: true, valor: { emergencia: true, aviso: 'cvv', reaproveitada: true } })
+  })
+
+  it('as instruções proíbem métodos e pedem a marca', () => {
+    expect(INSTRUCOES_DA_RESPOSTA).toMatch(/NUNCA descreva métodos.*suicídio/s)
+    expect(INSTRUCOES_DA_RESPOSTA).toContain('"emergencia"')
   })
 })

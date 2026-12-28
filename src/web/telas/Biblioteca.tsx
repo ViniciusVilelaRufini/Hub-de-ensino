@@ -4,6 +4,7 @@ import { NOMES_AREAS, type Area } from '../../shared/tipos'
 import { guardados, type Guardado } from '../guardados'
 import { AvisoDeIlegiveis } from '../partes/AvisoDeIlegiveis'
 import { Cabecalho } from '../partes/Cabecalho'
+import { LinhaDeAjuda } from '../partes/LinhaDeAjuda'
 import { CartaoDeVideo } from '../partes/CartaoDeVideo'
 import { Escolha } from '../partes/Escolha'
 import { apagarVideo } from '../refazer'
@@ -49,6 +50,7 @@ export function Biblioteca() {
             </div>
           ) : (
             <>
+              <LinhaDeAjuda />
               <div className="busca-da-biblioteca">
                 <label>
                   Buscar pelo título

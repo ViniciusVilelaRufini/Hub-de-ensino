@@ -12,6 +12,7 @@ import {
   type Legenda,
   type LinhaDaAula,
 } from '../shared/tipos'
+import { avisoInteiro } from '../shared/emergencia'
 import { entenderArtigo } from './artigo'
 import { criarAcervo, type Acervo, type AcervoDeRespostas } from './acervo'
 import { responder } from './responder'
@@ -260,6 +261,11 @@ export function criarApp(dep: Dependencias = {}) {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
     if (!q || q.length > 300) {
       recusar(res, 400, 'pedido-invalido')
+      return null
+    }
+    // Num pedido de ajuda não há o que sugerir, e a frase não sai daqui.
+    if (avisoInteiro(q)) {
+      res.json({ ok: true, valor: [] })
       return null
     }
     return q
