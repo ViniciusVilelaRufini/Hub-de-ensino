@@ -1,4 +1,5 @@
 // Assistir: o player do YouTube e, ao lado, os painéis que seguem o tempo dele.
+import { SeletorDeTema } from '../partes/SeletorDeTema'
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { videoPronto } from '../../shared/aulaPronta'
 import type { Aula, Nivel } from '../../shared/tipos'
@@ -179,10 +180,13 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
   return (
     <div className={`tela assistir${segunda.separados ? ' separado' : ''}`}>
       <header className="topo">
-        <a className="marca" href="/">
-          <span aria-hidden="true" />
-          Hub de ensino
-        </a>
+        <div className="marca-e-tema">
+          <a className="marca" href="/">
+            <span aria-hidden="true" />
+            Hub de ensino
+          </a>
+          <SeletorDeTema />
+        </div>
         <h1>{legenda.titulo}</h1>
         <Assunto area={aula.materia} />
         <Escolha<Nivel>

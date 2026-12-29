@@ -179,7 +179,7 @@ export function Inicio({ busca }: { busca: string }) {
             d="M0 74H90q10-16 20 0h14l5 8 10-66 12 80 7-22h18q15-24 30 0H300q10-16 20 0h14l5 8 10-66 12 80 7-22h18q15-24 30 0H576"
           />
           <path className="desenha depois" pathLength={1} stroke="var(--azul)" d="M576 74C660 74 690 12 744 12S810 100 870 100S940 12 996 12S1060 74 1152 74" />
-          <path stroke="#8e9297" strokeDasharray="3 5" d="M576 74H1152" />
+          <path stroke="var(--traco)" strokeDasharray="3 5" d="M576 74H1152" />
         </svg>
 
         <section data-voo className="estudados">

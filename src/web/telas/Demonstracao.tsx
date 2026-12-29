@@ -1,4 +1,5 @@
 // A tela de assistir sem vídeo: um relógio simulado conduz os painéis das aulas de exemplo.
+import { SeletorDeTema } from '../partes/SeletorDeTema'
 import { useState } from 'react'
 import { videoPronto } from '../../shared/aulaPronta'
 import { aulaParabola, aulaParada, aulaRevolucao, legendaParabola, legendaParada, legendaRevolucao } from '../../shared/exemplos'
@@ -61,10 +62,13 @@ export function Demonstracao() {
   return (
     <div className="tela">
       <header className="topo">
-        <a className="marca" href="/">
-          <span aria-hidden="true" />
-          Hub de ensino
-        </a>
+        <div className="marca-e-tema">
+          <a className="marca" href="/">
+            <span aria-hidden="true" />
+            Hub de ensino
+          </a>
+          <SeletorDeTema />
+        </div>
         <h1>{aula.mapa.raiz}</h1>
         <Assunto area={aula.materia} />
         <Escolha<Nivel>

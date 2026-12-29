@@ -1,4 +1,5 @@
 // Preparação: as etapas reais do servidor, os avisos antes de gastar e as falhas.
+import { SeletorDeTema } from '../partes/SeletorDeTema'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { videoPronto } from '../../shared/aulaPronta'
 import type { Legenda } from '../../shared/tipos'
@@ -64,10 +65,13 @@ function Moldura({ children, gerando = false }: { children: ReactNode; gerando?:
     <div className="tela entrada">
       <header className="topo-de-entrada">
         <div>
-          <a className="marca" href="/" onClick={conferir}>
-            <span aria-hidden="true" />
-            Hub de ensino
-          </a>
+          <div className="marca-e-tema">
+            <a className="marca" href="/" onClick={conferir}>
+              <span aria-hidden="true" />
+              Hub de ensino
+            </a>
+            <SeletorDeTema />
+          </div>
           <a className="link-do-topo" href="/" onClick={conferir}>
             Trocar de vídeo
           </a>

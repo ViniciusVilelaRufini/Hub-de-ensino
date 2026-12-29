@@ -14,7 +14,9 @@ import './telas/pesquisar.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { acompanharTema } from './tema'
 
+acompanharTema()
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>
     <App />

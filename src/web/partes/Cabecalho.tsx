@@ -1,4 +1,5 @@
 // O topo das telas fora do vídeo: a marca, as quatro áreas do site e o que a tela quiser juntar.
+import { SeletorDeTema } from './SeletorDeTema'
 import type { ReactNode } from 'react'
 
 const PAGINAS = [
@@ -12,10 +13,13 @@ export function Cabecalho({ atual, children }: { atual?: (typeof PAGINAS)[number
   return (
     <header className="topo-de-entrada">
       <div>
-        <a className="marca" href="/">
-          <span aria-hidden="true" />
-          Hub de ensino
-        </a>
+        <div className="marca-e-tema">
+          <a className="marca" href="/">
+            <span aria-hidden="true" />
+            Hub de ensino
+          </a>
+          <SeletorDeTema />
+        </div>
         <nav aria-label="Principal">
           {PAGINAS.map(([endereco, nome]) => (
             <a key={endereco} className="link-do-topo" href={endereco} aria-current={endereco === atual ? 'page' : undefined}>

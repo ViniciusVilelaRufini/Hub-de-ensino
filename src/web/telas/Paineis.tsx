@@ -1,4 +1,5 @@
 // A segunda janela: só os painéis. Quem toca o vídeo e quem grava é a outra; esta só lê.
+import { SeletorDeTema } from '../partes/SeletorDeTema'
 import { emMinutos } from '../partes/tempo'
 import { useEffect, useRef, useState } from 'react'
 import type { Aula, Nivel } from '../../shared/tipos'
@@ -70,6 +71,7 @@ export function JanelaDosPaineis({ videoId }: { videoId: string }) {
     <div className="tela so-paineis">
       <header className="topo">
         <h1>{legenda.titulo}</h1>
+        <SeletorDeTema />
         {estado && !fechada && (
           <p className="acompanhando">
             <span aria-hidden="true" />

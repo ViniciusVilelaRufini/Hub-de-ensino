@@ -4,6 +4,24 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Hub de ensino</title>
+    <meta name="theme-color" content="#f5f3ee" />
+    <style>
+      /* Antes do CSS chegar, o fundo já é o do tema. */
+      html[data-tema='escuro'] { background: #1b1a18; color-scheme: dark; }
+    </style>
+    <script>
+      // O tema antes da primeira pintura, sem clarão. É o mesmo cálculo de src/web/tema.ts.
+      ;(function () {
+        var guardado = null
+        try {
+          guardado = localStorage.getItem('hub:tema')
+        } catch (erro) {}
+        var escuro = guardado === 'escuro' || (guardado !== 'claro' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.setAttribute('data-tema', escuro ? 'escuro' : 'claro')
+        var cor = document.querySelector('meta[name="theme-color"]')
+        if (cor) cor.setAttribute('content', escuro ? '#1b1a18' : '#f5f3ee')
+      })()
+    </script>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23DD5F1B'/%3E%3C/svg%3E" />
   </head>
   <body>
