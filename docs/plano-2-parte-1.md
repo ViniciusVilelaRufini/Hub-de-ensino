@@ -91,22 +91,41 @@
 - [ ] **Alinhamento:** mesma escala de título, mesma altura de botão (54 px os principais, 44 px os leves) e mesmo espaço entre seções em todas as telas; texto corrido com até 70 caracteres por linha. No menu, sublinhado só no item ativo e ao passar o mouse, já que ele é um menu e não um texto com links.
 - [ ] Testes, typecheck, build, commit.
 
-### Task 4: Início como painel de trabalho (pedido do usuário em 29/12/2026)
+### Task 4: Início largo e calmo (pedido do usuário em 29/12/2026)
 
-Executada logo após a Task 1, antes da 2 e da 3. Pedido: "a página inicial está muito parecendo uma landing page. Eu quero que você expande mais horizontalmente". Este pedido vale mais que `design/Main.dc.html` no arranjo do Início; cores, fontes e peças continuam as do design.
+Executada logo após a Task 1. Pedidos: "a página inicial está muito parecendo uma landing page. Eu quero que você expande mais horizontalmente" e, sobre a primeira tentativa em duas colunas, "não ficou nada legal", "tá com muita informação". O arranjo abaixo **substitui** o de duas colunas e vale mais que `design/Main.dc.html`; cores, fontes e peças continuam as do design.
+
+Três coisas na tela, nesta ordem, cada uma na largura toda: pesquisar, continuar, rever.
+
+```
+HUB DE ENSINO                          Início  Biblioteca  Recomendados ...
+
+O que você quer aprender?
+[ Um assunto ou um link do YouTube                              ] [ Começar ]
+[Curioso|Estudante]  [Ao vivo|No final]                  Ver uma demonstração
+
+Continuar                          20 cartões para rever hoje     Ver todos (8)
+[ capa ]        [ capa ]        [ capa ]        [ capa ]
+Título          Título          Título          Título
+===-----        =====---        =-------        ==------
+
+Conteúdo educativo...  Alguém em perigo? 192 · 188
+```
 
 **Files:**
-- Modify: `src/web/telas/Inicio.tsx`, `src/web/telas/{entrada,dia,pesquisar,revisao}.css`, `src/web/estilo.css`
-- Test: testes do Início
+- Modify: `src/web/telas/Inicio.tsx`, `src/web/partes/CartaoDeVideo.tsx`, `src/web/telas/{entrada,dia,pesquisar,revisao}.css`, `src/web/estilo.css`
+- Test: testes do Início e do cartão
 
 **Interfaces:**
-- Produces: variável `--largura: 1760px` em `estilo.css`, usada pelo topo e pelas telas que hoje têm 1200 px (Início, Biblioteca, Pesquisar, Recomendados, Revisão, Preparação).
+- Produces: variável `--largura: 1760px` em `estilo.css`, usada pelo topo e pelas telas que hoje têm 1200 px. `CartaoDeVideo` ganha a forma simples, usada só no Início; a Biblioteca continua com a completa.
 
-- [ ] **Testes primeiro** (falhando): com 8 vídeos guardados, o Início mostra 6 e "Ver todos (8)"; com 6 ou menos, não mostra "Ver todos"; a ordem de leitura e de teclado é título, campo, escolhas, revisão do dia, vídeos.
-- [ ] **A partir de 1100 px, duas colunas** que ocupam a tela toda até `--largura`, com 32 px de margem: à esquerda (cerca de 40%, mínimo 440 px), o que fazer agora; à direita, o que a pessoa já tem. Abaixo disso, uma coluna, na mesma ordem.
-- [ ] **Esquerda:** título em uma ou duas linhas, no máximo 52 px, sem a frase lateral em destaque; campo e botão "Começar"; escolhas compactas, "Seu nível" e "Quando aprender" uma sob a outra; aviso de custo e demonstração.
-- [ ] **Direita:** "Revisão do dia" no alto, quando houver cartões; depois "Vídeos já estudados", até 6 cartões, 2 por linha em 1100 px e 3 a partir de 1500 px. Sem vídeos, o convite atual ocupa a coluna.
-- [ ] O traço de ECG e curva deixa de ser uma faixa entre as seções: fica como um risco baixo (até 40 px) sob o título, na coluna da esquerda, ou sai se não couber bem.
-- [ ] Em 1366x768 e 1920x1080, sem rolar: campo, "Começar", as duas escolhas e a primeira linha de vídeos inteira aparecem. Menos espaço vazio acima do título (24 px).
-- [ ] Texto corrido continua com até 70 caracteres por linha nas telas alargadas; na Revisão, o espaço extra vai para o mapa e as cenas, não para linhas mais longas.
+- [ ] **Testes primeiro** (falhando): com 8 vídeos, o Início mostra uma fileira e "Ver todos (8)"; o cartão simples é um link só, com o ponto em que parou no nome acessível ("Retomar <título>, parou em 3:40 de 5:51") e sem "Remover"; os exemplos de assunto, as descrições das escolhas e o aviso de custo não aparecem no Início; os números 192 e 188 continuam na página.
+- [ ] **Pesquisar:** título "O que você quer aprender?" em uma linha, até 56 px, que também é o rótulo do campo. Campo na largura toda, 64 px de altura, com "Começar" ao lado. Embaixo, uma linha só: as duas escolhas no componente `Escolha`, com rótulo para leitor de tela, e "Ver uma demonstração" no fim.
+- [ ] **Continuar:** uma única fileira: 4 cartões a partir de 1500 px, 3 a partir de 1000 px, 2 a partir de 600 px, 1 abaixo. Cada cartão tem capa, título em até 2 linhas e barra de progresso. "Remover" fica só na Biblioteca.
+- [ ] **Rever:** um link discreto na linha do título de "Continuar". Sem cartões para hoje, some. Sem vídeos, mas com cartões, aparece sozinho.
+- [ ] **Sai do Início:** traço de ECG, frase lateral, exemplos, descrições das escolhas e aviso de custo. **Antes de tirar o aviso de custo, confirmar que ele aparece na Preparação antes de qualquer cobrança;** se não aparecer em algum caminho, manter no Início e relatar.
+- [ ] **192 e 188** vão para o rodapé do Início, legíveis (contraste AA, 14 px).
+- [ ] **Sem vídeos:** só um convite curto e o exemplo pronto, em um cartão.
+- [ ] Margem lateral de 48 px a partir de 1100 px, 24 px abaixo e 16 px abaixo de 600 px. Espaço generoso entre as três partes; nada de caixa em volta da pesquisa. Em 1366x768 e 1920x1080, tudo aparece sem rolar.
+- [ ] Texto corrido com até 70 caracteres por linha nas telas alargadas; na Revisão, o espaço extra vai para o mapa e as cenas.
 - [ ] Conferir 375, 1024, 1366, 1920 e 2560 px, nos dois temas. Testes, typecheck, build, commit.
