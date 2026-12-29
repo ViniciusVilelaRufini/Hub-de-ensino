@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from '@testing-library/react'
-import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aulaPronta } from '../../shared/aulaPronta'
 import { aulaParada } from '../../shared/exemplos'
@@ -13,6 +12,7 @@ beforeEach(() => vi.useFakeTimers())
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 function passar(ms: number, fatia = 50) {
   for (let i = 0; i < ms; i += fatia) act(() => void vi.advanceTimersByTime(fatia))
@@ -96,13 +96,39 @@ describe('um salto dentro da mesma cena', () => {
     expect(document.querySelector('.entrando')).toBeNull()
   })
 
-  it('o broto que ainda se movia para: o mapa fica direto', () => {
+  it('os itens que brotavam param, e não brotam de novo quando a próxima cena chega sozinha', () => {
+    const brotos = () => [...document.querySelectorAll('.brota')].map((e) => e.textContent)
+    const nome = nomeDe(primeira!.id)
     const { rerender } = render(mapa(primeira!.id, primeira!.inicio!))
     passar(4000)
-    expect(document.querySelector('.mapa.direto')).toBeNull()
-    rerender(mapa(primeira!.id, primeira!.inicio!, { ...tocando, pular: true, salto: 1 }))
+    expect(brotos()).toContain(nome)
+    const salto: Movimento = { ...tocando, pular: true, salto: 1 }
+    rerender(mapa(primeira!.id, primeira!.inicio!, salto))
     expect(document.querySelector('.mapa.direto')).toBeTruthy()
-    const css = readFileSync('src/web/partes/partes.css', 'utf8')
-    expect(css).toMatch(/\.mapa\.direto \.brota \{ animation: none; \}/)
+    expect(brotos()).toEqual([])
+
+    rerender(mapa(segunda!.id, segunda!.inicio!, { ...tocando, salto: 1 }))
+    expect(document.querySelector('.mapa.direto')).toBeNull()
+    expect(brotos()).toEqual([])
+    passar(4000)
+    // Só o que é novo brota.
+    expect(brotos()).toContain(nomeDe(segunda!.id))
+    expect(brotos()).not.toContain(nome)
   })
+})
+
+it('o contorno acompanha o item destacado: a fonte que chega depois muda só a largura dele', () => {
+  const observados = new Set<Element>()
+  let avisar!: () => void
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(aoMudar: () => void) { avisar = aoMudar }
+    observe(e: Element) { observados.add(e) }
+    disconnect() {}
+  })
+  render(mapa(primeira!.id, primeira!.inicio!))
+  const item = document.querySelector<HTMLElement>('[data-alvo]')!
+  expect(observados.has(item)).toBe(true)
+  Object.defineProperty(item, 'offsetWidth', { value: 158 })
+  act(() => avisar())
+  expect(document.querySelector<HTMLElement>('.mapa-ramos')!.style.getPropertyValue('--marca-l')).toBe('158px')
 })

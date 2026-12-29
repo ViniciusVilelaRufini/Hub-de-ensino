@@ -58,7 +58,6 @@
   .mapa-ramos ul { flex-basis: 100%; }
 }
 
-.mapa.direto .brota { animation: none; }
 .mapa.direto :is(.mapa-ramo, .mapa-item), .mapa.direto .mapa-ramos::after { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .trocar.entrando, .entrando .termo, .significado, .mapa .brota { animation: none; }

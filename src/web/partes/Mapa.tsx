@@ -18,6 +18,8 @@ function saidaDoDestaque(etapas: number, movimento: Movimento): number {
 
 type PropsDoNo = {
   animar: boolean
+  /** Um salto: nada deve se mover. */
+  direto: boolean
   /** O destaque ainda não chegou: o que é novo espera, tracejado e já legível. */
   espera: boolean
   atraso: number
@@ -28,8 +30,10 @@ type PropsDoNo = {
 }
 
 /** Um nó brota uma vez, quando aparece. Os que já estavam ficam quietos. */
-function No({ animar, espera, atraso, classe, atual, alvo, children }: PropsDoNo) {
-  const [novo] = useState(animar)
+function No({ animar, direto, espera, atraso, classe, atual, alvo, children }: PropsDoNo) {
+  const [novo, setNovo] = useState(animar)
+  // De vez: se só parasse durante o salto, tudo brotaria de novo na cena seguinte.
+  if (novo && direto) setNovo(false)
   const [brotou, setBrotou] = useState(false)
   if (novo && !espera && !brotou) setBrotou(true)
   const brota = novo && (brotou || !espera)
@@ -93,6 +97,7 @@ export function Mapa({
             <li key={ramo.id}>
               <No
                 animar={animar}
+                direto={direto}
                 espera={espera}
                 atraso={noTempo(r * 150)}
                 classe={`mapa-ramo${onde.cena !== null && ramo.itens.some((i) => i.cenaId === onde.cena) ? ' em-foco' : ''}`}
@@ -106,6 +111,7 @@ export function Mapa({
                     <li key={item.posicao}>
                       <No
                         animar={animar}
+                        direto={direto}
                         espera={espera}
                         atraso={noTempo(r * 150 + (i + 1) * 90)}
                         classe={`mapa-item${onde.cena !== null && item.cenaId === onde.cena ? ' da-cena' : ''}`}

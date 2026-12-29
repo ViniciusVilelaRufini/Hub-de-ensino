@@ -30,10 +30,10 @@ export function useMarcador(ref: RefObject<HTMLElement | null>, chave: unknown):
   }, [ref, chave])
 }
 
-/** As opções também: a fonte que chega depois muda a largura delas sem mudar a do recipiente. */
+/** Tudo dentro dele também: a fonte que chega depois muda a largura das opções, e no mapa nem a do ramo muda. */
 function observar(o: ResizeObserver, recipiente: HTMLElement | null) {
   if (!recipiente) return
-  for (const e of [recipiente, ...recipiente.children]) o.observe(e)
+  for (const e of [recipiente, ...recipiente.querySelectorAll('*')]) o.observe(e)
 }
 
 function medir(recipiente: HTMLElement, modo: 'parado' | 'desliza') {
