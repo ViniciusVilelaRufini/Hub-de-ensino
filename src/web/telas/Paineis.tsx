@@ -91,7 +91,7 @@ export function JanelaDosPaineis({ videoId }: { videoId: string }) {
             window.close()
           }}
         >
-          Juntar de volta
+          Juntar os painéis
         </button>
       </header>
       <main>

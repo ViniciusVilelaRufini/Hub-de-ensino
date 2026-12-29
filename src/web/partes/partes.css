@@ -51,3 +51,14 @@
 .fontes li span { font-family: var(--mono); font-size: 12px; color: var(--cinza); }
 .fontes li span.sem-revisao { color: var(--tinta); font-weight: 600; }
 .sem-fonte { font-family: var(--mono); font-size: 13px; color: var(--cinza); }
+
+/* Perguntas já pagas, parecidas com a nova, e os cartões de uma resposta. */
+.ja-perguntadas,
+.cartoes-da-resposta {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.ja-perguntadas > ul {
+  width: 100%;
+}

@@ -1,7 +1,7 @@
 // A preparação de uma aula. Fica fora do React: montar a tela de novo (StrictMode,
 // voltar a ela) não pode começar uma segunda geração, que é paga.
 import type { Aula, Etapa, Legenda, Nivel } from '../shared/tipos'
-import { enviarTranscricao as mandarTranscricao, gerarNoServidor, lerConexoes, lerLegenda, type ErroDaLegenda, type FimDaAula } from './api'
+import { cancelarAula, enviarTranscricao as mandarTranscricao, gerarNoServidor, numeroDePedido, lerConexoes, lerLegenda, type ErroDaLegenda, type FimDaAula } from './api'
 import { aulaEmMemoria, esquecerDaAba, guardarOuManter } from './aulasDaAba'
 import { guardados, type Guardado } from './guardados'
 import { trocarAula } from './refazer'
@@ -17,7 +17,7 @@ export type Fase =
   | { fase: 'gerando'; etapa: Etapa }
   | { fase: 'falhou'; erro: Extract<FimDaAula, { erro: unknown }>['erro']; custoMinimo?: number }
   | { fase: 'recusado'; erro: ErroDaLegenda | 'servidor' }
-  | { fase: 'pronta'; aula: Aula; custo: number | null; guardou: boolean; semArtigos?: boolean; removido?: boolean }
+  | { fase: 'pronta'; aula: Aula; custo: number | null; guardou: boolean; semArtigos?: boolean; guardada?: boolean; removido?: boolean }
 
 export type Preparo = Fase & { id: string; escolhas: Escolhas; legenda?: Legenda; desde: number; refazendo?: boolean }
 
@@ -28,6 +28,15 @@ const ouvintes = new Set<() => void>()
 /** Transcrições coladas: valem enquanto a aba estiver aberta, mesmo saindo da preparação. */
 const transcricoes = new Map<string, Legenda>()
 export const esquecerTranscricoes = () => transcricoes.clear()
+export const transcricaoColada = (id: string) => transcricoes.get(id)
+
+/** O número da geração em andamento, para o "Cancelar". */
+let daGeracao = ''
+/** Gerando, fechar ou recarregar a aba pede confirmação: a chamada é paga. */
+const segurar = (e: BeforeUnloadEvent) => {
+  e.preventDefault()
+  e.returnValue = ''
+}
 
 const HORA = 3600
 
@@ -42,6 +51,9 @@ export function assinar(ouvinte: () => void) {
 
 function publicar(novo: Preparo | null) {
   atual = novo
+  // Registrar de novo o mesmo ouvinte não duplica.
+  if (novo?.fase === 'gerando') window.addEventListener('beforeunload', segurar)
+  else window.removeEventListener('beforeunload', segurar)
   ouvintes.forEach((o) => o())
 }
 
@@ -57,7 +69,10 @@ function novoPedido() {
   return pedido.signal
 }
 
+/** O "Cancelar" de propósito: é o único jeito de o servidor parar uma geração. */
 export function cancelar() {
+  if (atual?.fase === 'gerando' && daGeracao) cancelarAula(daGeracao)
+  daGeracao = ''
   pedido.abort()
   publicar(null)
 }
@@ -142,7 +157,8 @@ export async function gerar() {
     const provedor = (await lerConexoes()).find((c) => c.ativa)?.provedor ?? 'claude'
     if (sinal.aborted) return
     const estavaGuardado = !guardados.sumiu(legenda.videoId)
-    const fim = await gerarNoServidor(legenda, (etapa) => !sinal.aborted && ir({ fase: 'gerando', etapa }), sinal, atual!.refazendo)
+    daGeracao = numeroDePedido()
+    const fim = await gerarNoServidor(legenda, (etapa) => !sinal.aborted && ir({ fase: 'gerando', etapa }), sinal, atual!.refazendo, daGeracao)
     if (sinal.aborted) return
     if ('erro' in fim)
       return ir({ fase: 'falhou', erro: fim.erro, ...(fim.peloMenos && fim.custo ? { custoMinimo: fim.custo } : {}) })
@@ -166,7 +182,7 @@ export async function gerar() {
     }
     const guardou = guardarOuManter(registro, { aulaRefeita: !!antigo })
     transcricoes.delete(legenda.videoId)
-    ir({ fase: 'pronta', aula: fim.aula, custo: fim.custo, guardou, semArtigos: fim.semArtigos, removido })
+    ir({ fase: 'pronta', aula: fim.aula, custo: fim.custo, guardou, semArtigos: fim.semArtigos, guardada: fim.guardada, removido })
   } catch {
     if (!sinal.aborted) ir({ fase: 'falhou', erro: 'servidor' })
   }

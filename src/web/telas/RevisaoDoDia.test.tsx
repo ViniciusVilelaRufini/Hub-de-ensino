@@ -6,6 +6,7 @@ import { aulaPronta, videoPronto } from '../../shared/aulaPronta'
 import { App } from '../App'
 import { guardados } from '../guardados'
 import { memoria } from '../memoria'
+import { guardarCartoesDaResposta } from '../cartoesDeResposta'
 import { registroPronto } from '../registroPronto'
 
 const ID = 'rrrrrrrrrrr'
@@ -46,6 +47,18 @@ const espaco = () => tecla(' ', 'Space')
 const botao = (nome: RegExp) => screen.getByRole('button', { name: nome })
 
 describe('Revisão do dia', () => {
+  it('cartão de uma resposta aparece com os outros e dá para tirar', () => {
+    const resposta = { titulo: 'Juros', cartoes: [{ frente: 'O que é juro?', verso: 'Preço do dinheiro.', soEstudante: false }] } as never
+    guardarCartoesDaResposta(resposta, 'curioso', '2027-01-01')
+    abrir()
+    expect(screen.getByText('O que é juro?')).toBeTruthy()
+    fireEvent.click(botao(/Virar o cartão/))
+    expect(screen.queryByRole('link', { name: /Ver a cena/ })).toBeNull()
+    fireEvent.click(botao(/Tirar da revisão/))
+    expect(memoria.listar()).toEqual([])
+    expect(screen.queryByText('O que é juro?')).toBeNull()
+  })
+
   it('mostra a pergunta, e a resposta só depois de virar', () => {
     estudado()
     incluir()

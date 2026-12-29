@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { videoPronto } from '../shared/aulaPronta'
 import { aulaParabola, aulaParada } from '../shared/exemplos'
 import { App } from './App'
+import { guardarCartoesDaResposta } from './cartoesDeResposta'
 import { guardados, type Guardado } from './guardados'
 import { memoria } from './memoria'
 import { cancelar } from './preparo'
@@ -183,6 +184,19 @@ describe('remover um vídeo', () => {
     await act(async () => {})
     expect(pedir).toHaveBeenCalledWith('/api/acervo/abcdefghijk', expect.objectContaining({ method: 'DELETE' }))
     expect(localStorage.getItem('hub:v1:abcdefghijk')).toBeNull()
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('remover o vídeo', () => {
+  it('tira também os cartões das respostas dadas sobre ele', () => {
+    localStorage.clear()
+    const resposta = (videoId: string) => ({ titulo: 't', videoId, cartoes: [{ frente: videoId, verso: 'v', soEstudante: false }] }) as never
+    guardarCartoesDaResposta(resposta('aaaaaaaaaaa'), 'curioso', '2027-01-01')
+    guardarCartoesDaResposta(resposta('bbbbbbbbbbb'), 'curioso', '2027-01-01')
+    vi.stubGlobal('fetch', async () => new Response('{}'))
+    apagarVideo('aaaaaaaaaaa')
+    expect(memoria.listar()).toHaveLength(1)
     vi.unstubAllGlobals()
   })
 })

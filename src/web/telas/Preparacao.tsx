@@ -1,9 +1,10 @@
 // Preparação: as etapas reais do servidor, os avisos antes de gastar e as falhas.
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { videoPronto } from '../../shared/aulaPronta'
-import { lerTitulo } from '../api'
+import type { Legenda } from '../../shared/tipos'
+import { consultarAula, lerTitulo } from '../api'
 import { guardados } from '../guardados'
-import { aulaEmMemoria, assinar, cancelar, enviarTranscricao, gerar, lerPreparo, tentarDeNovo, urlDoVideo, type Escolhas, type Preparo } from '../preparo'
+import { aulaEmMemoria, assinar, cancelar, enviarTranscricao, gerar, lerPreparo, tentarDeNovo, transcricaoColada, urlDoVideo, type Escolhas, type Preparo } from '../preparo'
 import { Assunto } from '../partes/Assunto'
 import { emMinutos } from '../partes/tempo'
 import { navegar, telaDeOrigem } from '../rota'
@@ -120,6 +121,29 @@ function Capa({ id, lendo, children }: { id: string; lendo?: boolean; children: 
   )
 }
 
+const SEM_GASTO = {
+  guardada: 'Esta aula já está guardada no hub: preparar não custa nada.',
+  andando: 'Esta aula ainda está sendo preparada: o botão acompanha a mesma, sem pagar de novo.',
+}
+
+/** O aviso da cobrança; quando o servidor sabe que não vai cobrar, diz isso no lugar. */
+function AvisoDoGasto({ id, legenda }: { id: string; legenda?: Legenda }) {
+  const avisos = useAvisos()
+  const [estado, setEstado] = useState<'guardada' | 'andando' | 'nova'>('nova')
+  useEffect(() => {
+    const pedido = new AbortController()
+    consultarAula(id, legenda ?? transcricaoColada(id), pedido.signal).then(setEstado, () => {})
+    return () => pedido.abort()
+  }, [id, legenda])
+  if (estado !== 'nova') return <p>{SEM_GASTO[estado]}</p>
+  return (
+    <>
+      <p>{avisos.aula}</p>
+      <PlanoChatGPT />
+    </>
+  )
+}
+
 /** Antes de a pessoa mandar preparar: qual vídeo é, com o que já escolheu. */
 function VideoEscolhido({ id, escolhas }: { id: string; escolhas: Escolhas }) {
   const [titulo, setTitulo] = useState<string | null>(null)
@@ -216,8 +240,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
           <h1>
             Preparar <em>a aula</em>
           </h1>
-          <p>{avisos.aula}</p>
-          <PlanoChatGPT />
+          <AvisoDoGasto id={id} />
           <button
             type="button"
             className="principal"
@@ -336,8 +359,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
                 antiga fica guardada à parte.
               </p>
             )}
-            <p>{avisos.aula}</p>
-            <PlanoChatGPT />
+            <AvisoDoGasto id={id} legenda={legenda} />
             <div className="botoes">
               <button type="button" className="principal" onClick={() => void gerar()}>
                 Preparar mesmo assim
@@ -382,8 +404,10 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
             ) : (
               <p>Não encontramos um assunto para ensinar neste vídeo.</p>
             )}
-            {preparo.custo !== null && (
-              <p className="custo">Custo estimado desta aula: US$ {preparo.custo.toFixed(2).replace('.', ',')}</p>
+            {preparo.guardada ? (
+              <p className="custo">Esta aula já estava guardada no hub: sem custo.</p>
+            ) : (
+              preparo.custo !== null && <p className="custo">Custo estimado desta aula: US$ {preparo.custo.toFixed(2).replace('.', ',')}</p>
             )}
             {preparo.semArtigos && preparo.aula.cenas.length > 0 && (
               <p>Não conseguimos artigos de apoio desta vez: a aula foi preparada sem eles.</p>

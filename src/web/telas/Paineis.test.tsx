@@ -154,7 +154,7 @@ describe('a janela dos painéis', () => {
     const { comandos } = abrir()
     fireEvent.click(screen.getByRole('button', { name: 'Estudante' }))
     fireEvent.click(screen.getByRole('button', { name: 'Fixar' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Juntar de volta' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Juntar os painéis' }))
     expect(comandos).toEqual(expect.arrayContaining([{ tipo: 'nivel', nivel: 'estudante' }, { tipo: 'fixar', cenaId: fv!.id }, { tipo: 'juntar' }]))
   })
 
@@ -253,10 +253,10 @@ describe('as duas janelas, itens da revisão', () => {
     expect(document.querySelector('.acompanhando')?.textContent).toBe(`${emMinutos(inicio(fv) + 1)} · Acompanhando o vídeo na outra tela`)
   })
 
-  it('"Juntar de volta" fecha a própria janela', () => {
+  it('"Juntar os painéis" fecha a própria janela', () => {
     const fechar = vi.spyOn(window, 'close').mockImplementation(() => {})
     abrirJanela()
-    fireEvent.click(screen.getByRole('button', { name: 'Juntar de volta' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Juntar os painéis' }))
     expect(fechar).toHaveBeenCalled()
   })
 

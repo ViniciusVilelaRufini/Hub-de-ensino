@@ -4,7 +4,7 @@ import { useAvisos } from '../avisos'
 import { Cabecalho } from '../partes/Cabecalho'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Conexao, ErroIA, Provedor } from '../../shared/tipos'
-import { lerConexoes, mudarConexao, testarConexao, lerChaveYoutube, mudarChaveYoutube, lerChatGPT, comecarChatGPT, cancelarChatGPT, type EstadoDoChatGPT, lerComandoDoLogin } from '../api'
+import { lerConexoes, mudarConexao, testarConexao, lerChaveYoutube, mudarChaveYoutube, lerChatGPT, comecarChatGPT, cancelarChatGPT, type EstadoDoChatGPT, lerAvisoDasConexoes, lerComandoDoLogin } from '../api'
 import { PlanoChatGPT } from '../partes/PlanoChatGPT'
 import { navegar } from '../rota'
 import { comecar } from './comecar'
@@ -21,7 +21,7 @@ const FALHAS_DO_TESTE: Record<ErroIA, string> = {
   'plano-indisponivel': 'O uso do plano não está disponível para esta conta do ChatGPT. Você ainda pode usar uma chave de API.',
 }
 const FALHA_DESCONHECIDA = 'O teste não passou. Tente de novo.'
-const LOGIN_SEM_ACESSO = 'O login deste computador não deu acesso. Rode “ant auth login” no seu terminal de novo e teste.'
+const loginSemAcesso = (comando: string) => `O login deste computador não deu acesso. Rode “${comando}” no seu terminal de novo e teste.`
 
 type Resultado = { ok: true } | { ok: false; mensagem: string }
 /** Onde a conexão aparece na tela. */
@@ -58,6 +58,14 @@ export function ConectarIA({ busca }: { busca: string }) {
   const [volta] = useState(() => destinoDeVolta(busca))
   const [voltando, setVoltando] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
+
+  /** O mesmo na tela e na mensagem de falha. */
+  const [comando, setComando] = useState('ant auth login')
+  const [avisoDoArquivo, setAvisoDoArquivo] = useState<string | null>(null)
+  useEffect(() => {
+    lerComandoDoLogin().then(setComando, () => {})
+    lerAvisoDasConexoes().then(setAvisoDoArquivo, () => {})
+  }, [])
 
   const chatgpt = useChatGPT(() => lerConexoes().then(setConexoes, () => setSemServidor(true)))
   const carregar = () => {
@@ -98,7 +106,7 @@ export function ConectarIA({ busca }: { busca: string }) {
     const r = await testarConexao(provedor)
     anotar(
       lugar,
-      r.ok ? { ok: true } : { ok: false, mensagem: lugar === 'login' && r.erro === 'sem-acesso' ? LOGIN_SEM_ACESSO : (FALHAS_DO_TESTE[r.erro] ?? FALHA_DESCONHECIDA) },
+      r.ok ? { ok: true } : { ok: false, mensagem: lugar === 'login' && r.erro === 'sem-acesso' ? loginSemAcesso(comando) : (FALHAS_DO_TESTE[r.erro] ?? FALHA_DESCONHECIDA) },
     )
   }
 
@@ -181,6 +189,8 @@ export function ConectarIA({ busca }: { busca: string }) {
     />
   )
 
+  const apagaChaveDaOpenAI = conexoes?.some((c) => c.provedor === 'openai' && c.modo === 'chave') ? 'Confirmar: apagar a chave guardada da OpenAI' : null
+
   return (
     <div className="tela entrada">
       <Cabecalho atual="/conectar">
@@ -196,6 +206,7 @@ export function ConectarIA({ busca }: { busca: string }) {
           {avisos.conectar} A chave fica guardada em texto simples neste computador, na sua pasta de
           usuário, e é enviada só ao provedor.
         </p>
+        {avisoDoArquivo && <p role="alert">{avisoDoArquivo}</p>}
         {semServidor && (
           <div className="erro-do-campo" role="alert">
             <p>{SEM_SERVIDOR}</p>
@@ -243,7 +254,7 @@ export function ConectarIA({ busca }: { busca: string }) {
           'login',
           'Login do Claude Console deste computador',
           <>
-            <ComandoDoLogin />
+            <ComandoDoLogin comando={comando} />
             <EmDoisPassos
               className="secundario"
               // Entrar pelo login apaga a chave do Claude guardada: só com a pessoa sabendo.
@@ -283,7 +294,7 @@ export function ConectarIA({ busca }: { busca: string }) {
             ) : (
               <EmDoisPassos
                 className="continuar-com-chatgpt"
-                confirmacao={conexoes?.some((c) => c.provedor === 'openai' && c.modo === 'chave') ? 'Confirmar: apagar a chave guardada da OpenAI' : null}
+                confirmacao={apagaChaveDaOpenAI}
                 ocupado={ocupado || conexoes === null}
                 aoConfirmar={() => fazer(() => chatgpt.comecar())}
                 data-oai-siwc-button
@@ -303,9 +314,15 @@ export function ConectarIA({ busca }: { busca: string }) {
               </p>
             )}
             {chatgpt.estado?.registrada && chatgpt.estado.situacao !== 'esperando' && (
-              <button type="button" className="botao-leve" disabled={ocupado} onClick={() => fazer(() => chatgpt.comecar(true))}>
+              <EmDoisPassos
+                className="botao-leve"
+                // A entrada que der certo toma o lugar da chave: só com a pessoa sabendo.
+                confirmacao={apagaChaveDaOpenAI}
+                ocupado={ocupado || conexoes === null}
+                aoConfirmar={() => fazer(() => chatgpt.comecar(true))}
+              >
                 Usar outra conta
-              </button>
+              </EmDoisPassos>
             )}
             {chatgpt.estado?.aviso && <p role="alert">{chatgpt.estado.aviso}</p>}
             {conexoes?.some((c) => lugarDe(c) === 'chatgpt' && c.ativa) && <PlanoChatGPT />}
@@ -419,12 +436,8 @@ function BoasVindas({ aoEntender }: { aoEntender: () => void }) {
 }
 
 /** O comando muda conforme o computador: quem sabe é o servidor. */
-function ComandoDoLogin() {
-  const [comando, setComando] = useState('ant auth login')
+function ComandoDoLogin({ comando }: { comando: string }) {
   const [copiado, setCopiado] = useState(false)
-  useEffect(() => {
-    lerComandoDoLogin().then(setComando, () => {})
-  }, [])
   return (
     <>
       <p>
@@ -527,7 +540,7 @@ function ChaveDoYoutube() {
         if (campo.current) campo.current.value = ''
       } else setErro(r.mensagem ?? 'Não deu para fazer essa mudança.')
     } catch {
-      setErro('Não deu para falar com o servidor do hub.')
+      setErro(SEM_SERVIDOR)
     }
     setOcupado(false)
   }

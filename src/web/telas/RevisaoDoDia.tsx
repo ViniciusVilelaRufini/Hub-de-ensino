@@ -1,5 +1,6 @@
 // A revisão do dia: até 20 cartões vencidos, um de cada vez. Nada aqui chama a IA.
 import { useEffect, useRef, useState } from 'react'
+import { removerCartaoDeResposta } from '../cartoesDeResposta'
 import { hojeLocal, memoria, responder } from '../memoria'
 import { Cabecalho } from '../partes/Cabecalho'
 import { emMinutos } from '../partes/tempo'
@@ -35,6 +36,13 @@ export function RevisaoDoDia() {
       setFalhou(!memoria.salvar(responder(agora, lembrou, hoje)))
       setRespondidos((n) => n + 1)
     }
+    setVirado(false)
+    setMexido(true)
+    setPosicao(posicao + 1)
+  }
+
+  const tirar = (id: string) => {
+    removerCartaoDeResposta(id)
     setVirado(false)
     setMexido(true)
     setPosicao(posicao + 1)
@@ -107,13 +115,26 @@ export function RevisaoDoDia() {
                   <button type="button" className="secundario" onClick={() => responderAtual(false)}>
                     Não lembrei <kbd>2</kbd>
                   </button>
-                  <a className="botao-leve" href={`/assistir/${atual.estado.videoId}${atual.inicio === null ? '' : `?t=${Math.floor(atual.inicio)}`}`}>
-                    {atual.inicio === null ? 'Ver a cena no vídeo' : `Ver a cena em ${emMinutos(atual.inicio)}`}
-                  </a>
+                  {!atual.daResposta ? (
+                    <a className="botao-leve" href={`/assistir/${atual.estado.videoId}${atual.inicio === null ? '' : `?t=${Math.floor(atual.inicio)}`}`}>
+                      {atual.inicio === null ? 'Ver a cena no vídeo' : `Ver a cena em ${emMinutos(atual.inicio)}`}
+                    </a>
+                  ) : (
+                    atual.daResposta.videoId && (
+                      <a className="botao-leve" href={`/assistir/${atual.daResposta.videoId}`}>
+                        Ver o vídeo
+                      </a>
+                    )
+                  )}
                 </>
               ) : (
                 <button type="button" className="principal" onClick={virar}>
                   Virar o cartão <kbd>Espaço</kbd>
+                </button>
+              )}
+              {atual.daResposta && (
+                <button type="button" className="botao-leve" onClick={() => tirar(atual.daResposta!.id)}>
+                  Tirar da revisão
                 </button>
               )}
             </div>

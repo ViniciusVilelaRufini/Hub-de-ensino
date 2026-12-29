@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 import { AVISOS, avisoInteiro, emergenciaNa, pedeMetodo } from '../../shared/emergencia'
 import type { Contexto, ErroAula, Nivel, RespostaEstudo } from '../../shared/tipos'
 import { cancelarPedido, numeroDePedido, perguntar } from '../api'
+import { cartoesDaResposta, guardarCartoesDaResposta, jaGuardados, removerCartaoDeResposta } from '../cartoesDeResposta'
+import { hojeLocal } from '../memoria'
 import { SEM_SERVIDOR } from '../telas/mensagens'
 import { DiagramaView } from './diagramas/DiagramaView'
 import { DadosDoArtigo } from './Fontes'
@@ -116,18 +118,22 @@ export function ComCitacoes({ texto, fontes }: { texto: string; fontes: { titulo
 const ORIGENS = { video: 'Do vídeo', hub: 'Sobre este assunto, no seu hub', internet: 'Da internet', ia: 'Da IA, sem fonte' }
 
 /** Tudo o que vem da IA e da internet aparece só como texto. */
-function Resposta({
+export function Resposta({
   resposta,
   nivel,
   custo,
   aoPedirDeNovo,
   irPara,
+  semTitulo,
 }: {
   resposta: RespostaEstudo
   nivel: Nivel
   custo?: number
-  aoPedirDeNovo(): void
+  /** Sem isto (resposta da lista), não há o que pedir de novo. */
+  aoPedirDeNovo?(): void
   irPara?(segundos: number): void
+  /** A lista já mostra o título acima. */
+  semTitulo?: boolean
 }) {
   const { fontes, origem, materia } = resposta
   const avisos = useAvisos()
@@ -135,9 +141,9 @@ function Resposta({
   return (
     <article className="resposta">
       <p className={`origem-da-resposta origem-${origem}`}>{ORIGENS[origem]}</p>
-      <h3>{resposta.titulo}</h3>
+      {!semTitulo && <h3>{resposta.titulo}</h3>}
       {/* Um vídeo não é fonte que confirme: em saúde, ou sem o momento citado, o aviso fica. */}
-      {fontes.length === 0 && (origem === 'ia' || origem === 'internet' || (origem === 'video' && (materia === 'saude' || !resposta.momentos?.length))) && (
+      {fontes.length === 0 && (origem === 'ia' || origem === 'internet' || (origem === 'hub' && materia === 'saude') || (origem === 'video' && (materia === 'saude' || !resposta.momentos?.length))) && (
         <p className="sem-fonte">
           {materia === 'saude'
             ? 'Sem fonte que confirme: não trate como fato. Procure um profissional ou um órgão de saúde.'
@@ -178,14 +184,56 @@ function Resposta({
       {(origem === 'hub' || resposta.reaproveitada) && (
         <>
           <p className="custo-da-resposta">Guardada no seu hub: sem custo.</p>
-          <button type="button" className="botao-leve" onClick={aoPedirDeNovo}>
-            {avisos.refazer}
-          </button>
+          {aoPedirDeNovo && (
+            <button type="button" className="botao-leve" onClick={aoPedirDeNovo}>
+              {avisos.refazer}
+            </button>
+          )}
         </>
       )}
       <Custo valor={custo} />
+      {!resposta.aviso && !resposta.emergencia && <GuardarCartoes resposta={resposta} nivel={nivel} />}
       <p className="rodape-da-resposta">{rodape({ materia })}</p>
     </article>
+  )
+}
+
+/** Leva os cartões da resposta para a Revisão do dia, e tira. */
+function GuardarCartoes({ resposta, nivel }: { resposta: RespostaEstudo; nivel: Nivel }) {
+  const [, mudou] = useState(0)
+  const [falhou, setFalhou] = useState(false)
+  const cartoes = cartoesDaResposta(resposta, nivel)
+  if (!cartoes.length) return null
+  if (jaGuardados(resposta, nivel))
+    return (
+      <div className="cartoes-da-resposta">
+        <p role="status">Cartões guardados na Revisão do dia.</p>
+        <button
+          type="button"
+          className="botao-leve"
+          onClick={() => {
+            cartoes.forEach((c) => removerCartaoDeResposta(c.id))
+            mudou((n) => n + 1)
+          }}
+        >
+          Tirar da revisão
+        </button>
+      </div>
+    )
+  return (
+    <div className="cartoes-da-resposta">
+      <button
+        type="button"
+        className="botao-leve"
+        onClick={() => {
+          setFalhou(!guardarCartoesDaResposta(resposta, nivel, hojeLocal()))
+          mudou((n) => n + 1)
+        }}
+      >
+        Guardar cartões
+      </button>
+      {falhou && <p role="alert">Não deu para guardar neste navegador.</p>}
+    </div>
   )
 }
 

@@ -162,6 +162,30 @@ describe('Conectar IA', () => {
     expect(cartao(LOGIN).queryByRole('alert')).toBeNull()
   })
 
+  it('o login sem acesso repete o mesmo comando que a tela mostra', async () => {
+    rotas['/api/conexoes/comando-do-login'] = () => json({ comando: '& "C:\\ant\\ant.exe" auth login' })
+    rotas['/api/conexoes/testar'] = () => json({ ok: false, erro: 'sem-acesso' })
+    abrir()
+    await cartao(LOGIN).findByText('& "C:\\ant\\ant.exe" auth login')
+    await entrarPeloLogin()
+    expect((await cartao(LOGIN).findByRole('alert')).textContent).toContain('“& "C:\\ant\\ant.exe" auth login”')
+  })
+
+  it('avisa que o arquivo das conexões estava ilegível', async () => {
+    rotas['/api/conexoes/aviso'] = () => json({ aviso: 'O arquivo das conexões estava ilegível.' })
+    abrir()
+    expect(await screen.findByText('O arquivo das conexões estava ilegível.')).toBeTruthy()
+  })
+
+  it('a chave do YouTube com o servidor fora diz o mesmo que o resto do hub', async () => {
+    abrir()
+    rotas['/api/conexoes/youtube'] = () => Promise.reject(new TypeError('fetch failed'))
+    const youtube = () => cartao(/Busca de vídeos no YouTube/)
+    fireEvent.change(youtube().getByLabelText('Chave do YouTube'), { target: { value: 'AIzaSy-teste-de-chave-1234' } })
+    fireEvent.click(youtube().getByRole('button', { name: 'Salvar' }))
+    expect((await youtube().findByRole('alert')).textContent).toContain('npm start')
+  })
+
   it('login com chave nas variáveis do computador avisa para onde vai o uso', async () => {
     lista = [{ ...login, chaveNoAmbiente: true }]
     abrir()
@@ -378,6 +402,18 @@ describe('Continuar com ChatGPT', () => {
     rotas['/api/chatgpt'] = () => json({ situacao: 'parado', motivo: null, conectada: true, registrada: true })
     abrir()
     fireEvent.click(await waitFor(() => cartao(CARTAO).getByRole('button', { name: 'Usar outra conta' })))
+    await waitFor(() => expect(aoServidor('/api/chatgpt/comecar')[0]!.corpo).toEqual({ outraConta: true }))
+  })
+
+  it('"Usar outra conta" não apaga a chave da OpenAI sem perguntar', async () => {
+    lista = [chaveOpenAI]
+    rotas['/api/chatgpt'] = () => json({ situacao: 'parado', motivo: null, conectada: false, registrada: true })
+    abrir()
+    const outra = await waitFor(() => cartao(CARTAO).getByRole<HTMLButtonElement>('button', { name: 'Usar outra conta' }))
+    await waitFor(() => expect(outra.disabled).toBe(false))
+    fireEvent.click(outra)
+    expect(aoServidor('/api/chatgpt/comecar')).toHaveLength(0)
+    fireEvent.click(cartao(CARTAO).getByRole('button', { name: 'Confirmar: apagar a chave guardada da OpenAI' }))
     await waitFor(() => expect(aoServidor('/api/chatgpt/comecar')[0]!.corpo).toEqual({ outraConta: true }))
   })
 

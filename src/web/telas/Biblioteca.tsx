@@ -45,6 +45,10 @@ export function Biblioteca() {
             <div className="sem-videos">
               <p>Nenhum vídeo por aqui ainda.</p>
               <p>
+                As aulas ficam no navegador e no endereço em que foram preparadas: use sempre o mesmo. Aula já paga, preparada de novo com a
+                mesma IA, volta do hub sem custo.
+              </p>
+              <p>
                 <a href="/">Cole um link no início</a> para começar.
               </p>
             </div>

@@ -4,6 +4,7 @@ import { esquecerNoServidor } from './api'
 import { esquecerDaAba } from './aulasDaAba'
 import { guardados, type Guardado } from './guardados'
 import { cenaNoTempo } from './juntar'
+import { removerCartoesDeRespostasDoVideo } from './cartoesDeResposta'
 import { memoria } from './memoria'
 
 /** O ponto do vídeo e os momentos ficam; as respostas recomeçam, porque as perguntas mudaram. */
@@ -21,6 +22,7 @@ export function trocarAula(atual: Guardado, nova: Aula, provedor: Provedor): Gua
 export function apagarVideo(videoId: string): void {
   guardados.remover(videoId)
   memoria.removerVideo(videoId)
+  removerCartoesDeRespostasDoVideo(videoId)
   esquecerDaAba(videoId)
   // Sem o servidor, a remoção daqui já vale.
   void esquecerNoServidor(videoId).catch(() => {})

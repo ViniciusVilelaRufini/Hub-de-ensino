@@ -6,6 +6,9 @@ import { aulaRevolucao } from '../../shared/exemplos'
 import { aulaPronta } from '../../shared/aulaPronta'
 import type { RespostaEstudo } from '../../shared/tipos'
 import { TirarDuvida } from './TirarDuvida'
+import { guardarCartoesDaResposta } from '../cartoesDeResposta'
+import { memoria } from '../memoria'
+import { cartoesDisponiveis } from '../revisaoDeHoje'
 
 const cena = aulaRevolucao.cenas[1]!
 const resposta: RespostaEstudo = {
@@ -386,5 +389,56 @@ describe('o momento da pergunta', () => {
     enviar()
     await chegar({ ok: true, valor: { ...resposta, materia, origem: 'video', fontes: [], momentos } })
     expect(screen.queryByText(/Sem fonte que confirme/) !== null).toBe(avisa)
+  })
+})
+
+describe('perguntas já pagas, parecidas com a nova', () => {
+  const salva = { id: 'r1', pergunta: 'como rende a poupança hoje?', guardadaEm: '2026-12-20T12:00:00.000Z', resposta: { ...resposta, materia: 'saude', origem: 'ia', fontes: [] } }
+  beforeEach(() => {
+    const falso = globalThis.fetch
+    vi.stubGlobal('fetch', (c: string, o: RequestInit = {}) =>
+      c === '/api/respostas' ? Promise.resolve(new Response(JSON.stringify({ ok: true, valor: [salva] }))) : falso(c, o),
+    )
+  })
+
+  it('são oferecidas antes, sem chamar a IA nem servir de resposta; a nova só com outro clique', async () => {
+    abrir()
+    await act(async () => void fireEvent.focus(campo()))
+    escrever('como rende a poupança')
+    enviar()
+    expect(pedidos).toEqual([])
+    expect(screen.getByText('Você já perguntou algo parecido')).toBeTruthy()
+    expect(screen.getByText(/como rende a poupança hoje\?/)).toBeTruthy()
+    // Resposta de saúde sem fonte: o aviso vai junto.
+    expect(screen.getByText(/Sem fonte que confirme: não trate como fato/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Fazer uma pergunta nova à IA' }))
+    expect(pedidos).toHaveLength(1)
+    expect(screen.queryByText('Você já perguntou algo parecido')).toBeNull()
+  })
+
+  it('pergunta de outro assunto vai direto', async () => {
+    abrir()
+    await act(async () => void fireEvent.focus(campo()))
+    escrever('quem inventou o telefone')
+    enviar()
+    expect(pedidos).toHaveLength(1)
+  })
+
+  it('"Guardar cartões" leva os da resposta para a revisão, sem repetir, e dá para tirar', async () => {
+    localStorage.clear()
+    abrir()
+    escrever('quem inventou o telefone')
+    enviar()
+    const cartoes = [{ frente: 'O que é juro?', verso: 'O preço do dinheiro.', soEstudante: false }]
+    await chegar({ ok: true, valor: { ...resposta, cartoes } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cartões' }))
+    expect(screen.getByText(/Cartões guardados na Revisão do dia/)).toBeTruthy()
+    expect(memoria.listar()).toHaveLength(1)
+    guardarCartoesDaResposta({ ...resposta, cartoes }, 'curioso', '2027-01-01')
+    expect(memoria.listar()).toHaveLength(1)
+    expect(cartoesDisponiveis().map((c) => [c.cartao.frente, c.cartao.verso, c.titulo])).toEqual([['O que é juro?', 'O preço do dinheiro.', resposta.titulo]])
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar da revisão' }))
+    expect(memoria.listar()).toEqual([])
+    expect(screen.getByRole('button', { name: 'Guardar cartões' })).toBeTruthy()
   })
 })

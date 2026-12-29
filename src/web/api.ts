@@ -1,14 +1,14 @@
 // As chamadas ao servidor do hub. Quando ele não responde como esperado, lançam `SemServidor`.
 import { ArtigoExplicadoSchema, RespostaEstudoSchema, type ArtigoExplicado, type Contexto, type RespostaEstudo } from '../shared/tipos'
 import { anotarPlano } from './plano'
-import type { Aula, Conexao, ErroAula, ErroIA, ErroLegenda, Etapa, Legenda, LinhaDaAula, Provedor, Resultado, Uso } from '../shared/tipos'
+import type { Area, Aula, RespostaSalva, Conexao, ErroAula, ErroIA, ErroLegenda, Etapa, Legenda, LinhaDaAula, Provedor, Resultado, Uso } from '../shared/tipos'
 
 export class SemServidor extends Error {}
 
 /** Recusas que a tela sabe explicar, além das do YouTube. */
 export type ErroDaLegenda = ErroLegenda | 'legenda-longa'
 
-export type FimDaAula = { aula: Aula; uso: Uso; custo: number | null; semArtigos?: true } | { erro: ErroAula | 'legenda-longa' | 'servidor'; custo?: number | null; peloMenos?: true }
+export type FimDaAula = { aula: Aula; uso: Uso; custo: number | null; semArtigos?: true; guardada?: true } | { erro: ErroAula | 'legenda-longa' | 'servidor'; custo?: number | null; peloMenos?: true }
 
 async function pedir(caminho: string, corpo?: unknown, sinal?: AbortSignal, metodo = 'POST'): Promise<Response> {
   const envio = corpo === undefined ? {} : { method: metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }
@@ -63,8 +63,10 @@ export async function gerarNoServidor(
   sinal: AbortSignal,
   /** Uma aula nova, sem usar a pronta nem o acervo. */
   refazer?: boolean,
+  /** O número do clique: é por ele que o "Cancelar" para o pedido. */
+  pedido?: string,
 ): Promise<FimDaAula> {
-  const resposta = await pedir('/api/aula', { legenda: l, ...(refazer ? { refazer } : {}) }, sinal)
+  const resposta = await pedir('/api/aula', { legenda: l, pedido, ...(refazer ? { refazer } : {}) }, sinal)
   if (!resposta.ok) {
     const { erro } = await json(resposta)
     return { erro: erro === 'legenda-longa' ? erro : 'servidor' }
@@ -128,6 +130,26 @@ export async function lerChaveYoutube(): Promise<ChaveDoYoutube> {
   return dados
 }
 
+/** O "Cancelar" da preparação. Só sair da tela não chama isto: a aula paga termina. */
+export const cancelarAula = (pedido: string) => void pedir('/api/aula/cancelar', { pedido }, new AbortController().signal).catch(() => {})
+
+/** Sem gastar: esta aula já está guardada no hub, ou sendo preparada? */
+export async function consultarAula(videoId: string, legenda: Legenda | undefined, sinal: AbortSignal): Promise<'guardada' | 'andando' | 'nova'> {
+  const dados = await json(await pedir('/api/aula/guardada', { videoId, legenda }, sinal))
+  return dados?.estado === 'guardada' || dados?.estado === 'andando' ? dados.estado : 'nova'
+}
+
+export async function lerRespostas(): Promise<RespostaSalva[]> {
+  const dados = await json(await pedir('/api/respostas'))
+  if (!Array.isArray(dados?.valor)) throw new SemServidor()
+  return dados.valor.filter((r: RespostaSalva) => typeof r?.pergunta === 'string' && RespostaEstudoSchema.safeParse(r.resposta).success)
+}
+
+export async function lerAvisoDasConexoes(): Promise<string | null> {
+  const dados = await json(await pedir('/api/conexoes/aviso'))
+  return typeof dados?.aviso === 'string' ? dados.aviso : null
+}
+
 /** `null` apaga a chave guardada. */
 export async function mudarChaveYoutube(chave: string | null): Promise<{ ok: true; valor: ChaveDoYoutube } | { ok: false; mensagem?: string }> {
   const dados = await json(await pedir('/api/conexoes/youtube', chave === null ? {} : { chave }, undefined, chave === null ? 'DELETE' : 'PUT'))
@@ -135,13 +157,16 @@ export async function mudarChaveYoutube(chave: string | null): Promise<{ ok: tru
   return dados
 }
 
-export type ItemDoHub = {
+export type TemaDoHub = {
   id: string
   titulo: string
+  materia?: Area
   texto: { curioso: string; estudante: string }
   termos: { termo: string; significado: string }[]
   videoId: string
 }
+
+export type ItemDoHub = TemaDoHub | (RespostaSalva & { tipo: 'resposta' })
 
 /** Uma parte da pesquisa, pedida e mostrada sem depender das outras. */
 export async function pesquisar<T, E = never>(parte: 'hub' | 'videos' | 'artigos', q: string, sinal: AbortSignal) {

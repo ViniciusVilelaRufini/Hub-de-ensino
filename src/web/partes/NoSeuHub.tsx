@@ -5,12 +5,13 @@ import { videoPronto } from '../../shared/aulaPronta'
 import { aulaParabola, aulaParada, aulaRevolucao } from '../../shared/exemplos'
 import { radicais } from '../../shared/radicais'
 import type { Nivel } from '../../shared/tipos'
-import type { ItemDoHub } from '../api'
+import type { ItemDoHub, TemaDoHub } from '../api'
 import { idsDaAba } from '../aulasDaAba'
 import { buscarNasAulas, curto, type Achado, type AulaPesquisavel } from '../buscaNasAulas'
 import { guardados } from '../guardados'
 import { registroDoVideo } from '../registroPronto'
 import { Secao, useParte } from './Parte'
+import { RespostaGuardada } from './RespostaGuardada'
 
 const DE_INICIO = 8
 
@@ -55,8 +56,12 @@ export function NoSeuHub({ q, vez, nivel }: { q: string; vez: number; nivel: Niv
   const [todos, setTodos] = useState(false)
 
   const cenas = new Set(daqui.filter((a) => a.cena).map((a) => `${a.videoId}|${radicais(a.cena!)}`))
-  const doServidor = parte && !('erro' in parte) ? parte.itens.filter((t) => !cenas.has(`${t.videoId}|${radicais(t.titulo)}`) && registroDoVideo(t.videoId) !== null) : []
+  const daResposta = parte && !('erro' in parte) ? parte.itens.filter((t): t is Extract<ItemDoHub, { tipo: 'resposta' }> => 'tipo' in t) : []
+  const temas = parte && !('erro' in parte) ? parte.itens.filter((t): t is TemaDoHub => !('tipo' in t)) : []
+  const doServidor = temas.filter((t) => !cenas.has(`${t.videoId}|${radicais(t.titulo)}`) && registroDoVideo(t.videoId) !== null)
   const itens = [
+    // O que a pessoa já pagou vem antes.
+    ...daResposta.map((r) => <RespostaGuardada key={r.id} salva={r} nivel={nivel} />),
     ...daqui.map((a) => (
       <li key={a.chave}>
         <h3>{a.cena ?? a.video}</h3>
@@ -80,6 +85,10 @@ export function NoSeuHub({ q, vez, nivel }: { q: string; vez: number; nivel: Niv
     ...doServidor.map((item) => (
       <li key={item.id}>
         <h3>{item.titulo}</h3>
+        {/* Um tema não tem fonte. */}
+        {item.materia === 'saude' && (
+          <p className="sem-fonte">Sem fonte que confirme: não trate como fato. Procure um profissional ou um órgão de saúde.</p>
+        )}
         <p>{item.texto.curioso || item.texto.estudante}</p>
         {item.termos.map((t) => (
           <p key={t.termo} className="termo-achado">

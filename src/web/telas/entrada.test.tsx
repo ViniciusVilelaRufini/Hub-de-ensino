@@ -40,8 +40,8 @@ function fluxo(sinal?: AbortSignal) {
 }
 const linhas = (...l: object[]) => new Response(l.map((x) => JSON.stringify(x)).join('\n') + '\n')
 
-/** Fora a conferência de qual conexão está em uso, que não lê nem gasta nada. */
-const semConexoes = () => pedidos.filter((p) => p.caminho !== '/api/conexoes')
+/** Fora as conferências que não leem o vídeo nem gastam: a conexão em uso e se a aula já está guardada. */
+const semConexoes = () => pedidos.filter((p) => p.caminho !== '/api/conexoes' && p.caminho !== '/api/aula/guardada')
 
 beforeEach(() => {
   localStorage.clear()
@@ -207,7 +207,7 @@ describe('Preparação', () => {
     expect(screen.getByText('Custo estimado desta aula: US$ 0,12')).toBeTruthy()
     expect(chamadas('/api/aula')).toHaveLength(1)
     expect(chamadas('/api/legenda')).toHaveLength(1)
-    expect(chamadas('/api/aula')[0]!.corpo).toEqual({ legenda })
+    expect(chamadas('/api/aula')[0]!.corpo).toEqual({ legenda, pedido: expect.any(String) })
     expect(guardados.ler(ID)).toMatchObject({ nivel: 'curioso', momento: 'ao-vivo', parouEm: 0, provedor: 'claude' })
     clicar('Assistir agora')
     expect(onde()).toBe(`/assistir/${ID}`)
@@ -244,6 +244,46 @@ describe('Preparação', () => {
     await act(async () => void (await sair()))
     await waitFor(() => expect(window.location.pathname).toBe('/'))
     expect(chamadas('/api/aula')[0]!.sinal!.aborted).toBe(true)
+    // O servidor só para com o "Cancelar", e é este pedido que ele para.
+    expect(chamadas('/api/aula/cancelar')[0]!.corpo).toEqual({ pedido: chamadas('/api/aula')[0]!.corpo.pedido })
+  })
+
+  it('gerando, fechar ou recarregar pede confirmação; pronta, não pede mais', async () => {
+    const f = fluxo()
+    rotas['/api/aula'] = () => f.resposta
+    abrir()
+    const sair = () => {
+      const e = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    expect(sair()).toBe(false)
+    colar(URL_VIDEO)
+    await waitFor(() => expect(chamadas('/api/aula')).toHaveLength(1))
+    expect(sair()).toBe(true)
+    await f.enviar(pronta)
+    expect(sair()).toBe(false)
+    expect(chamadas('/api/aula/cancelar')).toEqual([])
+  })
+
+  it('aula recuperada de graça diz que já estava guardada, sem "US$ 0,00"', async () => {
+    rotas['/api/aula'] = () => linhas({ ...pronta, custo: 0, guardada: true })
+    abrir()
+    colar(URL_VIDEO)
+    expect(await screen.findByText('Esta aula já estava guardada no hub: sem custo.')).toBeTruthy()
+    expect(screen.queryByText(/US\$/)).toBeNull()
+  })
+
+  it.each([
+    ['guardada', 'Esta aula já está guardada no hub: preparar não custa nada.'],
+    ['andando', 'Esta aula ainda está sendo preparada: o botão acompanha a mesma, sem pagar de novo.'],
+  ])('antes do clique, a aula %s não diz que é cobrada', async (estado, texto) => {
+    rotas['/api/aula/guardada'] = () => json({ estado })
+    abrir(`/preparar/${ID}`)
+    expect(await screen.findByText(texto)).toBeTruthy()
+    expect(screen.queryByText(/cobrad/)).toBeNull()
+    expect(chamadas('/api/aula/guardada')[0]!.corpo).toEqual({ videoId: ID })
+    expect(chamadas('/api/aula')).toEqual([])
   })
 
   it('sem legenda, aceita a transcrição; sem tempos, avisa antes de gerar', async () => {

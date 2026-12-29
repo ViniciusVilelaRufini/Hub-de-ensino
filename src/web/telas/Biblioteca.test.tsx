@@ -101,6 +101,7 @@ describe('Biblioteca', () => {
     localStorage.clear()
     abrir()
     expect(screen.getByText(/Nenhum vídeo por aqui ainda/)).toBeTruthy()
+    expect(screen.getByText(/ficam no navegador e no endereço em que foram preparadas/)).toBeTruthy()
     cleanup()
     localStorage.setItem('hub:v1:ccccccccccc', '{lixo')
     abrir()

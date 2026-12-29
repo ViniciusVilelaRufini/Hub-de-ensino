@@ -27,6 +27,7 @@ beforeEach(() => {
     '/api/pesquisa/videos': () => json({ ok: true, valor: [video] }),
     '/api/pesquisa/artigos': () => json({ ok: true, valor: [] }),
     '/api/conexoes': () => json([]),
+    '/api/aula/guardada': () => json({ estado: 'nova' }),
     '/api/video': () => json({ ok: false, erro: 'video-indisponivel' }),
   }
   vi.stubGlobal('fetch', async (caminho: string) => {
@@ -90,7 +91,7 @@ describe('Pesquisar', () => {
     fireEvent.click(await screen.findByRole('link', { name: /Estudar este vídeo/ }))
     expect(screen.getByRole('button', { name: 'Preparar a aula' })).toBeTruthy()
     await act(async () => {})
-    expect(pedidos.some((p) => p.startsWith('/api/aula') || p.startsWith('/api/legenda'))).toBe(false)
+    expect(pedidos.some((p) => p === '/api/aula' || p.startsWith('/api/legenda'))).toBe(false)
   })
 
   it.each([
@@ -311,5 +312,31 @@ describe('No seu hub só mostra o que ainda abre', () => {
     rotas['/api/pesquisa/hub'] = () => json({ ok: true, valor: [{ ...tema, videoId: 'cccccccccccc'.slice(0, 11) }] })
     abrir('/pesquisar?q=clorofila')
     await waitFor(() => expect(parte('No seu hub').getByText('Nada no seu hub sobre isso ainda.')).toBeTruthy())
+  })
+})
+
+describe('No seu hub: respostas já pagas e saúde sem fonte', () => {
+  const resposta = {
+    titulo: 'Fotossíntese', materia: 'biologia', explicacao: { curioso: 'Luz vira açúcar.', estudante: 'longo' }, diagrama: { curioso: null, estudante: null },
+    glossario: [], cartoes: [], fontes: [], origem: 'ia', emergencia: false,
+  }
+  const salva = { tipo: 'resposta', id: 'r1', pergunta: 'como a planta come?', guardadaEm: '2026-12-20T12:00:00.000Z', resposta }
+
+  it('a resposta mostra título, pergunta, área e quando, sem custo', async () => {
+    rotas['/api/pesquisa/hub'] = () => json({ ok: true, valor: [salva] })
+    abrir('/pesquisar?q=planta')
+    const hub = () => parte('No seu hub')
+    await waitFor(() => expect(hub().getByText(/como a planta come\?/)).toBeTruthy())
+    expect(hub().getByRole('heading', { level: 3, name: 'Fotossíntese' })).toBeTruthy()
+    expect(hub().getByText(/Biologia · respondida em 20\/12\/2026/)).toBeTruthy()
+    expect(hub().getByText(/sem custo/)).toBeTruthy()
+    expect(hub().getByText(/Sem fonte que confirme/)).toBeTruthy()
+  })
+
+  it('tema de saúde do hub leva o aviso de que não há fonte', async () => {
+    rotas['/api/pesquisa/hub'] = () => json({ ok: true, valor: [{ ...tema, materia: 'saude' }] })
+    abrir('/pesquisar?q=folha')
+    await waitFor(() => expect(parte('No seu hub').getByText(tema.titulo)).toBeTruthy())
+    expect(parte('No seu hub').getByText(/Sem fonte que confirme: não trate como fato/)).toBeTruthy()
   })
 })

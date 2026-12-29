@@ -84,6 +84,13 @@ export const memoria = {
     return novos.length === 0 || gravar(videoId, [...atuais, ...novos])
   },
 
+  /** Um cartão solto (o de uma resposta). O que já estava fica como está. */
+  novo(videoId: string, cartaoId: string, hoje: string): boolean {
+    const atuais = lerVideo(videoId) ?? []
+    if (atuais.some((c) => c.cartaoId === cartaoId)) return true
+    return gravar(videoId, [...atuais, { videoId, cartaoId, passo: 0, venceEm: somarDias(hoje, INTERVALOS[0]!) }])
+  },
+
   listar(): EstadoCartao[] {
     return chaves()
       .filter((chave) => chave.startsWith(PREFIXO))
