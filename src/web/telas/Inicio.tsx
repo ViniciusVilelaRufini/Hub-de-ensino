@@ -1,5 +1,5 @@
 // Início: pesquisar ou colar um link, continuar um vídeo e rever os cartões do dia.
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { videoPronto } from '../../shared/aulaPronta'
 import { lerEntrada } from '../../shared/entrada'
 import { extrairTempo } from '../../shared/link'
@@ -12,7 +12,7 @@ import { Escolha } from '../partes/Escolha'
 import { ComoFunciona } from '../partes/ComoFunciona'
 import { CartaoSimples, VideoParaContinuar } from '../partes/CartaoDeVideo'
 import { revisaoDeHoje } from '../revisaoDeHoje'
-import { aulaEmMemoria, transcricaoColada } from '../preparo'
+import { assinar, aulaEmMemoria, lerPreparo, transcricaoColada } from '../preparo'
 import { navegar } from '../rota'
 import { comecar } from './comecar'
 import { RODAPE_GERAL, SEM_SERVIDOR } from './mensagens'
@@ -44,6 +44,7 @@ const ERROS: Record<string, ReactNode> = {
   ),
   servidor: SEM_SERVIDOR,
   'sem-aula': 'Esse vídeo ainda não tem aula. Cole o link dele para preparar uma.',
+  'agora-custa': 'Esta aula deixou de ser de graça: ela não está mais pronta no hub. Para preparar mesmo assim, clique em Começar de novo.',
   'legenda-longa': 'Esta legenda é grande demais para virar uma aula.',
 }
 const ERRO_DESCONHECIDO = 'Não deu para ler este vídeo. Tente de novo ou escolha outro.'
@@ -51,21 +52,25 @@ const ERRO_DESCONHECIDO = 'Não deu para ler este vídeo. Tente de novo ou escol
 /** A fileira na tela mais larga; nas menores o CSS mostra menos. Os outros ficam na Biblioteca. */
 const NA_FILEIRA = 4
 
-/** O vídeo novo é cobrado, a menos que o hub já tenha a aula dele ou a esteja preparando. Na dúvida, é. */
-function useVaiCustar(videoId: string | null, falhas: number): boolean {
+const deGraca = (videoId: string, sinal: AbortSignal) =>
+  consultarAula(videoId, transcricaoColada(videoId), sinal).then((estado) => estado !== 'nova', () => false)
+
+/**
+ * O vídeo novo é cobrado, a menos que o hub já tenha a aula dele ou a esteja preparando. Na dúvida, é.
+ * A resposta só vale para a preparação e as falhas de quando foi dada: cancelada, por exemplo, volta
+ * a avisar na mesma hora, antes de perguntar de novo. `olhada` só pergunta outra vez.
+ */
+function useVaiCustar(videoId: string | null, falhas: number, olhada: number): boolean {
+  const preparo = useSyncExternalStore(assinar, lerPreparo)
+  const chave = `${videoId} ${falhas} ${preparo?.id} ${preparo?.fase}`
   const [semCusto, setSemCusto] = useState<string | null>(null)
   useEffect(() => {
-    setSemCusto(null)
     if (videoId === null) return
     const pedido = new AbortController()
-    consultarAula(videoId, transcricaoColada(videoId), pedido.signal).then(
-      (estado) => !pedido.signal.aborted && estado !== 'nova' && setSemCusto(videoId),
-      () => {},
-    )
+    void deGraca(videoId, pedido.signal).then((sim) => !pedido.signal.aborted && setSemCusto(sim ? chave : null))
     return () => pedido.abort()
-    // Depois de uma falha ao começar, a resposta de antes pode não valer mais.
-  }, [videoId, falhas])
-  return videoId !== null && semCusto !== videoId
+  }, [videoId, chave, olhada])
+  return videoId !== null && semCusto !== chave
 }
 
 export function Inicio({ busca }: { busca: string }) {
@@ -85,6 +90,16 @@ export function Inicio({ busca }: { busca: string }) {
     setVideos(guardados.listar())
     setParaRevisar(revisaoDeHoje().length)
   }, [])
+  // Outra aba pode ter guardado, apagado ou cancelado: ao voltar para esta, confere.
+  const [olhada, setOlhada] = useState(0)
+  useEffect(() => {
+    const olhar = () => {
+      setVideos(guardados.listar())
+      setOlhada((n) => n + 1)
+    }
+    window.addEventListener('focus', olhar)
+    return () => window.removeEventListener('focus', olhar)
+  }, [])
 
   // "Começar" com um link prepara a aula na hora: é aqui que a pessoa fica sabendo do custo.
   const entrada = lerEntrada(link)
@@ -95,7 +110,7 @@ export function Inicio({ busca }: { busca: string }) {
     !aulaEmMemoria(entrada.videoId)
       ? entrada.videoId
       : null
-  const vaiCustar = useVaiCustar(videoNovo, falhas)
+  const vaiCustar = useVaiCustar(videoNovo, falhas, olhada)
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault()
@@ -104,6 +119,20 @@ export function Inicio({ busca }: { busca: string }) {
       return entrada.texto ? navegar(enderecoDaPesquisa(entrada.texto.slice(0, 300), { nivel, momento })) : setErro('vazio')
     setErro(null)
     setConferindo(true)
+    // Sem o aviso do custo na tela, só começa o que continua de graça: a última conferência é agora.
+    const { videoId } = entrada
+    const temAula = videoId === videoPronto.id || (aulaEmMemoria(videoId) ?? guardados.ler(videoId)) !== null
+    if (!vaiCustar && !temAula) {
+      const antes = window.location.href
+      const livre = await deGraca(videoId, new AbortController().signal)
+      if (window.location.href !== antes) return setConferindo(false)
+      if (!livre) {
+        setConferindo(false)
+        setVideos(guardados.listar())
+        setFalhas((n) => n + 1)
+        return setErro('agora-custa')
+      }
+    }
     const falha = await comecar(entrada.videoId, { nivel, momento, t: extrairTempo(link) })
     setConferindo(false)
     if (falha) {
@@ -132,7 +161,7 @@ export function Inicio({ busca }: { busca: string }) {
               value={link}
               placeholder="Um assunto ou link do YouTube"
               aria-describedby="aviso-do-campo"
-              aria-invalid={erro !== null && erro !== 'servidor' && erro !== 'sem-aula'}
+              aria-invalid={erro !== null && erro !== 'servidor' && erro !== 'sem-aula' && erro !== 'agora-custa'}
               onChange={(e) => {
                 setLink(e.target.value)
                 setErro(null)

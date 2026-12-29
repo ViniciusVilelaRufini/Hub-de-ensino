@@ -198,6 +198,92 @@ describe('Início', () => {
     expect(chamadas('/api/aula/guardada')).toHaveLength(1)
   })
 
+  describe('a resposta "de graça" envelhece com o Início aberto', () => {
+    const custo = () => screen.queryByText(/usa a sua conta de IA/)
+    const responder = (estado: string) => void (rotas['/api/aula/guardada'] = () => json({ estado }))
+    /** Uma aula em preparo, a pessoa de volta ao Início e o mesmo link no campo. */
+    async function preparandoEmSegundoPlano() {
+      let f!: ReturnType<typeof fluxo>
+      rotas['/api/aula'] = (p) => (f = fluxo(p.sinal)).resposta
+      responder('andando')
+      abrir()
+      colar(URL_VIDEO)
+      await waitFor(() => expect(chamadas('/api/aula')).toHaveLength(1))
+      await act(async () => {
+        window.history.replaceState(null, '', '/')
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      })
+      fireEvent.change(screen.getByRole('textbox', { name: /quer aprender/ }), { target: { value: URL_VIDEO } })
+      await waitFor(() => expect(custo()).toBeNull())
+      return f
+    }
+
+    it('cancelar a preparação no aviso traz o custo de volta', async () => {
+      await preparandoEmSegundoPlano()
+      responder('nova')
+      clicar('Cancelar a preparação')
+      // Na mesma hora, antes de o servidor responder.
+      expect(custo()).toBeTruthy()
+      await act(async () => {})
+      expect(custo()).toBeTruthy()
+    })
+
+    it('a preparação que falha longe da tela traz o custo de volta', async () => {
+      const f = await preparandoEmSegundoPlano()
+      responder('nova')
+      await f.enviar({ erro: 'indisponivel' })
+      expect(await screen.findByText('A preparação da aula não deu certo.')).toBeTruthy()
+      expect(custo()).toBeTruthy()
+    })
+
+    it('voltar à janela confere de novo: outra aba pode ter mudado', async () => {
+      responder('guardada')
+      abrir(`/?link=${encodeURIComponent(URL_VIDEO)}`)
+      await waitFor(() => expect(custo()).toBeNull())
+      responder('nova')
+      await act(async () => void window.dispatchEvent(new Event('focus')))
+      expect(custo()).toBeTruthy()
+    })
+
+    it('mudou sem ninguém avisar: Começar confere, mostra o custo e só gasta no segundo clique', async () => {
+      responder('guardada')
+      abrir(`/?link=${encodeURIComponent(URL_VIDEO)}`)
+      await waitFor(() => expect(custo()).toBeNull())
+      responder('nova')
+      await act(async () => clicar('Começar'))
+      expect(custo()).toBeTruthy()
+      expect(screen.getByText(/deixou de ser de graça/)).toBeTruthy()
+      expect(onde()).not.toContain('/preparar')
+      expect(chamadas('/api/aula')).toEqual([])
+      await act(async () => clicar('Começar'))
+      await waitFor(() => expect(chamadas('/api/aula')).toHaveLength(1))
+    })
+
+    it('aula apagada em outra aba também não é cobrada sem aviso', async () => {
+      guardados.salvar(registro())
+      abrir(`/?link=${encodeURIComponent(URL_VIDEO)}`)
+      expect(custo()).toBeNull()
+      localStorage.clear()
+      responder('nova')
+      await act(async () => clicar('Começar'))
+      expect(custo()).toBeTruthy()
+      expect(chamadas('/api/aula')).toEqual([])
+    })
+
+    it('sair do Início durante a conferência não começa nada', async () => {
+      responder('guardada')
+      abrir(`/?link=${encodeURIComponent(URL_VIDEO)}`)
+      await waitFor(() => expect(custo()).toBeNull())
+      let soltar!: (r: Response) => void
+      rotas['/api/aula/guardada'] = () => new Promise<Response>((r) => (soltar = r))
+      clicar('Começar')
+      await act(async () => navegar('/biblioteca'))
+      await act(async () => soltar(json({ estado: 'guardada' })))
+      expect(window.location.pathname).toBe('/biblioteca')
+      expect(chamadas('/api/aula')).toEqual([])
+    })
+  })
+
   it('aula só na memória da aba não custa: não avisa', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('cheio', 'QuotaExceededError')
