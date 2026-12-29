@@ -84,6 +84,44 @@ describe('Revisão', () => {
     expect(secao(/Cena por cena/).getByText(primeira!.titulo.curioso)).toBeTruthy()
   })
 
+  it('Praticar abre os exercícios no lugar da revisão; sair volta para ela', () => {
+    abrir()
+    clicar('Praticar')
+    expect(screen.getByText(/^Exercício 1 de \d$/)).toBeTruthy()
+    expect(screen.queryByRole('region', { name: /Cena por cena/ })).toBeNull()
+    clicar('Voltar à revisão')
+    expect(secao(/Cena por cena/)).toBeTruthy()
+    expect(document.activeElement).toBe(botao('Praticar'))
+    expect(pedir).not.toHaveBeenCalled()
+  })
+
+  it('"Ver na aula" leva à cena e guarda o exercício para continuar', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    const passos = { tipo: 'passos' as const, itens: ['um', 'dois', 'três'] }
+    const cenas = aulaParada.cenas.map((c, i) => ({ ...c, diagrama: i === 0 ? { curioso: passos, estudante: passos } : { curioso: null, estudante: null } }))
+    abrir({ aula: { ...aulaParada, cenas, glossario: [] } })
+    clicar('Praticar')
+    // Sobe a última até o topo: ou acerta, ou erra; aqui interessa errar.
+    const ordem = () => screen.getAllByRole('button').filter((b) => b.dataset.id).map((b) => b.dataset.id!)
+    while (ordem().join() === 'três,um,dois' || ordem().join() === 'um,dois,três' || (screen.getByRole('button', { name: 'Conferir' }) as HTMLButtonElement).disabled) {
+      const [a, b] = ordem()
+      clicar(new RegExp(a!))
+      clicar(new RegExp(b!))
+    }
+    clicar('Conferir')
+    clicar('Ver na aula')
+    const cena = screen.getByRole('article', { name: primeira!.titulo.curioso })
+    expect(document.activeElement).toBe(cena)
+    clicar('Continuar praticando')
+    expect(screen.getByText('Exercício 1 de 1')).toBeTruthy()
+    expect(botao('Continuar')).toBeTruthy()
+  })
+
+  it('sem material para exercícios, não há botão Praticar', () => {
+    abrir({ aula: { ...aulaParada, glossario: [], cenas: aulaParada.cenas.map((c) => ({ ...c, diagrama: { curioso: null, estudante: null } })) } })
+    expect(screen.queryByRole('button', { name: 'Praticar' })).toBeNull()
+  })
+
   it('perguntas só no Estudante, com um caminho visível para trocar de nível', () => {
     abrir()
     expect(screen.queryByText(pergunta!.texto, { exact: false })).toBeNull()

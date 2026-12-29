@@ -1,0 +1,133 @@
+/* Praticar: as peças de papel que se arrastam, a caneta que confere e a barra do retorno. */
+.entrada.revisao main[hidden] { display: none; }
+.entrada.revisao main.tela-de-praticar { max-width: 900px; padding-block: 24px 0; gap: 18px; min-height: calc(100vh - 80px); /* A entrada pelo lado não alarga a página. */ overflow-x: clip; }
+.entrada.revisao main.tela-de-praticar[hidden] { display: none; }
+.acoes-da-abertura { display: flex; flex-wrap: wrap; gap: 14px; }
+.praticar { scroll-margin-top: 20px; flex: 1; display: flex; flex-direction: column; gap: 22px; }
+.praticar-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-family: var(--mono); font-weight: 600; font-size: 13px; }
+.progresso { flex: 1 1 200px; }
+.progresso svg { display: block; width: 100%; height: 16px; }
+.progresso path { fill: none; stroke-linecap: round; }
+.progresso-trilho { stroke: var(--traco); stroke-width: 1.5; stroke-dasharray: 3 6; }
+.progresso-feito { stroke: var(--laranja); stroke-width: 4; stroke-dasharray: 1 2; transition: stroke-dashoffset 0.5s var(--curva); }
+
+.exercicio { display: flex; flex-direction: column; gap: 20px; animation: chegar-exercicio var(--tela) var(--curva) both; }
+@keyframes chegar-exercicio { from { opacity: 0; transform: translateX(24px); } }
+.exercicio h2 { font-family: var(--serifa); font-weight: 400; font-size: clamp(32px, 4.4vw, 46px); line-height: 1.04; text-wrap: balance; }
+.praticar h2:focus, .praticar h2:focus-visible, .festa h2:focus, .festa h2:focus-visible { outline: none; }
+.exercicio-assunto { margin-top: 6px; font-weight: 600; font-size: 18px; }
+.exercicio-dica { color: var(--cinza); font-size: 15px; }
+/* A dica das teclas só aparece para quem está nelas. */
+.dica-do-teclado { visibility: hidden; }
+.exercicio:has(.peca:focus-visible, .nome-do-grupo:focus-visible) .dica-do-teclado { visibility: visible; }
+
+/* A peça: papel sobre sombra sólida. */
+.peca { --salto: 3px; position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 10px 14px; border: 1.5px solid var(--contorno); border-radius: 8px; background: var(--cartao); color: var(--tinta); box-shadow: var(--salto) var(--salto) 0 var(--traco); font-weight: 600; line-height: 1.3; text-align: left; overflow-wrap: anywhere; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; transition: box-shadow var(--medio) var(--curva), background-color var(--medio), border-color var(--medio); }
+.peca-texto { flex: 1; min-width: 0; }
+@media (hover: hover) { .peca:not([aria-disabled]):hover { --salto: 5px; } }
+.peca:active:not(:disabled) { transform: none; }
+.peca[aria-disabled] { cursor: default; }
+.peca small { flex: none; font-family: var(--mono); font-weight: 600; font-size: 12.5px; color: var(--azul-escuro); }
+.peca small.era { flex: 0 1 auto; min-width: 0; color: var(--laranja-escuro); }
+.peca.levantada { --salto: 7px; border-color: var(--laranja); box-shadow: var(--salto) var(--salto) 0 var(--laranja); }
+.peca.na-mao { --salto: 10px; z-index: 5; border-color: var(--laranja); box-shadow: var(--salto) var(--salto) 0 var(--laranja); cursor: grabbing; rotate: -0.5deg; }
+.ficha.na-mao { rotate: -2deg; }
+.peca.fora { border: 1.5px dashed var(--laranja); background: var(--laranja-claro); }
+.peca.balanca { animation: balancar 0.4s ease-in-out both; }
+@keyframes balancar { 15%, 55% { translate: -7px 0; } 35%, 75% { translate: 7px 0; } }
+/* Três riscos, onde a mão pega. */
+.pega { flex: none; width: 14px; height: 12px; border-block: 2px solid var(--traco); position: relative; }
+.pega::after { content: ''; position: absolute; inset: 3px 0 auto; border-top: 2px solid var(--traco); }
+
+.caneta { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.caneta path { fill: none; stroke: var(--azul); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; animation: desenhar 0.6s ease-out both; }
+
+/* Conferida, a peça não se pega mais. */
+.peca[aria-disabled] .pega { visibility: hidden; }
+
+/* ordenar */
+.ordenar { position: relative; }
+.ordenar ol { display: flex; flex-direction: column; gap: 10px; }
+.ordenar li { display: flex; align-items: stretch; gap: 10px; }
+.casa { flex: none; width: 32px; display: grid; place-items: center; font-family: var(--mono); font-weight: 600; font-size: 15px; color: var(--cinza); }
+.em-ciclo .casa { font-size: 19px; color: var(--azul-escuro); }
+.ordenar .peca { flex: 1; }
+/* Enquanto uma está na mão, as outras abrem espaço. */
+.ordenar .arrastando .peca:not(.na-mao) { transition: transform var(--medio) var(--curva); }
+
+/* agrupar */
+.agrupar { position: relative; display: flex; flex-direction: column; gap: 18px; }
+.agrupar ul { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px; }
+.agrupar li { max-width: 100%; }
+.peca.ficha { width: auto; min-height: 44px; padding: 8px 14px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+.ficha .peca-texto { flex: none; max-width: 100%; }
+.soltas { min-height: 78px; padding: 14px; border: 1.5px dashed var(--traco); border-radius: 10px; }
+.soltas p { padding: 10px 4px; color: var(--cinza); }
+.grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 14px; }
+.grupo { min-height: 132px; padding: 12px; display: flex; flex-direction: column; gap: 12px; border: 1.5px solid var(--contorno); border-radius: 10px; background: var(--azul-claro); transition: box-shadow var(--medio) var(--curva), border-color var(--medio); }
+.grupo-2 { background: var(--laranja-claro); }
+.grupo-3 { background: var(--fundo); }
+.nome-do-grupo { min-height: 32px; padding: 0 2px; border: 0; background: none; font-family: var(--mono); font-weight: 600; font-size: 14px; text-align: left; cursor: default; }
+.escolhendo :is(.grupo, .soltas), .escolhendo .nome-do-grupo { cursor: pointer; }
+.escolhendo .grupo { border-style: dashed; border-color: var(--laranja); }
+.por-cima { border-color: var(--laranja); box-shadow: 5px 5px 0 var(--laranja); }
+.vaga { border: 1.5px dashed var(--laranja); border-radius: 8px; }
+
+/* ligar */
+.ligar { position: relative; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: clamp(40px, 12vw, 120px); }
+.ligar ul { display: flex; flex-direction: column; justify-content: space-around; gap: 12px; }
+.ponta { min-height: 56px; }
+.ponta-significado { font-weight: 400; }
+.ponta-termo { flex-wrap: wrap; gap: 0 10px; }
+/* O furo por onde a linha passa. */
+.ponta::after { content: ''; position: absolute; top: calc(50% - 6px); width: 12px; height: 12px; border: 1.5px solid var(--contorno); border-radius: 50%; background: var(--cartao); transition: background-color var(--medio); }
+.ponta-termo::after { right: -7px; }
+.ponta-significado::after { left: -7px; }
+.ponta.presa::after, .ponta.levantada::after, .ponta.mira::after { background: var(--laranja); }
+.ponta.mira { --salto: 7px; border-color: var(--laranja); }
+.linhas path, .caneta.na-mao path { stroke: var(--laranja); }
+.linhas path { animation-duration: var(--tela); }
+.caneta.na-mao path { animation: none; }
+.caneta.na-mao { z-index: 6; }
+.linhas.erradas path { animation: none; }
+:is(.praticar:has(.retorno-certo), .praticar:has(.retorno-errado)) .linhas:not(.erradas) path { stroke: var(--azul); animation-duration: 0.6s; }
+:is(.praticar:has(.retorno-certo), .praticar:has(.retorno-errado)) .ponta.presa::after { background: var(--azul); }
+
+/* O retorno, sempre à mão no pé da tela. */
+.retorno { position: sticky; bottom: 0; z-index: 4; margin-top: auto; min-height: 88px; padding: 14px 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; border: 1.5px solid transparent; border-top: 1.5px dashed var(--linha); border-bottom: 0; background: var(--fundo); transition: background-color var(--medio); }
+.retorno > div:first-child { flex: 1 1 200px; }
+.retorno > div:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-left: auto; }
+.retorno-certo, .retorno-errado { border-radius: 10px 10px 0 0; }
+.retorno-certo { border: 1.5px solid var(--azul); border-bottom: 0; background: var(--azul-claro); }
+.retorno-errado { border: 1.5px dashed var(--laranja); border-bottom: 0; background: var(--laranja-claro); }
+.retorno-frase { display: flex; align-items: center; gap: 12px; font-family: var(--serifa); font-size: 30px; line-height: 1.1; }
+.retorno-certo .retorno-frase { color: var(--azul-escuro); }
+.retorno-errado .retorno-frase { color: var(--laranja-escuro); }
+.retorno-frase svg { flex: none; width: 32px; height: 28px; overflow: visible; }
+.retorno-frase path { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; animation: desenhar 0.35s ease-out both; }
+
+/* O fim: um círculo de caneta em volta do resultado e uns riscos para fora. Tudo em menos de 1,5 s. */
+.festa { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding-bottom: 60px; text-align: center; }
+.festa > div:first-child { position: relative; display: grid; place-items: center; width: min(560px, 100%); aspect-ratio: 420 / 200; }
+.festa h2 { max-width: 7.4em; font-family: var(--serifa); font-weight: 400; font-size: clamp(30px, 6vw, 46px); line-height: 1.05; }
+.festa svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.festa path { fill: none; stroke: var(--laranja); stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: 1 2; }
+.festa .risco-azul { stroke: var(--azul); }
+.festa.andando path { animation: desenhar 0.55s ease-out both; }
+.festa.andando path.risco-azul, .festa.andando path.risco-laranja { animation-duration: 0.3s; }
+.acoes-do-fim { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+
+/* A cena para onde "Ver na aula" leva. */
+.cena-por-cena article { scroll-margin-top: 20px; }
+.cena-por-cena article:focus { outline: 3px solid var(--laranja); outline-offset: -6px; }
+
+@media (max-width: 599px) {
+  .exercicio-dica.dica-do-teclado { display: none; }
+  .ligar { gap: 38px; }
+  .ligar .peca { padding: 8px 10px; font-size: 14.5px; }
+  .retorno { padding: 12px 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exercicio, .peca.balanca, .caneta path, .linhas path, .retorno-frase path, .festa.andando path { animation: none; }
+  .progresso-feito, .peca, .ordenar .arrastando .peca:not(.na-mao), .grupo, .ponta::after, .retorno { transition: none; }
+}

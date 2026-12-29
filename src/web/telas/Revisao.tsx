@@ -8,6 +8,7 @@ import { Assunto } from '../partes/Assunto'
 import { Cabecalho } from '../partes/Cabecalho'
 import { DiagramaView } from '../partes/diagramas/DiagramaView'
 import { Escolha } from '../partes/Escolha'
+import { PraticarNaRevisao, usePratica } from '../partes/exercicios/PraticarNaRevisao'
 import { Explicacao } from '../partes/Explicacao'
 import { Fontes } from '../partes/Fontes'
 import { Mapa } from '../partes/Mapa'
@@ -36,7 +37,7 @@ function CenaRevista({ cena, aula, nivel, videoId }: { cena: Cena; aula: Aula; n
   // Sem vídeo tocando: o desenho começa quando entra na vista (e já vem pronto com movimento reduzido).
   const { ref, visto } = useNaTela()
   return (
-    <article>
+    <article id={`cena-${cena.id}`} tabIndex={-1} aria-label={cena.titulo[nivel]}>
       {cena.inicio !== null && (
         <a
           className="ir-para-a-cena"
@@ -138,6 +139,7 @@ function Conteudo({ registro }: { registro: Guardado }) {
     if (!foiApagado()) setSemCartoes(!memoria.incluir(id, aula, nivel, hojeLocal()))
   }, [id, aula, nivel, foiApagado])
   const cenas = cenasDoNivel(aula, nivel)
+  const pratica = usePratica(aula, nivel)
   // As duas últimas palavras em destaque, como no design.
   const palavras = legenda.titulo.split(' ')
   const corte = Math.max(1, palavras.length - 2)
@@ -148,14 +150,21 @@ function Conteudo({ registro }: { registro: Guardado }) {
         <a className="link-do-topo" href={`/assistir/${id}`}>
           Voltar ao vídeo
         </a>
-        <Escolha<Nivel>
-          rotulo="Nível"
-          opcoes={[['curioso', 'Curioso'], ['estudante', 'Estudante']]}
-          valor={nivel}
-          aoEscolher={setNivel}
-        />
+        {pratica.aberta ? (
+          <button type="button" className="botao-leve" onClick={pratica.sair}>
+            Voltar à revisão
+          </button>
+        ) : (
+          <Escolha<Nivel>
+            rotulo="Nível"
+            opcoes={[['curioso', 'Curioso'], ['estudante', 'Estudante']]}
+            valor={nivel}
+            aoEscolher={setNivel}
+          />
+        )}
       </Cabecalho>
-      <main>
+      <PraticarNaRevisao pratica={pratica} />
+      <main hidden={pratica.aberta}>
         {removido && (
           <p className="erro-do-campo" role="alert">
             {AVISO_DE_REMOVIDO}
@@ -181,9 +190,16 @@ function Conteudo({ registro }: { registro: Guardado }) {
             <Assunto area={aula.materia} />
             <p className="surge">{aula.resumo[nivel]}</p>
             <Fontes fontes={aula.fontes} />
-            <a className="principal" href={`/assistir/${id}?t=0`}>
-              Assistir de novo
-            </a>
+            <div className="acoes-da-abertura">
+              <a className="principal" href={`/assistir/${id}?t=0`}>
+                Assistir de novo
+              </a>
+              {pratica.temMaterial && (
+                <button type="button" className="secundario" id="botao-praticar" onClick={pratica.abrir}>
+                  {pratica.exercicios ? 'Continuar praticando' : 'Praticar'}
+                </button>
+              )}
+            </div>
             {id !== videoPronto.id && (
               <a className="botao-leve" href={`/preparar/${id}?refazer=1`}>
                 Refazer a aula
