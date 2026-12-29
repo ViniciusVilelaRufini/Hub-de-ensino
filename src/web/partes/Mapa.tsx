@@ -1,16 +1,36 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { Aula, Nivel } from '../../shared/tipos'
-import { useMovimentoReduzido, type Movimento } from './construcao'
+import { useConstrucao, useMovimentoReduzido, type Movimento } from './construcao'
 import { ramosVisiveis } from './mapaVisivel'
+import { useMarcador } from './useMarcador'
+
+/** Quando o destaque sai, em ms: com desenho na cena, só no fim dele; sem, logo depois do texto. */
+const DEPOIS_DO_DESENHO = 2400
+const DEPOIS_DO_TEXTO = 200
+
+type PropsDoNo = {
+  animar: boolean
+  /** O destaque ainda não chegou: o que é novo espera, tracejado e já legível. */
+  espera: boolean
+  atraso: number
+  classe: string
+  atual?: boolean
+  alvo?: boolean
+  children: ReactNode
+}
 
 /** Um nó brota uma vez, quando aparece. Os que já estavam ficam quietos. */
-function No({ animar, atraso, classe, atual, children }: { animar: boolean; atraso: number; classe: string; atual?: boolean; children: ReactNode }) {
-  const [brota] = useState(animar)
+function No({ animar, espera, atraso, classe, atual, alvo, children }: PropsDoNo) {
+  const [novo] = useState(animar)
+  const [brotou, setBrotou] = useState(false)
+  if (novo && !espera && !brotou) setBrotou(true)
+  const brota = novo && (brotou || !espera)
   return (
     <span
-      className={`${classe}${atual ? ' atual' : ''}${brota ? ' brota' : ''}`}
-      style={brota ? { animationDelay: `${Math.min(atraso, 1600)}ms` } : undefined}
+      className={`${classe}${alvo ? ' atual' : ''}${brota ? ' brota' : novo ? ' por-vir' : ''}`}
+      style={brota ? { animationDelay: `${atraso}ms` } : undefined}
       aria-current={atual ? 'true' : undefined}
+      data-alvo={alvo ? '' : undefined}
     >
       {children}
     </span>
@@ -34,27 +54,60 @@ export function Mapa({
   const reduzido = useMovimentoReduzido()
   const animar = !movimento.pular && !reduzido
   const ramos = ramosVisiveis(aula, nivel, ate)
+  const itens = ramos.flatMap((r) => r.itens.map((i) => ({ chave: `${r.id}-${i.posicao}`, cenaId: i.cenaId })))
+  /** Um item só é o atual, mesmo que a cena tenha vários: os outros ficam marcados de leve. */
+  const atual = cenaAtualId === null ? null : (itens.find((i) => i.cenaId === cenaAtualId)?.chave ?? null)
+
+  const temDesenho = aula.cenas.some((c) => c.id === cenaAtualId && c.diagrama[nivel])
+  // Duas etapas a cada cena: o destaque caminha, e depois o que é novo brota.
+  const { etapa, direto } = useConstrucao(`${cenaAtualId} ${nivel}`, 2, {
+    ...movimento,
+    atraso: movimento.atraso === undefined ? 0 : temDesenho ? DEPOIS_DO_DESENHO : DEPOIS_DO_TEXTO,
+  })
+  const espera = cenaAtualId !== null && etapa < 2
+  // Depois do desenho sobra pouco: quem chega por último não passa dos 4 s da cena.
+  const noTempo = (ms: number) => Math.min(ms, cenaAtualId === null ? 1600 : 200)
+  const [onde, setOnde] = useState({ item: atual, cena: cenaAtualId })
+  if (etapa >= 1 && (onde.item !== atual || onde.cena !== cenaAtualId)) setOnde({ item: atual, cena: cenaAtualId })
+
+  const lista = useRef<HTMLUListElement>(null)
+  useMarcador(lista, onde.item)
 
   return (
-    <div className={`mapa${movimento.tocando || movimento.pular ? '' : ' parado'}`}>
+    <div className={`mapa${movimento.tocando || movimento.pular ? '' : ' parado'}${direto ? ' direto' : ''}`}>
       <p className="mapa-raiz">{aula.mapa.raiz}</p>
       {ramos.length === 0 ? (
         <p className="mapa-vazio">Os ramos aparecem conforme o assunto avança.</p>
       ) : (
-        <ul className="mapa-ramos">
+        <ul className="mapa-ramos" ref={lista}>
           {ramos.map((ramo, r) => (
             <li key={ramo.id}>
-              <No animar={animar} atraso={r * 150} classe={`mapa-ramo${ramo.itens.some((i) => i.cenaId === cenaAtualId) ? ' em-foco' : ''}`}>
+              <No
+                animar={animar}
+                espera={espera}
+                atraso={noTempo(r * 150)}
+                classe={`mapa-ramo${onde.cena !== null && ramo.itens.some((i) => i.cenaId === onde.cena) ? ' em-foco' : ''}`}
+              >
                 {ramo.nome}
               </No>
               <ul>
-                {ramo.itens.map((item, i) => (
-                  <li key={item.posicao}>
-                    <No animar={animar} atraso={r * 150 + (i + 1) * 90} classe="mapa-item" atual={item.cenaId === cenaAtualId}>
-                      {item.nome[nivel]}
-                    </No>
-                  </li>
-                ))}
+                {ramo.itens.map((item, i) => {
+                  const chave = `${ramo.id}-${item.posicao}`
+                  return (
+                    <li key={item.posicao}>
+                      <No
+                        animar={animar}
+                        espera={espera}
+                        atraso={noTempo(r * 150 + (i + 1) * 90)}
+                        classe={`mapa-item${onde.cena !== null && item.cenaId === onde.cena ? ' da-cena' : ''}`}
+                        atual={chave === atual}
+                        alvo={chave === onde.item}
+                      >
+                        {item.nome[nivel]}
+                      </No>
+                    </li>
+                  )
+                })}
               </ul>
             </li>
           ))}

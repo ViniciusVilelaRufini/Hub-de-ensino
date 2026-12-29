@@ -142,3 +142,37 @@ describe('"Ver de novo" e o vídeo', () => {
     expect(result.current).toMatchObject({ etapa: 5, direto: true })
   })
 })
+
+describe('atraso antes da primeira etapa', () => {
+  const comAtraso = (m: Movimento): Movimento => ({ ...m, atraso: 500 })
+
+  it('nada entra antes dele, e tudo acaba em até 4 s', () => {
+    const { result } = montar(5, comAtraso(tocando))
+    passar(1000)
+    expect(result.current.etapa).toBe(0)
+    passar(100)
+    expect(result.current.etapa).toBeGreaterThan(0)
+    passar(2500)
+    expect(result.current.etapa).toBe(5)
+  })
+
+  it('pausar segura o atraso; pular mostra tudo', () => {
+    const { result, rerender } = montar(5, comAtraso(tocando))
+    passar(300)
+    rerender({ chave: 'a', etapas: 5, movimento: comAtraso(pausado) })
+    passar(5000)
+    expect(result.current.etapa).toBe(0)
+    rerender({ chave: 'a', etapas: 5, movimento: comAtraso(tocando) })
+    passar(700)
+    expect(result.current.etapa).toBe(0)
+    rerender({ chave: 'a', etapas: 5, movimento: comAtraso({ tocando: true, pular: true }) })
+    expect(result.current).toMatchObject({ etapa: 5, direto: true })
+  })
+
+  it('"Ver de novo" não espera', () => {
+    const { result } = montar(1, comAtraso({ tocando: true, pular: true }))
+    act(() => result.current.repetir())
+    passar(600)
+    expect(result.current.etapa).toBe(1)
+  })
+})

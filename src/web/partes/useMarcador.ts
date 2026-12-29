@@ -1,7 +1,7 @@
 // O marcador da opção ativa: mede onde ela está e deixa o CSS deslizar até lá.
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 
-const ATIVA = '[aria-pressed="true"], [aria-current="page"]'
+const ATIVA = '[aria-pressed="true"], [aria-current="page"], [data-alvo]'
 
 /**
  * Grava no recipiente o lugar e o tamanho da opção ativa, em px. `data-marcado` diz se há uma, e se
@@ -44,5 +44,6 @@ function medir(recipiente: HTMLElement, modo: 'parado' | 'desliza') {
   // O observador avisa também quando nada mudou: não pode cortar um deslize no meio.
   if (!novas.length && recipiente.dataset.marcado) return
   for (const [nome, px] of novas) recipiente.style.setProperty(`--marca-${nome}`, `${px}px`)
-  recipiente.dataset.marcado = modo
+  // Sem marcador antes, não há de onde deslizar.
+  recipiente.dataset.marcado = recipiente.dataset.marcado ? modo : 'parado'
 }

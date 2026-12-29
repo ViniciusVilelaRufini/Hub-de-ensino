@@ -11,7 +11,17 @@ nav[data-marcado='desliza'] .marca-do-menu { transition: transform var(--medio) 
 .dia-conta, .dia-origem { font-family: var(--mono); font-size: 13px; color: var(--cinza); }
 .dia-conta { font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; }
 .cartao-de-memoria { min-height: 260px; padding: 28px; display: flex; flex-direction: column; justify-content: center; gap: 20px; background: var(--cartao); border: 1.5px solid var(--contorno); border-radius: 10px; box-shadow: 6px 6px 0 var(--azul-claro); overflow-wrap: anywhere; }
-.cartao-de-memoria.vira { animation: virar 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+/* Virar: a frente gira até ficar de lado e o verso continua a volta. */
+.cartao-de-memoria.vira { animation: virar 0.18s 0.1s ease-out backwards; }
+.cartao-de-memoria.chega { animation: chegar-cartao 0.2s ease-out backwards; }
+.dia-falado { position: relative; isolation: isolate; }
+/* O cartão que sai pela direita não cria rolagem para o lado. */
+.entrada.dia { overflow-x: clip; }
+.cartao-de-memoria.saindo { position: absolute; margin: 0; pointer-events: none; }
+.cartao-de-memoria.saindo.vira { animation: girar 0.1s ease-in both; }
+/* Lembrei: vai embora pela direita. Não lembrei: volta para baixo do próximo. */
+.cartao-de-memoria.saindo.lembrou { z-index: 1; animation: ir-embora 0.25s ease-in both; }
+.cartao-de-memoria.saindo.nao-lembrou { z-index: -1; animation: voltar-a-pilha 0.25s ease-in-out both; }
 .dia-frente { font-family: var(--serifa); font-size: clamp(28px, 3.4vw, 38px); line-height: 1.12; }
 .dia-verso { padding-top: 20px; border-top: 1.5px dashed var(--linha); font-size: 20px; }
 .dia-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
@@ -19,8 +29,13 @@ nav[data-marcado='desliza'] .marca-do-menu { transition: transform var(--medio) 
 .dia-acoes kbd { padding: 1px 8px; border: 1px solid currentColor; border-radius: 4px; font-family: var(--mono); font-size: 12px; }
 .dia-fim { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
 .dia footer { padding-top: 16px; border-top: 1.5px solid var(--contorno); font-family: var(--mono); font-size: 13px; color: var(--cinza); }
-@keyframes virar { from { transform: perspective(900px) rotateY(-80deg); opacity: 0.2; } to { transform: perspective(900px) rotateY(0); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .cartao-de-memoria.vira { animation: none; } nav[data-marcado='desliza'] .marca-do-menu { transition: none; } }
+@keyframes virar { from { transform: perspective(1200px) rotateY(-90deg); } }
+@keyframes girar { to { transform: perspective(1200px) rotateY(90deg); } }
+@keyframes chegar-cartao { from { transform: scale(0.97); } }
+/* Os cartões ficam opacos quase até o fim: dois textos nunca se misturam. */
+@keyframes ir-embora { 70% { opacity: 1; } to { opacity: 0; transform: translateX(80%) rotate(5deg); } }
+@keyframes voltar-a-pilha { 50% { transform: translate(-38px, 24px) rotate(-3deg); } to { transform: translate(0, 0) scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { :is(.cartao-de-memoria.vira, .cartao-de-memoria.chega) { animation: none; } nav[data-marcado='desliza'] .marca-do-menu { transition: none; } }
 
 /* A biblioteca: os mesmos cartões de vídeo do início. */
 .entrada.biblioteca main { max-width: var(--largura); margin: 0 auto; padding: 40px var(--margem); flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 28px; }

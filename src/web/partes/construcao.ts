@@ -7,6 +7,8 @@ export type Movimento = {
   pular: boolean
   /** Muda a cada salto no vídeo, mesmo dentro da mesma cena. */
   salto?: number
+  /** Quanto esperar antes da primeira etapa, em ms: o texto vem antes do desenho. */
+  atraso?: number
 }
 
 const REDUZIDO = '(prefers-reduced-motion: reduce)'
@@ -24,6 +26,8 @@ export function useMovimentoReduzido(): boolean {
 
 type Estado = {
   chave: string
+  /** Ainda no atraso, antes da primeira etapa. */
+  esperando: boolean
   etapa: number
   /** Chegou ao fim de um salto: nada deve ser animado. */
   direto: boolean
@@ -37,10 +41,10 @@ type Estado = {
   salto: number
 }
 
-export function useConstrucao(chave: string, etapas: number, { tocando, pular, salto = 0 }: Movimento) {
+export function useConstrucao(chave: string, etapas: number, { tocando, pular, salto = 0, atraso = 0 }: Movimento) {
   const reduzido = useMovimentoReduzido()
   const inteiro = pular || reduzido
-  const novo = (): Estado => ({ chave, etapa: inteiro ? etapas : 0, direto: inteiro, repeticao: false, livre: false, tocando, pular, salto })
+  const novo = (): Estado => ({ chave, esperando: !inteiro && atraso > 0, etapa: inteiro ? etapas : 0, direto: inteiro, repeticao: false, livre: false, tocando, pular, salto })
 
   const [estado, setEstado] = useState(novo)
   let atual = estado
@@ -63,13 +67,15 @@ export function useConstrucao(chave: string, etapas: number, { tocando, pular, s
 
   const correndo = atual.etapa < etapas && (tocando || atual.livre)
   // Com folga para a última animação, tudo acaba antes de 4 s.
-  const passo = Math.min(600, Math.floor(3400 / Math.max(1, etapas)))
+  const passo = Math.min(600, Math.floor((3400 - atraso) / Math.max(1, etapas)))
 
   useEffect(() => {
     if (!correndo) return
-    const espera = setTimeout(() => setEstado((e) => ({ ...e, etapa: e.etapa + 1 })), passo)
+    const espera = atual.esperando
+      ? setTimeout(() => setEstado((e) => ({ ...e, esperando: false })), atraso)
+      : setTimeout(() => setEstado((e) => ({ ...e, etapa: e.etapa + 1 })), passo)
     return () => clearTimeout(espera)
-  }, [correndo, atual.chave, atual.etapa, passo])
+  }, [correndo, atual.chave, atual.etapa, atual.esperando, atraso, passo])
 
   return {
     etapa: atual.etapa,
@@ -78,7 +84,7 @@ export function useConstrucao(chave: string, etapas: number, { tocando, pular, s
     parado: !tocando && !atual.livre,
     reduzido,
     repetir: () => {
-      if (!reduzido) setEstado({ ...atual, etapa: 0, direto: false, repeticao: true, livre: !tocando })
+      if (!reduzido) setEstado({ ...atual, esperando: false, etapa: 0, direto: false, repeticao: true, livre: !tocando })
     },
   }
 }

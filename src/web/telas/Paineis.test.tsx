@@ -150,6 +150,18 @@ describe('a janela dos painéis', () => {
     expect(gravar).not.toHaveBeenCalled()
   })
 
+  it('um salto na janela do vídeo chega pronto; a cena que chega sozinha entra animada', () => {
+    const { publicar } = abrir()
+    const entrando = () => document.querySelector('.explicacao .entrando') !== null
+    publicar({ t: inicio(assistolia) + 1 })
+    expect(titulo()).toBe(assistolia!.titulo.curioso)
+    expect(entrando()).toBe(false)
+    publicar({ t: inicio(assistolia) - 0.1 })
+    publicar({ t: inicio(assistolia) + 0.2 })
+    expect(titulo()).toBe(assistolia!.titulo.curioso)
+    expect(entrando()).toBe(true)
+  })
+
   it('nível, Fixar e juntar são pedidos à janela do vídeo', () => {
     const { comandos } = abrir()
     fireEvent.click(screen.getByRole('button', { name: 'Estudante' }))

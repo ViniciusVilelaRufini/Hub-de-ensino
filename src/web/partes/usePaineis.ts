@@ -44,7 +44,8 @@ export function usePaineis(aula: Aula, t: number, nivel: Nivel, tocando: boolean
     cenas,
     presa,
     aviso,
-    movimento: { tocando, pular, salto: saltos },
+    // O desenho espera o texto chegar; o mapa, o desenho.
+    movimento: { tocando, pular, salto: saltos, atraso: 500 },
     outroJeito: cena !== null && outroDe === cena.id,
     saltar,
     fixar: () => setFixada(cena?.id ?? null),

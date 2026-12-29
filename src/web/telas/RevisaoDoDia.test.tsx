@@ -75,6 +75,44 @@ describe('Revisão do dia', () => {
     expect(pedir).not.toHaveBeenCalled()
   })
 
+  describe('com animações', () => {
+    // O jsdom não anima: basta parecer que sim, e o fim da animação é avisado à mão.
+    beforeEach(() => void Object.assign(Element.prototype, { getAnimations: () => [] }))
+    afterEach(() => void Reflect.deleteProperty(Element.prototype, 'getAnimations'))
+    const saindo = () => [...document.querySelectorAll<HTMLElement>('.saindo')]
+
+    it('o cartão que sai é só uma cópia muda: o próximo já responde à tecla seguinte', () => {
+      estudado()
+      incluir()
+      abrir()
+      espaco()
+      tecla('1', 'Digit1')
+      expect(saindo()).toHaveLength(1)
+      expect(saindo()[0]!.className).toContain('lembrou')
+      expect(saindo()[0]!.getAttribute('aria-hidden')).toBe('true')
+      expect(screen.getByText('Cartão 2 de 4')).toBeTruthy()
+      espaco()
+      expect(screen.getAllByText(c2!.verso)).toHaveLength(1)
+      tecla('2', 'Digit2')
+      expect(screen.getByText('Cartão 3 de 4')).toBeTruthy()
+      expect(saindo()).toHaveLength(1)
+      expect(saindo()[0]!.className).toContain('nao-lembrou')
+      fireEvent.animationEnd(saindo()[0]!)
+      expect(saindo()).toHaveLength(0)
+    })
+
+    it('com movimento reduzido, nada sai voando', () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+      estudado()
+      incluir()
+      abrir()
+      espaco()
+      tecla('1', 'Digit1')
+      expect(saindo()).toHaveLength(0)
+      expect(screen.getByText('Cartão 2 de 4')).toBeTruthy()
+    })
+  })
+
   it('no seletor de tema, espaço, 1 e 2 são dele e não mexem no cartão', () => {
     estudado()
     incluir()

@@ -1,17 +1,28 @@
 /* Explicação e mapa mental. */
-@keyframes trocar { from { opacity: 0.85; transform: translateY(10px); } }
+/* O texto todo está lá desde o começo, a 45%; a máscara desce e o acende. Ela só existe durante a
+   animação, para não cortar depois o contorno do foco. */
+@keyframes acender {
+  from { mask: linear-gradient(var(--tinta) 50%, color-mix(in srgb, var(--tinta) 45%, transparent) 60%) 0 100% / 100% 250% no-repeat; }
+  to { mask: linear-gradient(var(--tinta) 50%, color-mix(in srgb, var(--tinta) 45%, transparent) 60%) 0 0 / 100% 250% no-repeat; }
+}
+@keyframes grifar { from { background-size: 0 100%; } }
+@keyframes crescer { from { opacity: 0; transform: scale(0.5, 0.3); } }
 @keyframes brotar { from { transform: scale(0.7); } }
 
 .explicacao { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; font-size: 16.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .explicacao-grande { font-size: 24px; }
 .trocar { align-self: stretch; display: flex; flex-direction: column; gap: 0.6em; }
-.trocar.entrando { animation: trocar 0.46s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.trocar.entrando { animation: acender var(--chegada, 700ms) linear; }
 .trocar h3 { font-family: var(--serifa); font-weight: 400; font-size: 1.75em; line-height: 1.06; text-wrap: balance; }
 .trocar p { text-wrap: pretty; }
-.termo { display: inline; padding: 0; border: 0; background: none; font: inherit; border-bottom: 2px dotted var(--azul); cursor: help; }
+.termo { display: inline; padding: 0; border: 0; font: inherit; border-bottom: 2px dotted var(--azul); cursor: help; background: linear-gradient(transparent 52%, var(--laranja-claro) 52% 94%, transparent 94%) 0 0 / 100% 100% no-repeat; }
+/* O marca-texto corre uma vez, depois que o texto chegou; um termo de cada vez. */
+.entrando .termo { animation: grifar 0.35s var(--chegada, 700ms) var(--curva) backwards; }
+.entrando .termo:nth-of-type(2) { animation-delay: calc(var(--chegada, 700ms) + 250ms); }
+.entrando .termo:nth-of-type(n + 3) { animation-delay: calc(var(--chegada, 700ms) + 500ms); }
 .termo:active:not(:disabled) { transform: none; }
 .termo[aria-expanded='true'] { background: var(--azul-claro); }
-.significado { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 10px 12px; border: 1.5px solid var(--azul); border-radius: 8px; background: var(--azul-claro); font-size: 0.9em; animation: trocar 0.25s both; }
+.significado { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 10px 12px; border: 1.5px solid var(--azul); border-radius: 8px; background: var(--azul-claro); font-size: 0.9em; animation: crescer 0.22s var(--curva) backwards; }
 .significado strong { display: block; font-family: var(--mono); font-size: 0.9em; }
 .vida-real { display: flex; flex-direction: column; gap: 0.15em; margin-top: 0.2em; padding: 0.7em 0.9em 0.8em; border: 2px dashed var(--laranja); border-radius: 8px; background: var(--laranja-claro); }
 .vida-real strong { display: flex; align-items: center; gap: 0.4em; font-family: var(--serifa); font-style: italic; font-weight: 400; font-size: 1.4em; line-height: 1.15; color: var(--laranja-escuro); }
@@ -21,14 +32,23 @@
 .mapa-raiz { position: relative; flex: none; width: 7.4em; margin-right: 1.6em; padding: 0.7em 0.4em; border-radius: 0.5em; background: var(--chip); color: var(--sobre-chip); font-weight: 600; text-align: center; }
 .mapa-raiz::after { content: ''; position: absolute; left: 100%; top: 50%; width: 0.8em; border-top: 1.5px dashed var(--traco); }
 .mapa-vazio { flex: 1; color: var(--cinza); }
-.mapa-ramos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.7em; margin-left: -0.8em; border-left: 1.5px dashed var(--traco); }
+.mapa-ramos { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.7em; margin-left: -0.8em; border-left: 1.5px dashed var(--traco); }
 .mapa-ramos > li { display: flex; align-items: center; }
 .mapa-ramos > li::before { content: ''; flex: none; width: 0.8em; border-top: 1.5px dashed var(--traco); }
 .mapa-ramo { flex: none; width: 8.4em; padding: 0.4em 0.3em; border: 1.5px solid var(--contorno); border-radius: 0.5em; background: var(--cartao); font-weight: 600; text-align: center; transform-origin: 0 50%; transition: background-color 0.5s, border-color 0.5s; }
 .mapa-ramo.em-foco { border-color: var(--azul); background: var(--azul-claro); }
 .mapa-ramos ul { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0.35em; padding-left: 0.8em; }
-.mapa-item { display: inline-block; padding: 0.35em 0.6em; border: 1.5px solid var(--borda-de-controle); border-radius: 0.4em; background: var(--fundo); transform-origin: 0 50%; transition: background-color 0.5s, border-color 0.5s, color 0.5s; }
+.mapa-item { display: inline-block; padding: 0.35em 0.6em; border: 1.5px solid var(--borda-de-controle); border-radius: 0.4em; background: var(--fundo); transform-origin: 0 50%; transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
+.mapa-item.da-cena { border-color: var(--azul); background: var(--azul-claro); }
 .mapa-item.atual { border-color: var(--azul); background: var(--azul); color: var(--sobre-azul); font-weight: 600; }
+/* O que é novo já se lê, tracejado, até o destaque chegar e ele brotar. */
+.mapa .por-vir { border-style: dashed; }
+/* O destaque é um contorno só, que caminha de um item ao outro (useMarcador). O item se pinta quando
+   ele chega: no caminho, o texto nunca fica sem o fundo dele. */
+.mapa-ramos::after { content: ''; display: none; position: absolute; top: 0; left: 0; width: calc(var(--marca-l) + 6px); height: calc(var(--marca-a) + 6px); border: 2px solid var(--azul); border-radius: 0.6em; transform: translate(calc(var(--marca-x) - 3px), calc(var(--marca-y) - 3px)); pointer-events: none; }
+.mapa-ramos[data-marcado]::after { display: block; }
+.mapa-ramos[data-marcado='desliza']::after { transition: transform 0.45s var(--curva), width 0.45s var(--curva), height 0.45s var(--curva); }
+.mapa-ramos[data-marcado='desliza'] .mapa-item.atual { transition-delay: 0.3s; }
 .mapa .brota { animation: brotar 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .mapa.parado .brota { animation-play-state: paused; }
 @container (min-width: 640px) { .mapa-raiz, .mapa-ramos { font-size: 15px; } }
@@ -37,9 +57,10 @@
   .mapa-ramos ul { flex-basis: 100%; }
 }
 
+.mapa.direto :is(.mapa-ramo, .mapa-item), .mapa.direto .mapa-ramos::after { transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  .trocar.entrando, .significado, .mapa .brota { animation: none; }
-  .mapa-ramo, .mapa-item { transition: none; }
+  .trocar.entrando, .entrando .termo, .significado, .mapa .brota { animation: none; }
+  .mapa-ramo, .mapa-item, .mapa-ramos[data-marcado='desliza']::after { transition: none; }
 }
 
 /* Os artigos de apoio. */

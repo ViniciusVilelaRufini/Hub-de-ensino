@@ -1,18 +1,28 @@
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Aula, Cena, Nivel } from '../../shared/tipos'
 import type { Movimento } from './construcao'
 import { Fontes } from './Fontes'
 import { marcarTermos } from './marcarTermos'
 
-/** Entra suavemente só se o vídeo está tocando e não houve pulo, decidido na chegada. */
-function Trocar({ movimento, children }: { movimento: Movimento; children: ReactNode }) {
+/**
+ * O texto se acende de cima para baixo só se o vídeo está tocando e não houve pulo, decidido na
+ * chegada. O tempo segue o tamanho do texto: um curto não se arrasta.
+ */
+function Trocar({ movimento, letras, children }: { movimento: Movimento; letras: number; children: ReactNode }) {
   const [entrando] = useState(movimento.tocando && !movimento.pular)
-  return <div className={`trocar${entrando ? ' entrando' : ''}`}>{children}</div>
+  const tempo = { '--chegada': `${Math.min(700, 300 + letras * 2)}ms` } as CSSProperties
+  return (
+    <div className={`trocar${entrando ? ' entrando' : ''}`} style={entrando ? tempo : undefined}>
+      {children}
+    </div>
+  )
 }
 
 /** Os termos do glossário viram botões; o significado abre logo abaixo do texto. */
 function TextoComTermos({ texto, glossario }: { texto: string; glossario: Aula['glossario'] }) {
   const [aberto, setAberto] = useState<number | null>(null)
+  /** O meio do termo, de onde o significado cresce. */
+  const [origem, setOrigem] = useState(0)
   const botao = useRef<HTMLButtonElement | null>(null)
   const id = useId()
   const pedacos = marcarTermos(texto, glossario)
@@ -39,6 +49,8 @@ function TextoComTermos({ texto, glossario }: { texto: string; glossario: Aula['
               aria-controls={aberto === i ? id : undefined}
               onClick={(e) => {
                 botao.current = e.currentTarget
+                const termo = e.currentTarget.getBoundingClientRect()
+                setOrigem(termo.left + termo.width / 2 - e.currentTarget.closest('p')!.getBoundingClientRect().left)
                 setAberto(aberto === i ? null : i)
               }}
             >
@@ -48,7 +60,7 @@ function TextoComTermos({ texto, glossario }: { texto: string; glossario: Aula['
         )}
       </p>
       {atual && typeof atual !== 'string' && (
-        <div id={id} role="note" className="significado">
+        <div key={aberto} id={id} role="note" className="significado" style={{ transformOrigin: `${origem}px 0` }}>
           <p>
             <strong>{atual.termo}</strong> {atual.significado}
           </p>
@@ -93,13 +105,14 @@ export function Explicacao({
   tamanho: 'medio' | 'grande'
   movimento?: Movimento
 }) {
+  const texto = (outroJeito ? cena.outroJeito : cena.explicacao)[nivel]
   const daCena = fontes.filter((f) => cena.fonteIds.includes(f.id))
   return (
     <div className={`explicacao explicacao-${tamanho}`}>
       {/* A chave faz a troca de cena ou de texto entrar suavemente. */}
-      <Trocar key={`${cena.id} ${nivel} ${outroJeito}`} movimento={movimento}>
+      <Trocar key={`${cena.id} ${nivel} ${outroJeito}`} movimento={movimento} letras={texto.length}>
         <h3>{cena.titulo[nivel]}</h3>
-        <TextoComTermos texto={(outroJeito ? cena.outroJeito : cena.explicacao)[nivel]} glossario={glossario} />
+        <TextoComTermos texto={texto} glossario={glossario} />
         {cena.naVidaReal && (
           <div className="vida-real">
             <strong>

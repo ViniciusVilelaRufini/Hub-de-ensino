@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { removerCartaoDeResposta } from '../cartoesDeResposta'
 import { hojeLocal, memoria, responder } from '../memoria'
 import { Cabecalho } from '../partes/Cabecalho'
+import { useMovimentoReduzido } from '../partes/construcao'
 import { emMinutos } from '../partes/tempo'
 import { cartoesDisponiveis, revisaoDeHoje } from '../revisaoDeHoje'
 import { RODAPE_GERAL } from './mensagens'
@@ -12,6 +13,31 @@ function porExtenso(dia: string): string {
   return new Date(a!, m! - 1, d!).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })
 }
 
+type Saida = 'vira' | 'lembrou' | 'nao-lembrou'
+
+/**
+ * O cartão que sai é uma cópia por cima da tela: o próximo já está no lugar e responde às teclas
+ * enquanto ela anda. O leitor de tela não a vê, e o navegador sem animações não a cria.
+ */
+function despedir(cartao: HTMLElement | null, saida: Saida) {
+  const lugar = cartao?.closest('.dia-falado')
+  if (!cartao || !lugar || !('getAnimations' in cartao)) return
+  for (const antiga of lugar.querySelectorAll('.saindo')) antiga.remove()
+  const copia = cartao.cloneNode(true) as HTMLElement
+  copia.setAttribute('aria-hidden', 'true')
+  copia.inert = true
+  copia.removeAttribute('tabindex')
+  copia.className = `cartao-de-memoria saindo ${saida}`
+  Object.assign(copia.style, {
+    top: `${cartao.offsetTop}px`,
+    left: `${cartao.offsetLeft}px`,
+    width: `${cartao.offsetWidth}px`,
+    height: `${cartao.offsetHeight}px`,
+  })
+  copia.addEventListener('animationend', () => copia.remove())
+  lugar.append(copia)
+}
+
 export function RevisaoDoDia() {
   const [hoje] = useState(() => hojeLocal())
   const [fila] = useState(() => revisaoDeHoje(cartoesDisponiveis(), hoje))
@@ -19,12 +45,20 @@ export function RevisaoDoDia() {
   const [virado, setVirado] = useState(false)
   /** Só depois do primeiro virar o cartão se move e recebe o foco. */
   const [mexido, setMexido] = useState(false)
+  /** Virado, o cartão gira; respondido, o próximo surge no lugar. */
+  const [chegada, setChegada] = useState<'vira' | 'chega'>('vira')
+  const reduzido = useMovimentoReduzido()
   const [falhou, setFalhou] = useState(false)
   const [respondidos, setRespondidos] = useState(0)
   const cartaoNaTela = useRef<HTMLDivElement>(null)
   const atual = fila[posicao]
 
+  const sair = (saida: Saida) => {
+    setChegada(saida === 'vira' ? 'vira' : 'chega')
+    if (!reduzido) despedir(cartaoNaTela.current, saida)
+  }
   const virar = () => {
+    sair('vira')
     setVirado(!virado)
     setMexido(true)
   }
@@ -36,6 +70,7 @@ export function RevisaoDoDia() {
       setFalhou(!memoria.salvar(responder(agora, lembrou, hoje)))
       setRespondidos((n) => n + 1)
     }
+    sair(lembrou ? 'lembrou' : 'nao-lembrou')
     setVirado(false)
     setMexido(true)
     setPosicao(posicao + 1)
@@ -43,6 +78,7 @@ export function RevisaoDoDia() {
 
   const tirar = (id: string) => {
     removerCartaoDeResposta(id)
+    setChegada('chega')
     setVirado(false)
     setMexido(true)
     setPosicao(posicao + 1)
@@ -102,7 +138,7 @@ export function RevisaoDoDia() {
               key={`${posicao}-${virado}`}
               ref={cartaoNaTela}
               tabIndex={-1}
-              className={`cartao-de-memoria${mexido ? ' vira' : ''}`}
+              className={`cartao-de-memoria${!mexido ? '' : chegada === 'vira' ? ' vira' : ' chega'}`}
             >
               <p className="dia-origem">{atual.titulo}</p>
               <p className="dia-frente">{atual.cartao.frente}</p>

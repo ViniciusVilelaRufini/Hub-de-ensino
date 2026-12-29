@@ -122,12 +122,13 @@ export function JanelaDosPaineis({ videoId }: { videoId: string }) {
 function Espelho({ aula, estado, comandar }: { aula: Aula; estado: Estado; comandar(c: Comando): void }) {
   const { t, nivel, fixadaId, tocando } = estado
   const paineis = usePaineis(aula, t, nivel, tocando)
-  const antes = useRef({ t, nivel })
-  useEffect(() => {
-    const passo = t - antes.current.t
-    if (passo < -0.5 || passo > 1.5 || nivel !== antes.current.nivel) paineis.saltar(t, nivel)
-    antes.current = { t, nivel }
-  }, [t, nivel])
+  // Durante o desenho, e não depois: a cena nova já nasce sabendo que foi um salto.
+  const [antes, setAntes] = useState({ t, nivel })
+  if (t !== antes.t || nivel !== antes.nivel) {
+    const passo = t - antes.t
+    setAntes({ t, nivel })
+    if (passo < -0.5 || passo > 1.5 || nivel !== antes.nivel) paineis.saltar(t, nivel)
+  }
   useEffect(() => paineis.fixarEm(fixadaId), [fixadaId])
 
   const fixar = (cenaId: string | null) => {

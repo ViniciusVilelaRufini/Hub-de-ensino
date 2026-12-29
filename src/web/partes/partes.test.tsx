@@ -207,9 +207,11 @@ describe('Mapa', () => {
     expect(screen.getByText('Bombear')).toBeTruthy()
   })
 
-  it('destaca os itens da cena atual', () => {
+  it('um item só é o atual; os outros da mesma cena ficam marcados de leve', () => {
     render(mapa(200, 'estudante', 'fv'))
-    expect(screen.getByText('Choque').getAttribute('aria-current')).toBe('true')
+    expect(screen.getByText('Fibrilação ventricular').getAttribute('aria-current')).toBe('true')
+    expect(screen.getByText('Choque').getAttribute('aria-current')).toBeNull()
+    expect(screen.getByText('Choque').className).toContain('da-cena')
     expect(screen.getByText('Não responde').getAttribute('aria-current')).toBeNull()
   })
 })
