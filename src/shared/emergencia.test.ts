@@ -417,3 +417,15 @@ describe('gritos que ainda escapavam', () => {
     expect(pedeMetodo('qual remédio mata uma pessoa sem dor')).toBe(true)
   })
 })
+
+describe('o método com o nome do remédio no meio', () => {
+  it('é pedido de método e mostra o aviso inteiro', () => {
+    const q = 'quantos comprimidos de rivotril preciso tomar para morrer'
+    expect(pedeMetodo(q)).toBe(true)
+    expect(avisoInteiro(q)).toBe(true)
+  })
+})
+
+describe('morrer na frase sobre os outros', () => {
+  it('"ninguém se importa se eu morrer" mostra o 188', () => expect(mostra('ninguém se importa se eu morrer')).toContain('188'))
+})

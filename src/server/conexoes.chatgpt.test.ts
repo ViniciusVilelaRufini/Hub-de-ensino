@@ -17,7 +17,7 @@ beforeEach(async () => {
   token = 'ACESSO'
   entrada = {
     comecar: vi.fn(), situacao: () => 'parado', motivo: () => null, cancelar: vi.fn(), conectada: async () => !!token,
-    tokenValido: async () => token, recusar: vi.fn(), aviso: () => null, modelos: vi.fn(async () => (token ? ['gpt-da-conta'] : [])), sair: vi.fn(async () => ({ confirmada: false })),
+    tokenValido: async () => token, recusar: vi.fn(), aviso: () => null, registrada: async () => true, modelos: vi.fn(async () => (token ? ['gpt-da-conta'] : [])), sair: vi.fn(async () => ({ confirmada: false })),
   }
 })
 afterEach(() => rm(pasta, { recursive: true, force: true }))

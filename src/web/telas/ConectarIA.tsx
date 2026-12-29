@@ -302,7 +302,7 @@ export function ConectarIA({ busca }: { busca: string }) {
                 {chatgpt.falha}
               </p>
             )}
-            {conexoes?.some((c) => lugarDe(c) === 'chatgpt') && chatgpt.estado?.situacao !== 'esperando' && (
+            {chatgpt.estado?.registrada && chatgpt.estado.situacao !== 'esperando' && (
               <button type="button" className="botao-leve" disabled={ocupado} onClick={() => fazer(() => chatgpt.comecar(true))}>
                 Usar outra conta
               </button>

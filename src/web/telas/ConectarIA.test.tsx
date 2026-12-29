@@ -344,8 +344,19 @@ describe('Continuar com ChatGPT', () => {
     expect(screen.getByText(/depois você volta a ele/)).toBeTruthy()
   })
 
+  it.each([
+    ['depois de sair', { situacao: 'parado', motivo: null }],
+    ['em outra-conta', { situacao: 'erro', motivo: 'outra-conta' }],
+    ['em sem-plano', { situacao: 'recusado', motivo: 'sem-plano' }],
+  ])('havendo registro, "Usar outra conta" aparece %s', async (_n, como) => {
+    rotas['/api/chatgpt'] = () => json({ ...como, conectada: false, registrada: true })
+    abrir()
+    await waitFor(() => expect(cartao(CARTAO).getByRole('button', { name: 'Usar outra conta' })).toBeTruthy())
+  })
+
   it('com uma entrada feita, "Usar outra conta" começa um registro novo', async () => {
     lista = [{ provedor: 'openai', modo: 'login', final: null, ativa: true }]
+    rotas['/api/chatgpt'] = () => json({ situacao: 'parado', motivo: null, conectada: true, registrada: true })
     abrir()
     fireEvent.click(await waitFor(() => cartao(CARTAO).getByRole('button', { name: 'Usar outra conta' })))
     await waitFor(() => expect(aoServidor('/api/chatgpt/comecar')[0]!.corpo).toEqual({ outraConta: true }))

@@ -232,10 +232,14 @@ export function criarApp(dep: Dependencias = {}) {
    * O que já está sendo pago. Sair da tela não interrompe: a resposta chega e fica guardada; um
    * pedido igual espera o mesmo. Só o "Cancelar" interrompe.
    */
-  /** `esperando`: os pedidos (um por clique, de qualquer aba) que ainda querem a resposta, na ordem. */
-  type Pago = { parar: AbortController; fim: Promise<{ custo?: number; [campo: string]: unknown }>; esperando: string[] }
+  /**
+   * `esperando`: os pedidos (um por clique, de qualquer aba) que ainda querem a resposta, na ordem.
+   * `naTela` cai quando quem pediu sai: a chamada segue, mas ele já não segura um "Cancelar".
+   */
+  type Quem = { pedido: string; naTela: boolean }
+  type Pago = { parar: AbortController; fim: Promise<{ custo?: number; [campo: string]: unknown }>; esperando: Quem[] }
   const emPagamento = new Map<string, Pago>()
-  const umaVez = async (chave: string, pedido: string, fazer: (sinal: AbortSignal) => Pago['fim']) => {
+  const umaVez = async (chave: string, pedido: string, res: Response, fazer: (sinal: AbortSignal) => Pago['fim']) => {
     let pago = emPagamento.get(chave)
     if (!pago) {
       const parar = new AbortController()
@@ -245,21 +249,25 @@ export function criarApp(dep: Dependencias = {}) {
       })
       emPagamento.set(chave, (pago = novo))
     }
-    pago.esperando.push(pedido)
+    const quem: Quem = { pedido, naTela: true }
+    pago.esperando.push(quem)
+    res.once('close', () => {
+      if (!res.writableFinished) quem.naTela = false
+    })
     const r = await pago.fim
-    // Quem só esperou não pagou de novo: o custo vai uma vez, para o mais antigo que ficou.
-    return pago.esperando[0] === pedido ? r : { ...r, custo: undefined }
+    // Quem só esperou não pagou de novo: o custo vai uma vez, para o mais antigo que está na tela.
+    return pago.esperando.find((q) => q.naTela) === quem ? r : { ...r, custo: undefined }
   }
-  /** Só interrompe quando ninguém mais espera; o próximo pedido igual já começa outro. */
+  /** Só interrompe quando ninguém na tela espera; o próximo pedido igual já começa outro. */
   const cancelar = (chave: string, pedido: string | null) => {
     const pago = emPagamento.get(chave)
     if (!pago) return
     // Sem número não há como saber de quem é: interrompe.
     if (pedido !== null) {
-      const lugar = pago.esperando.indexOf(pedido)
+      const lugar = pago.esperando.findIndex((q) => q.pedido === pedido)
       if (lugar < 0) return
       pago.esperando.splice(lugar, 1)
-      if (pago.esperando.length) return
+      if (pago.esperando.some((q) => q.naTela)) return
     }
     pago.parar.abort()
     emPagamento.delete(chave)
@@ -282,7 +290,7 @@ export function criarApp(dep: Dependencias = {}) {
   app.post('/api/pergunta', soDoSite, async (req, res) => {
     const pedido = lerPergunta(req)
     if (!pedido) return recusar(res, 400, 'pedido-invalido')
-    const resposta = await umaVez(pedido.chave(pedido.deNovo), numeroDoPedido(req) ?? randomUUID(), async (sinal) => {
+    const resposta = await umaVez(pedido.chave(pedido.deNovo), numeroDoPedido(req) ?? randomUUID(), res, async (sinal) => {
       const chamar = await conexoes.chamarAtiva()
       const r = await responder(
         pedido.q,
@@ -311,7 +319,7 @@ export function criarApp(dep: Dependencias = {}) {
   app.post('/api/artigo/entender', soDoSite, async (req, res) => {
     const { url } = campos(req)
     if (typeof url !== 'string') return recusar(res, 400, 'pedido-invalido')
-    const resposta = await umaVez(chaveDoArtigo(url), numeroDoPedido(req) ?? randomUUID(), async (sinal) => {
+    const resposta = await umaVez(chaveDoArtigo(url), numeroDoPedido(req) ?? randomUUID(), res, async (sinal) => {
       const guardada = await acervo.explicacaoGuardada(url)
       if (guardada) return { ok: true, valor: guardada }
       const artigo = conhecidos.get(url)
@@ -426,7 +434,7 @@ export function criarApp(dep: Dependencias = {}) {
   const situacaoDoChatGPT = async () => {
     const c = conexoes.chatgpt!
     const conectada = await c.conectada()
-    return { situacao: c.situacao(), motivo: c.motivo(), conectada, aviso: c.aviso() ?? undefined }
+    return { situacao: c.situacao(), motivo: c.motivo(), conectada, registrada: await c.registrada(), aviso: c.aviso() ?? undefined }
   }
 
   app.get('/api/chatgpt', soDaquiNoGet, async (_req, res) => {

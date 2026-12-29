@@ -26,7 +26,7 @@ export type Conexoes = {
   /** `aviso`: algo que a pessoa precisa saber depois de remover. */
   remover(p: Provedor): Promise<void | { aviso: string }>
   /** A entrada com ChatGPT, para as rotas. */
-  chatgpt?: Pick<EntradaChatGPT, 'comecar' | 'situacao' | 'motivo' | 'cancelar' | 'conectada' | 'aviso'>
+  chatgpt?: Pick<EntradaChatGPT, 'comecar' | 'situacao' | 'motivo' | 'cancelar' | 'conectada' | 'aviso' | 'registrada'>
   testar(p: Provedor): Promise<Resultado<null, ErroIA>>
   chamarAtiva(): Promise<Chamador | null>
   chaveYoutube(): Promise<string | null>

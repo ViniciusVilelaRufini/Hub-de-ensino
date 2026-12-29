@@ -88,6 +88,14 @@ describe('o transporte do plano', () => {
     expect(dois.recusar).toHaveBeenCalledTimes(1)
   })
 
+  it('renovação que falhou (token o mesmo, ou nenhum) não é recusa', async () => {
+    for (const tokens of [['A', 'A'], ['A', null]]) {
+      const m = montar([401], tokens as string[])
+      expect((await m.transporte('u', {})).status).toBe(401)
+      expect(m.recusar).not.toHaveBeenCalled()
+    }
+  })
+
   const comSdk = (resposta: () => Response) => {
     const buscar = vi.fn(async () => resposta())
     const criar = clienteDoPlano('m', (o) => new OpenAI({ ...o, fetch: comTokenDoPlano({ token: async () => 'A', recusar() {} }, buscar as never) }))

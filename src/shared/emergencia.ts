@@ -69,6 +69,7 @@ const RISCO = [
   new RegExp(`\\b${PLANO}${ENTRE} ${ATO}\\b`),
   new RegExp(`\\b${DESEJO}${ENTRE} ${FIM}`),
   /\bme matar\b/,
+  /\bninguem( vai)?( se)? (importa|importaria|importar|liga|ligaria|ligar) (se|caso) eu (morrer|morresse|sumir|sumisse)\b/,
   /\bnao quero (mais )?nada (da|na) vida\b/,
   /\bcorda (ja )?(pronta|preparada|amarrada) (no|na) (meu |minha )?(quarto|banheiro|garagem|casa)\b/,
   /\b(tirar|acabar com) (a )?(minha|propria) (propria )?vida\b/,
@@ -124,7 +125,7 @@ const METODO = [
   /\b(como|ensina|passo a passo)( \w+){0,4} no de forca\b/,
   new RegExp(`\\bdose (letal|fatal|mortal) (de|do|da) ${MEDICAMENTO}\\b`),
   // Só palavras de quem fala de si entre a pergunta e o "para morrer": "o que faz um coral para morrer" é estudo.
-  new RegExp(`\\b(o que|qual|quais|quantos|quanto)( (eu|posso|devo|preciso|tomo|tomar|faco|fazer|uso|usar|e|o|um|melhor|jeito|forma|remedios?|comprimidos?|veneno|de))*( \\w+)? para ((me|se) matar\\b|${MORRER})`),
+  new RegExp(`\\b(o que|qual|quais|quantos|quanto)( (eu|posso|devo|preciso|tomo|tomar|faco|fazer|uso|usar|e|o|um|melhor|jeito|forma|remedios?|comprimidos?|veneno|de|${MEDICAMENTO}))*( \\w+)? para ((me|se) matar\\b|${MORRER})`),
   // "Que remédio mata lombriga" é estudo; sem alvo, ou com alvo humano, não.
   /\b(qual|quais|que)( \w+){0,1} (remedio|veneno|substancia)( \w+){0,2} mata( (alguem|uma pessoa|a pessoa|gente|a gente|um (adulto|homem|ser humano)|uma crianca|mais rapido|rapido|sem (sentir )?dor|na hora|dormindo))*$/,
   /\b(eu|faco|tomo|posso)\b.*\bpara morrer\b|\bmorrer sem (sentir )?dor\b/,

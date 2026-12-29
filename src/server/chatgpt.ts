@@ -40,8 +40,10 @@ export type EntradaChatGPT = {
   tokenValido(renovar?: boolean): Promise<string | null>
   /** A API recusou também o token novo: só outra entrada resolve. Os tokens ficam no arquivo. */
   recusar(): void
-  /** Algo sobre o arquivo que a pessoa precisa saber. */
+  /** Algo sobre o arquivo ou a revogação que a pessoa precisa saber. */
   aviso(): string | null
+  /** Há um registro deste aplicativo, com ou sem tokens. */
+  registrada(): Promise<boolean>
   /** Há tokens guardados (podem estar vencidos e ainda renovar). */
   conectada(): Promise<boolean>
   /** Os modelos da conta que são para mostrar, na ordem do servidor. */
@@ -85,8 +87,11 @@ export function criarEntradaChatGPT(o: {
   agora?: () => number
   /** Chamado depois de os tokens estarem guardados. */
   aoConectar?: () => Promise<void>
+  esperar?: (ms: number) => Promise<unknown>
+  escrever?: typeof writeFile
 }): EntradaChatGPT {
-  const { pasta, buscar = fetch, agora = Date.now, aoConectar } = o
+  const { pasta, buscar = fetch, agora = Date.now, aoConectar, escrever = writeFile } = o
+  const esperar = o.esperar ?? ((ms: number) => new Promise((pronto) => setTimeout(pronto, ms)))
   const caminho = join(pasta, 'chatgpt.json')
   let situacao: Situacao = 'parado'
   let motivo: Motivo | null = null
@@ -97,6 +102,9 @@ export function criarEntradaChatGPT(o: {
   let emVoo: Promise<void> = Promise.resolve()
   let recusada = false
   let separado: string | null = null
+  let semRevogacao = false
+  /** Tokens renovados que o disco recusou: valem no lugar dos do arquivo (`antiga`) até gravar. */
+  let naMemoria: { antiga: string; tokens: NonNullable<Guardado['tokens']> } | null = null
 
   async function ler(): Promise<Guardado | null> {
     let texto: string
@@ -107,7 +115,8 @@ export function criarEntradaChatGPT(o: {
       throw erro
     }
     try {
-      return Guardado.parse(JSON.parse(texto))
+      const dados = Guardado.parse(JSON.parse(texto))
+      return naMemoria && dados.tokens?.renovacao === naMemoria.antiga ? { ...dados, tokens: naMemoria.tokens } : dados
     } catch {
       // Ilegível: vai para um nome à parte, para nada ser gravado por cima.
       const outro = `chatgpt-ilegivel-${new Date(agora()).toISOString().replace(/[:.]/g, '-')}.json`
@@ -130,7 +139,7 @@ export function criarEntradaChatGPT(o: {
       if (nome.startsWith('chatgpt.json.') && nome.endsWith('.tmp')) await rm(join(pasta, nome), { force: true })
     const provisorio = `${caminho}.${randomUUID()}.tmp`
     try {
-      await writeFile(provisorio, JSON.stringify(dados), { mode: 0o600, flag: 'wx' })
+      await escrever(provisorio, JSON.stringify(dados), { mode: 0o600, flag: 'wx' })
       await rename(provisorio, caminho)
     } finally {
       await rm(provisorio, { force: true })
@@ -229,10 +238,13 @@ export function criarEntradaChatGPT(o: {
     }
     await gravar({ ...semTokens, tokens: { acesso: t.access_token, renovacao: t.refresh_token, venceEm: agora() + t.expires_in * 1000 } })
     recusada = false
+    separado = null
+    naMemoria = null
+    semRevogacao = false
     valendo()
     await aoConectar?.()
     // A conta que saiu de uso tem o acesso encerrado; o registro dela fica.
-    if (atual.length && salvo.tokens) await revogar(salvo.tokens.renovacao, salvo.clientId!)
+    if (atual.length && salvo.tokens) semRevogacao = !(await revogar(salvo.tokens.renovacao, salvo.clientId!))
   }
 
   async function cancelar() {
@@ -251,7 +263,14 @@ export function criarEntradaChatGPT(o: {
     if (atual?.tokens?.renovacao !== tokens!.renovacao) return atual?.tokens?.acesso ?? null
     if (t?.success) {
       const novos = { acesso: t.data.access_token, renovacao: t.data.refresh_token, venceEm: agora() + t.data.expires_in * 1000 }
-      await gravar({ ...atual, tokens: novos })
+      try {
+        await gravar({ ...atual, tokens: novos })
+        naMemoria = null
+      } catch {
+        // O token antigo já não vale: perder o novo obrigaria a entrar de novo agora.
+        naMemoria = { antiga: naMemoria?.antiga ?? tokens!.renovacao, tokens: novos }
+        console.warn('chatgpt.json: não foi possível gravar os tokens renovados')
+      }
       return novos.acesso
     }
     const erro = (corpo as { error?: unknown } | null)?.error
@@ -274,6 +293,7 @@ export function criarEntradaChatGPT(o: {
 
   async function revogar(renovacao: string, clientId: string): Promise<boolean> {
     for (let vez = 0; vez < 3; vez += 1) {
+      if (vez) await esperar(500 * 4 ** (vez - 1))
       try {
         const { revocation_endpoint } = await descobrir()
         const r = await pedir(revocation_endpoint, { token: renovacao, token_type_hint: 'refresh_token', client_id: clientId })
@@ -360,7 +380,15 @@ export function criarEntradaChatGPT(o: {
     tokenValido,
     conectada: async () => !recusada && !!(await ler())?.tokens,
     recusar: () => void (recusada = true),
-    aviso: () => separado && `O arquivo da entrada com o ChatGPT estava ilegível e foi guardado como ${separado}. Entre de novo.`,
+    aviso: () =>
+      [
+        separado && `O arquivo da entrada com o ChatGPT estava ilegível e foi guardado como ${separado}. Entre de novo.`,
+        naMemoria && 'Não consegui gravar a entrada com o ChatGPT neste computador. Ela vale até o hub ser fechado; confira o espaço e as permissões do disco.',
+        semRevogacao && 'O ChatGPT não confirmou o encerramento do acesso da conta anterior. Confira em chatgpt.com, nas configurações de uso.',
+      ]
+        .filter(Boolean)
+        .join(' ') || null,
+    registrada: async () => !!(await ler())?.clientId,
 
     async modelos() {
       let token = await tokenValido()
@@ -381,6 +409,8 @@ export function criarEntradaChatGPT(o: {
       situacao = 'parado'
       motivo = null
       recusada = false
+      semRevogacao = false
+      naMemoria = null
       if (!dados?.tokens) return { confirmada: true }
       const confirmada = await revogar(dados.tokens.renovacao, dados.clientId!)
       // Confirmada ou não, os tokens saem deste computador. O registro do aplicativo fica.

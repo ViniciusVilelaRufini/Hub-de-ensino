@@ -98,7 +98,7 @@ export async function mudarConexao(
   return dados
 }
 
-export type EstadoDoChatGPT = { situacao: string; motivo: string | null; conectada: boolean; aviso?: string }
+export type EstadoDoChatGPT = { situacao: string; motivo: string | null; conectada: boolean; registrada?: boolean; aviso?: string }
 
 export async function lerChatGPT(): Promise<EstadoDoChatGPT> {
   const dados = await json(await pedir('/api/chatgpt'))

@@ -27,6 +27,8 @@ let alg = 'RS256'
 let renovacoes: () => Response
 let revogacao: () => Response
 let conectou: number
+let esperas: number[]
+let discoCheio: boolean
 /** Enquanto houver, a troca do código espera por isto. */
 let segurar: Promise<void> | null
 let nonce = ''
@@ -62,10 +64,19 @@ beforeEach(async () => {
   chave = par.privateKey
   alg = 'RS256'
   conectou = 0
+  esperas = []
+  discoCheio = false
   segurar = null
   renovacoes = () => json({ access_token: 'ACESSO-2', refresh_token: 'RENOVA-2', expires_in: 3600, scope: PLANO })
   revogacao = () => json({})
-  entrada = criarEntradaChatGPT({ pasta, buscar, agora: () => agora, aoConectar: async () => void (conectou += 1) })
+  entrada = criarEntradaChatGPT({
+    pasta, buscar, agora: () => agora, aoConectar: async () => void (conectou += 1),
+    esperar: async (ms) => void esperas.push(ms),
+    escrever: async (...a) => {
+      if (discoCheio) throw new Error('ENOSPC')
+      await writeFile(...a)
+    },
+  })
 })
 afterEach(async () => {
   await entrada.cancelar()
@@ -355,5 +366,63 @@ describe('usar outra conta', () => {
     await entrada.cancelar()
     expect((await guardado()).clientId).toBe('oaiapp_1')
     expect(await entrada.tokenValido()).toBe('ACESSO-1')
+  })
+})
+
+const outraContaEntra = async () => {
+  const url = new URL((await entrada.comecar({ outraConta: true })).url)
+  nonce = url.searchParams.get('nonce')!
+  declaracoes = { aud: 'oaiapp_2', sub: 'outra-pessoa' }
+  await voltar(url, { client_id: 'oaiapp_2' })
+}
+
+describe('revogação, registro, aviso e disco', () => {
+  it('trocar de conta sem confirmação avisa, e as tentativas são espaçadas', async () => {
+    await entrar()
+    revogacao = () => json({}, 500)
+    await outraContaEntra()
+    expect(entrada.situacao()).toBe('conectado')
+    expect(entrada.aviso()).toContain('não confirmou')
+    expect(esperas).toHaveLength(2)
+    expect(esperas[1]).toBeGreaterThan(esperas[0]!)
+  })
+
+  it('confirmada, nada a avisar', async () => {
+    await entrar()
+    await outraContaEntra()
+    expect(entrada.aviso()).toBeNull()
+    expect(esperas).toEqual([])
+  })
+
+  it('há registro depois de entrar, e continua depois de sair', async () => {
+    expect(await entrada.registrada()).toBe(false)
+    await entrar()
+    await entrada.sair()
+    expect(await entrada.registrada()).toBe(true)
+  })
+
+  it('o aviso do arquivo ilegível some depois de uma entrada que deu certo', async () => {
+    await writeFile(join(pasta, 'chatgpt.json'), '{estragado')
+    await entrada.conectada()
+    expect(entrada.aviso()).toBeTruthy()
+    await entrar()
+    expect(entrada.aviso()).toBeNull()
+  })
+
+  it('token renovado que não vai para o disco fica na memória, e a pessoa é avisada', async () => {
+    await entrar()
+    discoCheio = true
+    agora += 3590_000
+    expect(await entrada.tokenValido()).toBe('ACESSO-2')
+    expect(entrada.aviso()).toContain('gravar')
+    expect(await entrada.tokenValido()).toBe('ACESSO-2')
+    expect(trocas().filter((p) => p.corpo.get('grant_type') === 'refresh_token')).toHaveLength(1)
+    expect((await guardado()).tokens.acesso).toBe('ACESSO-1')
+    discoCheio = false
+    agora += 3600_000
+    await entrada.tokenValido()
+    expect(trocas().at(-1)!.corpo.get('refresh_token')).toBe('RENOVA-2')
+    expect(entrada.aviso()).toBeNull()
+    expect((await guardado()).tokens.acesso).toBe('ACESSO-2')
   })
 })

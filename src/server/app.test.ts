@@ -704,6 +704,32 @@ describe('o que foi pago não se perde nem é pago duas vezes', () => {
     await Promise.all(duas)
   })
 
+  it('saiu da tela, perguntou de novo e cancelou: a chamada paga para', async () => {
+    const primeira = comId('a')
+    primeira.catch(() => {})
+    await chegou(1)
+    primeira.desistir()
+    await new Promise((r) => setTimeout(r, 50))
+    const segunda = comId('b')
+    await new Promise((r) => setTimeout(r, 50))
+    await comId('b', '/api/pergunta/cancelar')
+    expect(sinais[0]!.aborted).toBe(true)
+    soltar.forEach((s) => s())
+    await segunda
+  })
+
+  it('o custo vai para um pedido que ainda está na tela', async () => {
+    const primeira = comId('a')
+    primeira.catch(() => {})
+    await chegou(1)
+    primeira.desistir()
+    await new Promise((r) => setTimeout(r, 50))
+    const segunda = comId('b')
+    await new Promise((r) => setTimeout(r, 50))
+    soltar.forEach((s) => s())
+    expect(JSON.parse((await segunda).texto).custo).toBeGreaterThan(0)
+  })
+
   it('cancelar de propósito interrompe a chamada', async () => {
     const uma = perguntar()
     await chegou(1)
@@ -747,11 +773,12 @@ describe('entrar com ChatGPT pelas rotas', () => {
     cancelar: vi.fn(async () => {}),
     conectada: async () => false,
     aviso: () => null,
+    registrada: async () => false,
   }
   it('devolve o endereço e a situação; outro site não começa nem cancela', async () => {
     await abrir({ conexoes: { ...conexoes, chatgpt } })
     expect(JSON.parse((await pedir('/api/chatgpt/comecar', { corpo: {} })).texto).url).toContain('auth.openai.com')
-    expect(JSON.parse((await pedir('/api/chatgpt')).texto)).toEqual({ situacao: 'esperando', motivo: null, conectada: false })
+    expect(JSON.parse((await pedir('/api/chatgpt')).texto)).toEqual({ situacao: 'esperando', motivo: null, conectada: false, registrada: false })
     const deFora = await pedir('/api/chatgpt/comecar', { corpo: {}, cabecalhos: { origin: 'https://exemplo.dev' } })
     expect(deFora.status).toBe(403)
     expect(chatgpt.comecar).toHaveBeenCalledTimes(1)
@@ -796,13 +823,13 @@ describe('pedidos de outro site', () => {
 })
 
 describe('a entrada do ChatGPT pelas rotas', () => {
-  const chatgpt = { comecar: vi.fn(async () => ({ url: 'https://exemplo' })), situacao: () => 'parado' as const, motivo: () => null, cancelar: async () => {}, conectada: async () => false, aviso: () => 'guardado à parte' }
+  const chatgpt = { comecar: vi.fn(async () => ({ url: 'https://exemplo' })), situacao: () => 'parado' as const, motivo: () => null, cancelar: async () => {}, conectada: async () => false, registrada: async () => true, aviso: () => 'guardado à parte' }
   const com = () => abrir({ conexoes: { ...conexoes, chatgpt, salvarChave: async () => ({ aviso: 'não confirmou' }), listar: async () => [] } })
 
   it('o estado não é lido de outro site, e leva o aviso do arquivo', async () => {
     await com()
     expect((await pedir('/api/chatgpt', { cabecalhos: { 'sec-fetch-site': 'cross-site' } })).status).toBe(403)
-    expect(JSON.parse((await pedir('/api/chatgpt')).texto)).toMatchObject({ aviso: 'guardado à parte' })
+    expect(JSON.parse((await pedir('/api/chatgpt')).texto)).toMatchObject({ aviso: 'guardado à parte', registrada: true })
   })
 
   it('"outra conta" chega à entrada, e a chave colada leva o aviso da saída', async () => {

@@ -39,8 +39,11 @@ export function comTokenDoPlano(
     let r = await pedir(token)
     if (r.status === 401) {
       const novo = await plano.token(true)
-      if (novo && novo !== token) r = await pedir(novo)
-      if (r.status === 401) plano.recusar()
+      // Só é recusa se o token novo também não passa: sem renovar (rede), nada se conclui.
+      if (novo && novo !== token) {
+        r = await pedir(novo)
+        if (r.status === 401) plano.recusar()
+      }
     }
     if (r.status !== 429) return r
     const headers = new Headers(r.headers)
