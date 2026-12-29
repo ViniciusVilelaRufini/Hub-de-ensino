@@ -101,6 +101,7 @@ Três coisas na tela, nesta ordem, cada uma na largura toda: pesquisar, continua
 HUB DE ENSINO                          Início  Biblioteca  Recomendados ...
 
 O que você quer aprender?
+O hub transforma vídeos do YouTube em aulas, com explicação, desenhos...
 [ Um assunto ou um link do YouTube                              ] [ Começar ]
 [Curioso|Estudante]  [Ao vivo|No final]                  Ver uma demonstração
 
@@ -109,7 +110,8 @@ Continuar                          20 cartões para rever hoje     Ver todos (8)
 Título          Título          Título          Título
 ===-----        =====---        =-------        ==------
 
-Conteúdo educativo...  Alguém em perigo? 192 · 188
+Como funciona:  1 Escolha      2 Assista      3 Revise
+Conteúdo educativo...
 ```
 
 **Files:**
@@ -119,12 +121,16 @@ Conteúdo educativo...  Alguém em perigo? 192 · 188
 **Interfaces:**
 - Produces: variável `--largura: 1760px` em `estilo.css`, usada pelo topo e pelas telas que hoje têm 1200 px. `CartaoDeVideo` ganha a forma simples, usada só no Início; a Biblioteca continua com a completa.
 
-- [ ] **Testes primeiro** (falhando): com 8 vídeos, o Início mostra uma fileira e "Ver todos (8)"; o cartão simples é um link só, com o ponto em que parou no nome acessível ("Retomar <título>, parou em 3:40 de 5:51") e sem "Remover"; os exemplos de assunto, as descrições das escolhas e o aviso de custo não aparecem no Início; os números 192 e 188 continuam na página.
+- [ ] **Testes primeiro** (falhando): com 8 vídeos, o Início mostra uma fileira e "Ver todos (8)"; o cartão simples é um link só, com o ponto em que parou no nome acessível ("Retomar <título>, parou em 3:40 de 5:51") e sem "Remover"; os exemplos de assunto, as descrições das escolhas e o aviso de custo não aparecem no Início; os números 192 e 188 não aparecem no Início (continuam em Pesquisar e Tirar dúvida); a explicação do que o hub faz aparece com e sem vídeos.
 - [ ] **Pesquisar:** título "O que você quer aprender?" em uma linha, até 56 px, que também é o rótulo do campo. Campo na largura toda, 64 px de altura, com "Começar" ao lado. Embaixo, uma linha só: as duas escolhas no componente `Escolha`, com rótulo para leitor de tela, e "Ver uma demonstração" no fim.
 - [ ] **Continuar:** uma única fileira: 4 cartões a partir de 1500 px, 3 a partir de 1000 px, 2 a partir de 600 px, 1 abaixo. Cada cartão tem capa, título em até 2 linhas e barra de progresso. "Remover" fica só na Biblioteca.
 - [ ] **Rever:** um link discreto na linha do título de "Continuar". Sem cartões para hoje, some. Sem vídeos, mas com cartões, aparece sozinho.
 - [ ] **Sai do Início:** traço de ECG, frase lateral, exemplos, descrições das escolhas e aviso de custo. **Antes de tirar o aviso de custo, confirmar que ele aparece na Preparação antes de qualquer cobrança;** se não aparecer em algum caminho, manter no Início e relatar.
-- [ ] **192 e 188** vão para o rodapé do Início, legíveis (contraste AA, 14 px).
+- [ ] **192 e 188 saem do Início** (pedido do usuário). `LinhaDeAjuda` continua nas outras telas e nas respostas, sem mudança.
+- [ ] **O que o hub faz** (pedido do usuário: "informações sobre o que esse sistema faz"), curto para não voltar a pesar:
+  - sob o título, uma frase: "O hub transforma vídeos do YouTube em aulas, com explicação, desenhos e mapa mental ao lado do vídeo.";
+  - no fim da tela, uma faixa baixa "Como funciona", com três passos lado a lado, cada um com um desenho pequeno a caneta que se traça uma vez: **Escolha** "Escreva um assunto ou cole um link do YouTube."; **Assista** "O vídeo toca, e os painéis explicam cada parte."; **Revise** "Cartões e perguntas ajudam a não esquecer.".
+  - Sem caixas nem botões na faixa. Abaixo de 700 px, um passo sob o outro.
 - [ ] **Sem vídeos:** só um convite curto e o exemplo pronto, em um cartão.
 - [ ] Margem lateral de 48 px a partir de 1100 px, 24 px abaixo e 16 px abaixo de 600 px. Espaço generoso entre as três partes; nada de caixa em volta da pesquisa. Em 1366x768 e 1920x1080, tudo aparece sem rolar.
 - [ ] Texto corrido com até 70 caracteres por linha nas telas alargadas; na Revisão, o espaço extra vai para o mapa e as cenas.
