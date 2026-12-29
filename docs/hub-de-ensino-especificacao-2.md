@@ -51,6 +51,8 @@ O estilo é o do design do usuário: fundo pontilhado, sombra sólida deslocada,
 
 **Durante o ensino.** Na troca de cena, a explicação entra linha a linha, o desenho se constrói em seguida e o mapa caminha até o assunto novo. O termo explicado ganha um grifo de marca-texto. Acerto, erro e cartão virado têm resposta própria, sem festa exagerada.
 
+**Animações interativas (pedido em 29/12/2026, com o Duolingo como referência de jeito).** Os desenhos respondem ao toque durante a aula: mover um ponto na curva, abrir uma etapa do ciclo, acender uma causa. Na revisão, **Praticar** traz exercícios curtos feitos com o material da aula: pôr em ordem, separar em grupos e ligar termo e significado, com resposta na hora. Não usa IA. Sem pontos, vidas nem cobrança de presença, e sem copiar a identidade do Duolingo.
+
 **Acabamento.** Títulos, botões e espaços alinhados em todas as telas; na revisão, os botões ficam lado a lado em vez de empilhados. Um símbolo desenhado para cada área do conhecimento, com texto junto. Cartões vazios com a forma do conteúdo enquanto ele carrega.
 
 **Regras.** Clique responde em até 100 ms; troca de tela dura no máximo 300 ms e nunca segura a pessoa; uma animação pode ser interrompida por outra. Só uma coisa chama atenção de cada vez. Valem as regras antigas: pausar o vídeo congela, pular mostra o final, e com movimento reduzido no sistema tudo aparece pronto. Os dois temas ficam com o mesmo cuidado.
@@ -62,7 +64,7 @@ Usa só o que já está guardado. Não gasta IA.
 - **Visão geral:** aulas estudadas, assuntos por área, cartões para hoje e pontos a rever. Sem sequência de dias nem pontuação que cobre presença.
 - **Mapa:** todos os assuntos estudados, agrupados por área e ligados quando têm termos ou etiquetas em comum. Um clique abre o assunto, com as aulas dele e o caminho para a cena. Há também a versão em lista, para teclado e leitor de tela.
 - **Pontos a rever:** cartões marcados "Não lembrei" e perguntas erradas, juntos por assunto. O cartão leva à cena do vídeo; a pergunta leva à revisão da aula, porque as perguntas não têm cena marcada. Um ponto sai da lista quando a pessoa acerta depois.
-- **Treino:** 10 itens misturados de várias aulas, com os pontos a rever primeiro. No nível Estudante, perguntas e cartões; no Curioso, só cartões. O treino não altera as datas da Revisão do dia.
+- **Treino:** 10 itens misturados de várias aulas, com os pontos a rever primeiro. No nível Estudante, perguntas, cartões e os exercícios de Praticar; no Curioso, cartões e exercícios. O treino não altera as datas da Revisão do dia.
 
 O hub passa a guardar o histórico de acertos e erros a partir de agora; o que foi feito antes não tem data. As telas dizem "você acertou 3 de 4", nunca "você domina".
 

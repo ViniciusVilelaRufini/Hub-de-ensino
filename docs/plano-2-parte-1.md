@@ -129,3 +129,34 @@ Conteúdo educativo...  Alguém em perigo? 192 · 188
 - [ ] Margem lateral de 48 px a partir de 1100 px, 24 px abaixo e 16 px abaixo de 600 px. Espaço generoso entre as três partes; nada de caixa em volta da pesquisa. Em 1366x768 e 1920x1080, tudo aparece sem rolar.
 - [ ] Texto corrido com até 70 caracteres por linha nas telas alargadas; na Revisão, o espaço extra vai para o mapa e as cenas.
 - [ ] Conferir 375, 1024, 1366, 1920 e 2560 px, nos dois temas. Testes, typecheck, build, commit.
+
+### Task 5: Desenhos que respondem e exercícios (pedido do usuário em 29/12/2026)
+
+Executada logo após a Task 2. Pedido por voz: "eu quero animações interativas, com essa estética de design que a gente tem e com a estética de educação. Nem o Duolingo propõe" (entendido como "que nem o Duolingo propõe"). Do Duolingo vem o jeito: tocar, responder na hora, lições curtas e retorno claro. Personagem, cores, sons e nomes dele não são copiados.
+
+Usa só o que as aulas já têm: grátis, vale para as aulas já pagas, sem mexer no pedido à IA.
+
+**Files:**
+- Modify: `src/web/partes/diagramas/*`, `src/web/telas/Revisao.tsx` e CSS
+- Create: `src/web/partes/exercicios/{montar.ts,Ordenar.tsx,Agrupar.tsx,Ligar.tsx,Praticar.tsx,exercicios.css}`
+- Test: ao lado de cada um
+
+**Interfaces:**
+- Produces: `montarExercicios(aula: Aula, nivel: Nivel, semente: number): Exercicio[]`, com `Exercicio = { id: string; cenaId: string } & ({ tipo: 'ordenar'; certos: string[] } | { tipo: 'agrupar'; grupos: { nome: string; itens: string[] }[] } | { tipo: 'ligar'; pares: { termo: string; significado: string }[] })`; `<Praticar exercicios aoResponder={(id: string, acertou: boolean) => void} aoVerCena={(cenaId: string) => void} />`. A parte 2 (Treino) usa os dois.
+
+- [ ] **Explorar, durante a aula:** a construção termina e o desenho passa a responder a mouse, toque e teclado.
+  - Função: um ponto anda pela curva e mostra x e y; controles deslizantes de a, b e c deformam a curva na hora, com "Voltar ao original".
+  - Ciclo, partes, causas, linha do tempo e classificação: tocar em uma peça a traz para a frente, acende as ligações dela e mostra a descrição; as outras recuam.
+  - Conta: tocar em uma linha destaca o que mudou da anterior.
+  - Comparação e trecho: tocar destaca o ponto ou a nota.
+  - Explorar fixa a cena, como "Não entendi", e nunca pausa nem cobre o vídeo.
+- [ ] **Praticar, na Revisão:** botão "Praticar" abre até 6 exercícios curtos, um por vez, com traço de progresso desenhado a caneta.
+  - `ordenar`: passos, linha do tempo e ciclo, com 3 a 6 itens. No ciclo, qualquer ponto de partida vale.
+  - `agrupar`: classificação com 2 ou 3 grupos e até 8 exemplos; exemplo repetido em mais de um grupo fica de fora.
+  - `ligar`: 4 termos do glossário com 4 significados.
+  - Sem material para nenhum, o botão não aparece.
+- [ ] **Mexer nas peças:** arrastar com ponteiro ou tocar na peça e no destino; no teclado, setas e Enter. A peça levanta com sombra, as outras abrem espaço e ela encaixa.
+- [ ] **Retorno:** "Conferir" só ativa com tudo no lugar. Certo: um traço de caneta passa pelas peças e aparece "Isso mesmo". Errado: só as peças fora do lugar balançam uma vez, a resposta certa é mostrada com "Ver na aula". Sempre com texto e símbolo, nunca só cor; anunciado ao leitor de tela. Quem errou vê o exercício de novo no fim, uma vez.
+- [ ] **Fim:** uma pequena comemoração desenhada a caneta, em até 1,5 s e pulável, com "Você acertou 4 de 5". Sem pontos, vidas, sequência de dias nem som.
+- [ ] **Testes primeiro:** `montarExercicios` é igual para a mesma semente, nunca entrega a ordem já certa, respeita o nível e descarta textos repetidos; ciclo aceita rotação; os três exercícios se resolvem só com teclado; "Ver na aula" leva à cena; movimento reduzido mostra tudo sem animação.
+- [ ] Testes, typecheck, build, commit.
