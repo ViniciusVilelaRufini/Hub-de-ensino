@@ -90,3 +90,23 @@
 - [ ] **Revisão:** "Assistir de novo" e "Refazer a aula" lado a lado, mesma altura, com quebra em tela estreita.
 - [ ] **Alinhamento:** mesma escala de título, mesma altura de botão (54 px os principais, 44 px os leves) e mesmo espaço entre seções em todas as telas; texto corrido com até 70 caracteres por linha. No menu, sublinhado só no item ativo e ao passar o mouse, já que ele é um menu e não um texto com links.
 - [ ] Testes, typecheck, build, commit.
+
+### Task 4: Início como painel de trabalho (pedido do usuário em 29/12/2026)
+
+Executada logo após a Task 1, antes da 2 e da 3. Pedido: "a página inicial está muito parecendo uma landing page. Eu quero que você expande mais horizontalmente". Este pedido vale mais que `design/Main.dc.html` no arranjo do Início; cores, fontes e peças continuam as do design.
+
+**Files:**
+- Modify: `src/web/telas/Inicio.tsx`, `src/web/telas/{entrada,dia,pesquisar,revisao}.css`, `src/web/estilo.css`
+- Test: testes do Início
+
+**Interfaces:**
+- Produces: variável `--largura: 1760px` em `estilo.css`, usada pelo topo e pelas telas que hoje têm 1200 px (Início, Biblioteca, Pesquisar, Recomendados, Revisão, Preparação).
+
+- [ ] **Testes primeiro** (falhando): com 8 vídeos guardados, o Início mostra 6 e "Ver todos (8)"; com 6 ou menos, não mostra "Ver todos"; a ordem de leitura e de teclado é título, campo, escolhas, revisão do dia, vídeos.
+- [ ] **A partir de 1100 px, duas colunas** que ocupam a tela toda até `--largura`, com 32 px de margem: à esquerda (cerca de 40%, mínimo 440 px), o que fazer agora; à direita, o que a pessoa já tem. Abaixo disso, uma coluna, na mesma ordem.
+- [ ] **Esquerda:** título em uma ou duas linhas, no máximo 52 px, sem a frase lateral em destaque; campo e botão "Começar"; escolhas compactas, "Seu nível" e "Quando aprender" uma sob a outra; aviso de custo e demonstração.
+- [ ] **Direita:** "Revisão do dia" no alto, quando houver cartões; depois "Vídeos já estudados", até 6 cartões, 2 por linha em 1100 px e 3 a partir de 1500 px. Sem vídeos, o convite atual ocupa a coluna.
+- [ ] O traço de ECG e curva deixa de ser uma faixa entre as seções: fica como um risco baixo (até 40 px) sob o título, na coluna da esquerda, ou sai se não couber bem.
+- [ ] Em 1366x768 e 1920x1080, sem rolar: campo, "Começar", as duas escolhas e a primeira linha de vídeos inteira aparecem. Menos espaço vazio acima do título (24 px).
+- [ ] Texto corrido continua com até 70 caracteres por linha nas telas alargadas; na Revisão, o espaço extra vai para o mapa e as cenas, não para linhas mais longas.
+- [ ] Conferir 375, 1024, 1366, 1920 e 2560 px, nos dois temas. Testes, typecheck, build, commit.
