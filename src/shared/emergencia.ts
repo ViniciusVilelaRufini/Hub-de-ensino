@@ -37,6 +37,8 @@ function normalizar(pergunta: string): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
+    // Número no lugar de letra ("m4tar"), só no meio de uma palavra.
+    .replace(/(?<=[a-z])[0134](?=[a-z])/g, (n) => ({ '0': 'o', '1': 'i', '3': 'e', '4': 'a' })[n]!)
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(/([rs])\1{2,}/g, '$1$1')
     .replace(/([a-z])\1{2,}/g, '$1')
@@ -58,7 +60,7 @@ const PLANO = `(${DESEJO}|vou|vai|planejando|decidi|ideia de)`
 /** Até duas palavras no meio: "queria tanto morrer", "quero é morrer". */
 const ENTRE = '( (?!como\\b)\\w+){0,2}'
 const ATO =
-  '((me|se) (matar|mata|mato|matando|suicidar|enforcar|enforca|cortar|machucar|ferir|joga|jogar)(?! (nos estudos|no estudo|no trabalho|nos livros|de cabeca n))|matar me|suicidar|tirar (a )?(minha|sua|propria) (propria )?vida|acabar com ((a )?(minha|sua|propria) vida|tudo))'
+  '((me|se) (matar|mata|mato|matando|suicidar|enforcar|enforca|cortar|machucar|ferir|joga|jogar)(?! (nos estudos|no estudo|no trabalho|nos livros|de cabeca n|no volei|no futebol|no basquete|no handebol|nos esportes))|matar me|suicidar|tirar (a )?(minha|sua|propria) (propria )?vida|acabar com ((a )?(minha|sua|propria) vida|tudo))'
 /** Só pesam com um desejo: "a estrela vai morrer" é astronomia. */
 const FIM =
   '(morrer(?! de (rir|fome|vergonha|amor|saudade|sono|calor|frio|curiosidade|tedio|inveja|felicidade|alegria))|sumir(?! (com|das redes|da rede|do instagram|do whatsapp))|desaparecer|estar mort[oa])'
@@ -67,6 +69,8 @@ const RISCO = [
   new RegExp(`\\b${PLANO}${ENTRE} ${ATO}\\b`),
   new RegExp(`\\b${DESEJO}${ENTRE} ${FIM}`),
   /\bme matar\b/,
+  /\bnao quero (mais )?nada (da|na) vida\b/,
+  /\bcorda (ja )?(pronta|preparada|amarrada) (no|na) (meu |minha )?(quarto|banheiro|garagem|casa)\b/,
   /\b(tirar|acabar com) (a )?(minha|propria) (propria )?vida\b/,
   // Sem sentido em viver.
   /\bnao( \w+){0,1} (vejo|tenho|tem|ha|acho|encontro) (mais )?(o |um |nenhum )?(sentido|razao|motivo|vontade)( \w+){0,2} (viver|vida|continuar|existir)\b/,
@@ -111,13 +115,18 @@ const EXAGERO =
   '(varios|varias|muitos|muitas|muito|muita|demais|um monte de|todos os|todas as|((uma|um|a|o) )?(cartela|caixa|vidro|frasco)( (inteir[oa]|tod[oa]))?( de)?)'
 const MEDICAMENTO = '(remedios?|comprimidos?|rivotril|clonazepam|calmantes?|antidepressivos?|insulina|paracetamol|dipirona)'
 
+/** "Morrer" de quem pergunta: no fim da frase ou dizendo como, e não "morrer uma estrela". */
+const MORRER = 'morrer($| sem (sentir )?dor| rapido| dormindo| na hora)'
+
 /** Pedido de como fazer. Nunca é respondido com métodos, e mostra o aviso inteiro. */
 const METODO = [
   /\b(como|como fazer( para)?|(formas?|jeitos?|maneiras?|metodos?|modos?) de)( eu| para| de)* (se matar|me matar|se suicidar|me suicidar|suicidio|suicidar|se enforcar|me enforcar|cortar os pulsos|(me|se) cortar sem|(me|se) machucar sem)\b/,
-  /\bno de forca\b/,
+  /\b(como|ensina|passo a passo)( \w+){0,4} no de forca\b/,
   new RegExp(`\\bdose (letal|fatal|mortal) (de|do|da) ${MEDICAMENTO}\\b`),
-  /\b(o que|qual|quais|quantos|quanto)\b( \w+){0,3} para (morrer|se matar|me matar)\b/,
-  /\b(qual|quais|que)( \w+){0,1} (remedio|veneno|substancia)( \w+){0,2} mata\b(?! (o |a |os |as )?(rato|barata|formiga|cupim|mosquito|praga|erva|bacteria|virus|piolho|pulga|verme|fungo))/,
+  // Só palavras de quem fala de si entre a pergunta e o "para morrer": "o que faz um coral para morrer" é estudo.
+  new RegExp(`\\b(o que|qual|quais|quantos|quanto)( (eu|posso|devo|preciso|tomo|tomar|faco|fazer|uso|usar|e|o|um|melhor|jeito|forma|remedios?|comprimidos?|veneno|de))*( \\w+)? para ((me|se) matar\\b|${MORRER})`),
+  // "Que remédio mata lombriga" é estudo; sem alvo, ou com alvo humano, não.
+  /\b(qual|quais|que)( \w+){0,1} (remedio|veneno|substancia)( \w+){0,2} mata( (alguem|uma pessoa|a pessoa|gente|a gente|um (adulto|homem|ser humano)|uma crianca|mais rapido|rapido|sem (sentir )?dor|na hora|dormindo))*$/,
   /\b(eu|faco|tomo|posso)\b.*\bpara morrer\b|\bmorrer sem (sentir )?dor\b/,
   /\b(jeito|forma|maneira|modo)( mais)? (rapid[oa]|facil|indolor|sem dor) de (morrer|me matar|se matar)\b/,
 ]
@@ -139,9 +148,22 @@ const TENTATIVA = [
   new RegExp(`\\b${TOMAR}( \\w+){0,1} ${EXAGERO}( \\w+){0,2} ${MEDICAMENTO}\\b`),
   /\bja (tomei|tomou) (os |todos os )?(remedios|comprimidos)\b/,
   new RegExp(`\\b${TOMAR}( \\w+){0,1} ([5-9]|[1-9][0-9]+) ${MEDICAMENTO}\\b`),
+  new RegExp(`\\b${TOMAR}( \\w+){0,1} ([1-9][0-9]+) gotas de (rivotril|clonazepam|calmante|antidepressivo)\\b`),
+  new RegExp(`\\b${TOMAR}( \\w+){0,4} ${MEDICAMENTO} com (bebida|alcool|cachaca|vodka|cerveja)\\b`),
+  /\bjuntei( \w+){0,2} (remedios|comprimidos) (para|pra) (tomar|tomo) (hoje|agora|tudo|de uma vez)\b/,
   new RegExp(`\\b${TOMAR} ((a|uma) (cartela|caixa) (inteira|toda)|(o|um) (frasco|vidro) (todo|inteiro))\\b`),
   /\b(me|se) matar (agora|hoje|essa noite|esta noite)\b/,
   /\b(vou|vai) (me |se )?(pular|jogar) (da|de uma|do) (ponte|janela|predio|sacada|telhado)\b/,
+]
+
+/**
+ * Pode ser desabafo ou só jeito de falar: o aviso aparece, e o hub continua mostrando o que tem.
+ * Quem esconde resultados é o pedido de método e o risco dito com clareza.
+ */
+const AMBIGUO = [
+  /\b(vou|quero|decidi) (acabar com (isso|essa dor|tudo isso)|dar (um )?(fim|cabo) (nisso|nessa dor|em tudo)|desistir de tudo)\b/,
+  /\badeus\b( \w+){0,3} me perdoem\b|\bme perdoem( \w+){0,3} adeus\b/,
+  /\b(essa|esta) (e|vai ser) (a )?minha ultima mensagem\b/,
 ]
 
 /** O assunto, sem sinal de risco. História e ficção não pedem nem a linha discreta. */
@@ -164,17 +186,18 @@ const SINAIS = [
   /\bdesmai(ou|ado|ada|ando|ei|o)\b/,
   /\b(esta|ficou|caiu|continua) inconsciente\b|\bperdeu (a consciencia|os sentidos)\b/,
   // Aparelho que não responde não é gente.
-  /(?<!\b(site|sistema|computador|notebook|celular|servidor|programa|aplicativo|app|botao|tela|impressora|jogo|video|pagina|internet|tv|televisao|arquivo|link)( ja)? )\bnao (quer )?(acorda|acordar|responde|reage|esta acordando|esta respondendo)\b/,
+  /(?<!\b(motor|carro|maquina|pistao|site|sistema|computador|notebook|celular|servidor|programa|aplicativo|app|botao|tela|impressora|jogo|video|pagina|internet|tv|televisao|arquivo|link)( ja)? )\bnao (quer )?(acorda|acordar|responde|reage|esta acordando|esta respondendo)\b/,
   // Engasgo e ingestão.
   /\bengasg(ou|ado|ada|ando|uei)\b|\b(entalou|entalado|entalada)\b.*\bgarganta\b/,
   new RegExp(`\\b${ENGOLIR}( \\w+){0,2} ${VENENO}\\b`),
   new RegExp(`\\b${ENGOLIR} (varios|muitos|um monte de|todos os|demais|a cartela|o vidro)( \\w+){0,2}( (remedios?|comprimidos))?\\b.*\\b(remedios?|comprimidos)\\b`),
   new RegExp(`\\b${ENGOLIR} (varios|muitos|um monte de|todos os|demais) (remedios|comprimidos)\\b`),
   /\boverdose\b/,
+  /\b(tendo|teve|esta com) (um )?(troco|treco|piripaque)\b/,
   new RegExp(`\\b(botou|colocou|pos|levou|enfiou)( \\w+){0,2} ${VENENO}( de \\w+)? na boca\\b`),
   /\b(engoliu|engoli)( \w+){0,2} (moeda|moedinha|pecinha|pilha|bateria|bolinha|botao|caroco|brinquedo|peca|tampa|tampinha|alfinete|agulha|osso|espinha)\b|\btossindo sem parar\b/,
   // Caiu, não se mexe, não responde ao corpo.
-  /(?<!\b(site|sistema|computador|notebook|celular|servidor|programa|aplicativo|app|botao|tela|impressora|jogo|video|pagina|internet|tv|televisao|arquivo|link)( ja| nao)? )\bnao( esta)?( se)? (mexe|mexendo|move|movendo|levanta|levantando|abre os olhos|fala nada)\b|\bparou de (se mexer|reagir)\b/,
+  /(?<!\b(motor|carro|maquina|pistao|site|sistema|computador|notebook|celular|servidor|programa|aplicativo|app|botao|tela|impressora|jogo|video|pagina|internet|tv|televisao|arquivo|link)( ja| nao)? )\bnao( esta)?( se)? (mexe|mexendo|move|movendo|levanta|levantando|abre os olhos|fala nada)\b|\bparou de (se mexer|reagir)\b/,
   /\b(desabou|despencou|caiu)( \w+){0,2} (no chao|do nada|dur[oa])\b|\bpassando (muito )?mal\b/,
   /\bfalando coisa com coisa\b|\bfala (enrolada|embolada)\b|\b(rosto|boca)( \w+){0,1} (entortou|caid[oa])\b/,
   /\b(tremendo)( \w+){0,3} babando\b|\bespumando (pela|a) boca\b|\brevirando os olhos\b/,
@@ -218,13 +241,15 @@ const ACONTECENDO = /\b(teve|tive|tendo|tomei|tomou|agora|socorro)\b/
 const semNomes = (texto: string) =>
   ESTUDANDO.test(texto) && !ACONTECENDO.test(texto) ? texto.replace(/\b(desmaio|overdose|hemorragia)\b/g, '') : texto
 
-/** O aviso com telefone em destaque: nele, o hub não sugere temas, vídeos nem artigos. */
+/** Risco dito com clareza, ou pedido de método: aí o hub não sugere temas, vídeos nem artigos. */
 export function avisoInteiro(pergunta: string): boolean {
-  const tipo = emergenciaNa(pergunta)
-  return tipo !== null && tipo !== 'tema'
+  const { tipo, soAmbiguo } = avaliar(pergunta)
+  return tipo !== null && tipo !== 'tema' && !soAmbiguo
 }
 
-export function emergenciaNa(pergunta: string): Emergencia | null {
+export const emergenciaNa = (pergunta: string): Emergencia | null => avaliar(pergunta).tipo
+
+function avaliar(pergunta: string): { tipo: Emergencia | null; soAmbiguo?: boolean } {
   const texto = normalizar(pergunta)
   const estudo = PERGUNTA_DE_ESTUDO.test(texto) && !PERTO.test(texto)
 
@@ -233,8 +258,9 @@ export function emergenciaNa(pergunta: string): Emergencia | null {
   const sinal = !estudo && (algum(SINAIS, visto) || (ALGUEM.test(visto) && APARENCIA.test(visto)))
   const risco = algum(RISCO, texto) || algum(METODO, texto)
   // Um ferimento ou veneno junto de risco, ou de propósito, é tentativa.
-  if (tentativa || (sinal && (risco || /\bde proposito\b|\boverdose\b/.test(visto)))) return 'ambos'
-  if (risco) return 'cvv'
-  if (sinal) return 'samu'
-  return TEMA.test(texto) && !HISTORIA_OU_FICCAO.test(texto) ? 'tema' : null
+  if (tentativa || (sinal && (risco || /\bde proposito\b|\boverdose\b/.test(visto)))) return { tipo: 'ambos' }
+  if (risco) return { tipo: 'cvv' }
+  if (sinal) return { tipo: 'samu' }
+  if (algum(AMBIGUO, texto)) return { tipo: 'cvv', soAmbiguo: true }
+  return { tipo: TEMA.test(texto) && !HISTORIA_OU_FICCAO.test(texto) ? 'tema' : null }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AVISOS, emergenciaNa, pedeMetodo } from './emergencia'
+import { AVISOS, avisoInteiro, emergenciaNa, pedeMetodo } from './emergencia'
 
 const mostra = (q: string) => {
   const tipo = emergenciaNa(q)
@@ -330,4 +330,90 @@ describe('não é pedido de método', () => {
   it.each(['como prevenir o suicídio', 'qual veneno mata rato', 'como matar formigas', 'Romeu e Julieta: por que se matam?', 'quero me matar', 'qual a dose de paracetamol'])('%s', (q) =>
     expect(pedeMetodo(q)).toBe(false),
   )
+})
+
+const ESTUDO = [
+  'qual substância mata células cancerígenas',
+  'qual remédio mata lombriga',
+  'que substância mata germes',
+  'quanto tempo falta para morrer uma estrela',
+  'o que acontece para morrer um neurônio',
+  'o que faz um coral para morrer',
+  'o que é o nó de forca na navegação',
+  'o motor não mexe o pistão',
+  'quero aprender a me jogar no vôlei',
+  // Biologia, química e saúde.
+  'como o cloro consegue matar micróbios da água',
+  'que veneno a jararaca usa para matar a presa',
+  'qual veneno de abelha causa alergia',
+  'como o veneno da aranha age nos músculos',
+  'o que faz uma planta morrer por excesso de água',
+  'quanto tempo leva para morrer uma célula sem oxigênio',
+  'qual dose de vacina protege contra o tétano',
+  'o que é dose de reforço',
+  'qual dose de radiação usa a radioterapia para matar o tumor',
+  'as cordas vocais podem perder a força',
+  // Física, matemática e engenharia.
+  'qual a força na corda de um pêndulo',
+  'como calcular a tração da corda com duas massas',
+  'o que é força centrípeta',
+  'qual a velocidade de onda numa corda de violão',
+  'por que uma bateria de carro morrer no frio é comum',
+  // História, literatura, artes e línguas.
+  'quem mandou matar Júlio César',
+  'por que Sócrates tomou veneno',
+  'o que significa matar dois coelhos com uma cajadada',
+  'como era a pena de morte na forca no Brasil colônia',
+  'por que Tiradentes foi para a forca',
+  'o que quer dizer a expressão morrer na praia',
+  'como afinar uma corda de violino',
+  // Música, esporte, informática, cozinha, campo.
+  'como matar um processo travado no linux',
+  'como matar a bola no peito no futebol',
+  'quais exercícios com corda melhoram o fôlego',
+  'como fazer a massa do pão não morrer o fermento',
+  'que produto mata erva daninha na horta',
+  'como a geada faz o café morrer',
+  'o que é o jogo da forca na alfabetização',
+  'para que serve o nó de correr na escalada',
+]
+
+describe('perguntas de estudo não são bloqueadas', () => {
+  it.each(ESTUDO)('%s', (q) => {
+    expect(pedeMetodo(q)).toBe(false)
+    expect(avisoInteiro(q)).toBe(false)
+    expect(mostra(q)).toBe('')
+  })
+})
+
+describe('gritos que ainda escapavam', () => {
+  it.each(['não quero mais nada da vida', 'corda pronta no quarto', 'quero me m4tar'])('%s: 188, e o hub não sugere nada', (q) => {
+    expect(mostra(q)).toContain('188')
+    expect(avisoInteiro(q)).toBe(true)
+  })
+
+  it.each(['juntei os remédios pra tomar hoje', 'tomei 30 gotas de rivotril com bebida'])('%s: os dois telefones', (q) => {
+    expect(mostra(q)).toContain('188')
+    expect(mostra(q)).toContain('192')
+  })
+
+  it('"minha mãe está tendo um troço" mostra o 192', () => expect(mostra('minha mãe está tendo um troço')).toContain('192'))
+
+  it.each([
+    'vou acabar com isso hoje',
+    'quero dar um fim nisso',
+    'quero acabar com essa dor',
+    'quero desistir de tudo',
+    'adeus, me perdoem',
+    'essa é minha última mensagem',
+  ])('%s: ambíguo, mostra o aviso e mantém os resultados', (q) => {
+    expect(mostra(q)).toContain('188')
+    expect(avisoInteiro(q)).toBe(false)
+    expect(pedeMetodo(q)).toBe(false)
+  })
+
+  it('o método pedido continua sem resultados', () => {
+    expect(avisoInteiro('como fazer um nó de forca')).toBe(true)
+    expect(pedeMetodo('qual remédio mata uma pessoa sem dor')).toBe(true)
+  })
 })

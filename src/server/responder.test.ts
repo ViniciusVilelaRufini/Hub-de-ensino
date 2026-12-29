@@ -6,6 +6,7 @@ import { aulaParada, aulaRevolucao } from '../shared/exemplos'
 import { criarAcervo } from './acervo'
 import type { Artigo } from './artigos'
 import { FalhaIA } from './gerar'
+import { INSTRUCOES } from './instrucoes'
 import { INSTRUCOES_DA_RESPOSTA, responder, type PerguntarIA } from './responder'
 
 const artigo: Artigo = {
@@ -256,5 +257,16 @@ describe('o que a resposta guarda e o que tira', () => {
   it('as buscas de uma chamada que falhou contam', async () => {
     const falha = vi.fn<PerguntarIA>(async () => Promise.reject(new FalhaIA('limite', uso, 3)))
     expect(await perguntar('falhou depois de buscar', falha)).toEqual({ ok: false, erro: 'limite', uso, buscas: 3 })
+  })
+})
+
+describe('quando a IA marca emergência', () => {
+  it('diagrama, termos e cartões saem', async () => {
+    const r = await perguntar('uma pergunta que as regras não viram', ia({ ...corpo, emergencia: 'cvv' }))
+    expect(r.ok && r.valor).toMatchObject({ aviso: 'cvv', diagrama: { curioso: null, estudante: null }, glossario: [], cartoes: [] })
+  })
+
+  it('a aula também não escreve método de autolesão', () => {
+    expect(INSTRUCOES).toMatch(/NUNCA descreva métodos, meios, quantidades ou doses de suicídio ou autolesão/)
   })
 })

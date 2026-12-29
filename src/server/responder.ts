@@ -309,10 +309,14 @@ export async function responder(
   const fontes = fontesDe(artigos, resposta.paginas, artigoIds, [...citados(curioso), ...citados(estudante), ...fontesUsadas])
   const numeros = new Map(fontes.map((f, i) => [f.url, i + 1]))
   const citar = (t: string) => comNumeros(t, numeros)
+  // Marcada como emergência, a resposta é só o texto: sem desenho, termos nem cartões.
+  const semExtras = marcada !== 'nenhuma'
   const valor: RespostaEstudo = {
-    ...semEnderecos(texto),
+    ...semEnderecos(semExtras ? { ...texto, glossario: [], cartoes: [] } : texto),
     explicacao: { curioso: citar(curioso), estudante: citar(estudante) },
-    diagrama: semEnderecos({ curioso: conferirDiagrama(diagrama.curioso), estudante: conferirDiagrama(diagrama.estudante) }),
+    diagrama: semExtras
+      ? { curioso: null, estudante: null }
+      : semEnderecos({ curioso: conferirDiagrama(diagrama.curioso), estudante: conferirDiagrama(diagrama.estudante) }),
     fontes,
     origem: video && doVideo ? 'video' : fontes.length ? 'internet' : 'ia',
     ...(video && doVideo && { momentos: momentosQueExistem(momentos, video) }),

@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { AreaSchema, DiagramaSchema, ArtigoExplicadoSchema, RespostaEstudoSchema, TextosSchema, type Aula, type ArtigoExplicado, type RespostaEstudo, type ErroIA, type Legenda, type Provedor, type Uso } from '../shared/tipos'
 import { AulaPedidaSchema, revalidar } from './conferir'
 import { encontrar, radicais } from './etiquetas'
-import { INSTRUCOES } from './instrucoes'
+import { INSTRUCOES, REGRA_DE_RISCO } from './instrucoes'
 import { MODELO_CLAUDE, MODELO_OPENAI } from './provedores/modelos'
 
 const curto = z.string().max(200)
@@ -76,7 +76,7 @@ const MODELOS: Record<Provedor, string> = { claude: MODELO_CLAUDE, openai: MODEL
 const hash = (texto: string) => createHash('sha256').update(texto).digest('hex')
 
 /** Muda quando as instruções ou o formato mudam: aula feita com o pedido antigo não serve. */
-const versaoDoPedido = () => hash(INSTRUCOES + JSON.stringify(z.toJSONSchema(AulaPedidaSchema)))
+const versaoDoPedido = () => hash(INSTRUCOES.replace(REGRA_DE_RISCO, '') + JSON.stringify(z.toJSONSchema(AulaPedidaSchema)))
 
 function temasDaAula(aula: Aula, videoId: string): Tema[] {
   return aula.cenas.flatMap((cena) => {

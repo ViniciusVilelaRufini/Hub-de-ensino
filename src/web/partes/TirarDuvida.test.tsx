@@ -333,3 +333,21 @@ describe('dúvidas sobre o próprio vídeo', () => {
     expect(video.irPara).toHaveBeenCalledWith(130)
   })
 })
+
+describe('recusa e frase ambígua', () => {
+  it('a IA que recusa uma pergunta marcada deixa o aviso com o telefone', async () => {
+    abrir()
+    escrever('prevenção do suicídio')
+    enviar()
+    await chegar({ ok: false, erro: 'recusada' })
+    expect(screen.getByRole('alert').textContent).toContain('188')
+  })
+
+  it('frase ambígua mostra o aviso e segue normalmente', () => {
+    abrir()
+    escrever('quero desistir de tudo')
+    enviar()
+    expect(screen.getByRole('alert').textContent).toContain('188')
+    expect(pedidos).toHaveLength(1)
+  })
+})

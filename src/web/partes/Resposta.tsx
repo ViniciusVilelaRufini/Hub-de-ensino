@@ -209,11 +209,19 @@ export function Andamento({
         </button>
       </div>
     )
-  if (fase.fase === 'erro')
+  if (fase.fase === 'erro') {
+    const marcada = emergenciaNa(fase.pergunta)
     return (
       <div className="falha-da-resposta">
         <p role="alert">
-          {fase.erro === 'servidor' ? SEM_SERVIDOR : pedeMetodo(fase.pergunta) ? SEM_METODOS : FALHAS[fase.erro]}
+          {fase.erro === 'servidor'
+            ? SEM_SERVIDOR
+            : pedeMetodo(fase.pergunta)
+              ? SEM_METODOS
+              : fase.erro === 'recusada' && marcada
+                ? // A IA não quis responder a uma pergunta delicada: ficam os telefones.
+                  AVISOS[marcada === 'tema' ? 'cvv' : marcada]
+                : FALHAS[fase.erro]}
           {(fase.erro === 'sem-conexao' || fase.erro === 'sem-acesso') && (
             <>
               {' '}
@@ -225,11 +233,12 @@ export function Andamento({
         {fase.erro === 'limite' && <PlanoChatGPT limite />}
       </div>
     )
+  }
   const { aviso } = fase.resposta
   return (
     <>
       {/* A IA pode ver o que as regras não viram. */}
-      {aviso && !avisoInteiro(fase.pergunta) && (
+      {aviso && (emergenciaNa(fase.pergunta) ?? 'tema') === 'tema' && (
         <p className="aviso-de-emergencia" role="alert">
           {AVISOS[aviso]}
         </p>
