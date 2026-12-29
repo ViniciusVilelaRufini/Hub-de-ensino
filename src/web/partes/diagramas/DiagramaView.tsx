@@ -34,7 +34,8 @@ function desenhar(d: Diagrama): Desenho {
   }
 }
 
-export function DiagramaView({ diagrama, movimento }: { diagrama: Diagrama | null; movimento: Movimento }) {
+/** `aoExplorar` avisa que a pessoa começou a mexer no desenho: durante a aula, isso fixa a cena. */
+export function DiagramaView({ diagrama, movimento, aoExplorar }: { diagrama: Diagrama | null; movimento: Movimento; aoExplorar?: () => void }) {
   if (!diagrama) return null
-  return <Quadro {...desenhar(diagrama)} chave={JSON.stringify(diagrama)} movimento={movimento} />
+  return <Quadro {...desenhar(diagrama)} chave={JSON.stringify(diagrama)} movimento={movimento} aoExplorar={aoExplorar} />
 }

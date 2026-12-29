@@ -98,8 +98,8 @@ export function raizes(d: DiagramaFuncao): number[] {
   return [...new Set(arredondadas)].sort((a, b) => a - b)
 }
 
-export function numero(n: number): string {
-  return n.toLocaleString('pt-BR', { maximumFractionDigits: 2 }).replace('-', '−')
+export function numero(n: number, casas = 2): string {
+  return n.toLocaleString('pt-BR', { maximumFractionDigits: casas }).replace('-', '−')
 }
 
 export function formula({ forma, a, b, c }: DiagramaFuncao): string {
@@ -191,4 +191,69 @@ export function segmentar(texto: string, partes: string[]): { texto: string; not
   }
   if (fim < texto.length) pedacos.push({ texto: texto.slice(fim), nota: null })
   return pedacos
+}
+
+/** A maior parte em comum, na mesma ordem: os índices dela em `a` e em `b`. */
+export function emComum(a: string[], b: string[]): { emA: Set<number>; emB: Set<number> } {
+  const quanto = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0))
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      quanto[i]![j] = a[i] === b[j] ? 1 + quanto[i + 1]![j + 1]! : Math.max(quanto[i + 1]![j]!, quanto[i]![j + 1]!)
+  const emA = new Set<number>()
+  const emB = new Set<number>()
+  for (let i = 0, j = 0; i < a.length && j < b.length; ) {
+    if (a[i] === b[j]) {
+      emA.add(i++)
+      emB.add(j++)
+    } else if (quanto[i + 1]![j]! >= quanto[i]![j + 1]!) i++
+    else j++
+  }
+  return { emA, emB }
+}
+
+/** Uma linha da conta cortada no que é novo e no que já estava na anterior. */
+export function mudancas(antes: string, depois: string): { texto: string; novo: boolean }[] {
+  const cortar = (t: string) => t.match(/\s+|[\p{L}\p{N}.,]+|./gu) ?? []
+  const pedacos = cortar(depois)
+  const { emB } = emComum(cortar(antes), pedacos)
+  const juntos: { texto: string; novo: boolean }[] = []
+  pedacos.forEach((texto, i) => {
+    const ultimo = juntos.at(-1)
+    // O espaço só entra no grifo entre dois pedaços novos.
+    const novo = texto.trim() ? !emB.has(i) : i > 0 && !emB.has(i - 1) && i + 1 < pedacos.length && !emB.has(i + 1)
+    if (ultimo?.novo === novo) ultimo.texto += texto
+    else juntos.push({ texto, novo })
+  })
+  return juntos
+}
+
+/** O maior "número redondo" (1, 2 ou 5 vezes uma potência de 10) até `n`. */
+export function redondo(n: number): number {
+  const base = 10 ** Math.floor(Math.log10(n))
+  return (n / base >= 5 ? 5 : n / base >= 2 ? 2 : 1) * base
+}
+const redondoAcima = (n: number) => {
+  const r = redondo(n)
+  return r >= n * (1 - 1e-9) ? r : redondo(r * 2.5)
+}
+/** Tira o resto da conta em binário: 0,30000000000000004 vira 0,3. */
+export const limpar = (n: number) => Number(n.toPrecision(12)) || 0
+
+export type Controle = { letra: 'a' | 'b' | 'c'; limite: number; passo: number }
+
+/** Até onde cada número da fórmula pode ir, sem a curva perder o sentido no trecho desenhado. */
+export function controlesDaFuncao(d: DiagramaFuncao): Controle[] {
+  const { yMin, yMax } = amostrar(d)
+  const altura = yMax - yMin
+  const longe = Math.max(Math.abs(d.xMin), Math.abs(d.xMax)) || 1
+  const minimo = {
+    linear: { a: altura / longe, b: altura / 2 },
+    quadratica: { a: altura / longe ** 2, b: altura / longe, c: altura / 2 },
+    seno: { a: altura / 2, b: 2 / longe, c: altura / 2 },
+    exponencial: { a: altura / 4, b: 1 / longe, c: altura / 2 },
+  }[d.forma]
+  return (Object.entries(minimo) as [Controle['letra'], number][]).map(([letra, m]) => {
+    const limite = redondoAcima(Math.max(2 * Math.abs(d[letra]), m))
+    return { letra, limite, passo: limpar(redondo(limite / 40)) }
+  })
 }

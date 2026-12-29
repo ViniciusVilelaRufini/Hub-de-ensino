@@ -36,7 +36,8 @@ export function Paineis({ paineis, aula, nivel, t }: { paineis: ReturnType<typeo
       {cena?.diagrama[nivel] && (
         <section>
           <h2>Diagrama</h2>
-          <DiagramaView diagrama={cena.diagrama[nivel]} movimento={movimento} />
+          {/* Explorar fixa a cena, para o desenho não trocar na mão de quem mexe. */}
+          <DiagramaView diagrama={cena.diagrama[nivel]} movimento={movimento} aoExplorar={() => presa || paineis.fixar()} />
         </section>
       )}
       <section>

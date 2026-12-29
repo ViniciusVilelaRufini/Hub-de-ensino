@@ -135,3 +135,105 @@
   .parte.entrou, .funcao path.tracado.entrou, .ecg-correr { animation: none; }
   .funcao path.tracado.espera { opacity: 1; }
 }
+
+/* Explorar: pronto o desenho, cada peça responde ao toque. A escolhida levanta sobre a sombra e ganha
+   um traço de caneta; as ligadas a ela acendem; as outras recuam, sempre legíveis. */
+.tocavel { display: flex; flex-direction: inherit; align-items: inherit; gap: inherit; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; cursor: default; user-select: text; }
+.tocavel:active:not(:disabled) { transform: none; }
+.tocavel::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.tocavel:focus-visible { outline: none; }
+.tocavel:focus-visible::after { outline: 3px solid var(--azul); outline-offset: 3px; border-radius: 7px; }
+.responde .tocavel { cursor: pointer; }
+[data-peca] { position: relative; }
+.responde [data-peca] { transition: transform var(--medio) var(--curva), box-shadow var(--medio) var(--curva), background-color var(--medio), border-color var(--medio), color var(--medio); }
+/* Quem já entrou não refaz a entrada: a animação dela prenderia o transform. */
+.responde .parte.entrou[data-peca]:not([data-peca='']) { animation: none; }
+@media (hover: hover) {
+  .responde :is(.passos, .ciclo, .arvore, .causas) li[data-peca='']:hover, .responde .no-escuro[data-peca='']:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--sombra-da-peca); }
+}
+.quadro-corpo { --sombra-da-peca: var(--laranja); }
+.responde :is(.passos, .ciclo, .arvore, .causas) li[data-peca='frente'], .responde .no-escuro[data-peca='frente'], .responde .conta-resultado[data-peca='frente'] { z-index: 1; transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--sombra-da-peca); }
+.responde :is(.passos, .ciclo, .arvore, .causas) li[data-peca]:active, .responde .no-escuro[data-peca]:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--sombra-da-peca); transition-duration: var(--rapido); }
+.responde :is(.passos, .ciclo, .arvore, .causas) li[data-peca='recuada'], .responde .conta-resultado[data-peca='recuada'] { transform: scale(0.98); border: 1.5px dashed var(--traco); background: var(--cartao); color: var(--cinza); }
+.responde .no-escuro[data-peca='recuada'] { transform: scale(0.98); }
+.responde [data-peca='recuada'] strong { color: inherit; }
+.risco { position: absolute; left: 10px; bottom: 1px; pointer-events: none; }
+.quadro-corpo svg.risco { width: calc(100% - 20px); height: 7px; }
+.risco path { fill: none; stroke: var(--laranja); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 1; animation: desenhar var(--tela) ease-out both; }
+
+/* As ligações acesas. */
+.passos li + li::before, .ciclo li + li::before { transition: color var(--medio), transform var(--medio) var(--curva); }
+.responde :is(.passos, .ciclo):has([data-peca='frente']) li::before { color: var(--traco); }
+.responde :is(.passos, .ciclo) li[data-peca='frente']::before, .responde :is(.passos, .ciclo) li[data-peca='frente'] + li::before { color: var(--laranja); transform: scale(1.45); }
+/* A primeira e a última do ciclo se ligam pela chave tracejada. */
+.responde .ciclo ol:has(> li:is(:first-child, :last-child)[data-peca='frente'])::before { border-left: 3px solid var(--laranja); }
+.responde .ciclo ol:has(> li:is(:first-child, :last-child)[data-peca='frente']) > li:is(:first-child, :last-child)::after { border-top: 3px solid var(--laranja); }
+.responde .linha-do-tempo li::before, .responde .linha-do-tempo li::after { transition: transform var(--medio) var(--curva), border-color var(--medio); }
+.responde .linha-do-tempo li[data-peca='frente']::before, .responde .linha-do-tempo li:has(+ [data-peca='frente'])::before { border-left: 2.5px solid var(--laranja); }
+.responde .linha-do-tempo li[data-peca='frente']::after { transform: scale(1.5); }
+.responde .linha-do-tempo li[data-peca='recuada'] { color: var(--cinza); }
+.responde .linha-do-tempo li[data-peca='recuada']::after { background: var(--traco); box-shadow: none; }
+.linha-do-tempo .risco { left: 22px; bottom: 9px; max-width: 220px; }
+.linha-do-tempo li:last-child .risco { bottom: -7px; }
+.responde .arvore:has([data-peca='frente']) > .no-escuro { box-shadow: 0 0 0 3px var(--laranja); }
+.responde .arvore:has([data-peca='frente']) > ul::before { border-left: 2.5px solid var(--laranja); }
+.responde .causas:has(.causas-antes [data-peca='frente'], .no-escuro[data-peca='frente']) > .no-escuro::before,
+.responde .causas:has(.causas-depois [data-peca='frente'], .no-escuro[data-peca='frente']) > .no-escuro::after { font-size: 26px; font-weight: 700; }
+.responde .no-escuro[data-peca='ligada'] { box-shadow: 0 0 0 3px var(--laranja); }
+
+/* Os que não são caixas: grifo de marca-texto em vez de sombra. */
+.responde :is(.lado, .trecho) li[data-peca='frente'], .responde .conta p[data-peca='frente']:not(.conta-resultado) { z-index: 1; margin-inline: -6px; padding-inline: 6px; border-radius: 4px; background: var(--cartao); box-shadow: 3px 3px 0 var(--sombra-da-peca), 0 0 0 1.5px var(--contorno); }
+.responde :is(.lado, .trecho) li[data-peca='recuada'], .responde .conta p[data-peca='recuada'] { color: var(--cinza); }
+.lado { --sombra-da-peca: var(--azul); }
+.lado-outro { --sombra-da-peca: var(--laranja); }
+.responde .lado li[data-peca='frente'] { border-top-color: transparent; }
+.trecho li { padding: 4px 0; }
+.trecho mark { transition: background-color var(--medio), color var(--medio); }
+.responde .trecho mark { cursor: pointer; }
+.trecho mark.aceso { background: var(--laranja-escuro); color: var(--cartao); }
+.trecho mark.aceso sup { color: inherit; }
+.conta p { padding: 2px 10px; }
+.conta .tocavel { display: inline; width: auto; }
+/* O grifo já marca a linha. */
+.conta .risco { display: none; }
+.mudou { padding: 0 2px; background: linear-gradient(var(--laranja-claro), var(--laranja-claro)) 0 0 / 100% 100% no-repeat; border-bottom: 2.5px solid var(--laranja); color: var(--laranja-escuro); font-weight: 600; animation: grifar var(--tela) ease-out both; }
+@keyframes grifar { from { background-size: 0 100%; } }
+
+/* A ligação em palavras, com o lugar guardado desde o começo. */
+.quadro .ligacao { max-width: none; }
+.ligacao { min-height: 2.8em; padding-top: 8px; border-top: 1px dashed var(--linha); color: var(--cinza); font-size: 14px; line-height: 1.35; }
+.ligacao.acesa { color: var(--tinta); }
+
+/* A curva que se mexe. */
+.grafico { touch-action: pan-y; user-select: none; }
+.grafico.mexe { cursor: grab; }
+.grafico.pegando { cursor: grabbing; }
+.funcao .fantasma { fill: none; stroke: var(--traco); stroke-width: 1.6; stroke-dasharray: 5 5; }
+.funcao .guia { fill: none; stroke: var(--laranja); stroke-width: 1.4; stroke-dasharray: 3 4; }
+.funcao .ponto-sombra { fill: var(--laranja); }
+.funcao .ponto-corpo { fill: var(--cartao); stroke: var(--tinta); stroke-width: 2.4; transition: r var(--rapido); }
+.grafico.pegando .ponto-corpo { r: 8.5px; }
+.ponto-no-teclado:focus-visible + svg .ponto-corpo { stroke: var(--azul); stroke-width: 4; r: 9px; }
+.leitura { min-height: 30px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; font-family: var(--mono); font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
+.e-raiz { padding: 0 8px; border: 1.5px solid var(--laranja); border-radius: 5px; color: var(--laranja-texto); }
+.frase-raizes { min-height: 1.4em; }
+.mexer { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; padding-top: 10px; border-top: 1px dashed var(--linha); }
+.mexer label { flex: 1 1 64px; min-width: 0; font-family: var(--mono); font-size: 14px; font-variant-numeric: tabular-nums; }
+.mexer em { font-family: var(--serifa); font-size: 19px; }
+.mexer .botao-leve { margin-top: 2px; }
+/* O botão sempre na linha de baixo. */
+.mexer::after { content: ''; flex-basis: 100%; order: 1; }
+.mexer .botao-leve { order: 2; }
+.mexer input { display: block; width: 100%; height: 32px; margin: 0; appearance: none; background: transparent; cursor: grab; touch-action: pan-y; }
+.mexer input:active { cursor: grabbing; }
+.mexer input:disabled { cursor: default; opacity: 0.6; }
+.mexer input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--azul) var(--onde), var(--trilho) var(--onde)); }
+.mexer input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--trilho); }
+.mexer input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--azul); }
+.mexer input::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -9px; border: 2px solid var(--contorno); border-radius: 50%; background: var(--cartao); box-shadow: 2px 2px 0 var(--azul); }
+.mexer input::-moz-range-thumb { width: 17px; height: 17px; border: 2px solid var(--contorno); border-radius: 50%; background: var(--cartao); box-shadow: 2px 2px 0 var(--azul); }
+
+@media (prefers-reduced-motion: reduce) {
+  .responde [data-peca], .passos li + li::before, .ciclo li + li::before, .responde .linha-do-tempo li::before, .responde .linha-do-tempo li::after, .trecho mark, .funcao .ponto-corpo { transition: none; }
+  .risco path, .mudou { animation: none; }
+}

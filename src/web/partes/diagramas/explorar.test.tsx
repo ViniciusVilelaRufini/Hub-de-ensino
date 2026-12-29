@@ -1,0 +1,198 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { aulaParabola, aulaRevolucao } from '../../../shared/exemplos'
+import type { Aula, Diagrama } from '../../../shared/tipos'
+import { Paineis } from '../Paineis'
+import { usePaineis } from '../usePaineis'
+import { controlesDaFuncao, mudancas, type DiagramaFuncao } from './calculos'
+import { DiagramaView } from './DiagramaView'
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+const pronto = { tocando: false, pular: true }
+const animando = { tocando: true, pular: false }
+const abrir = (diagrama: Diagrama, aoExplorar = vi.fn(), movimento = pronto) => ({
+  aoExplorar,
+  ...render(<DiagramaView diagrama={diagrama} movimento={movimento} aoExplorar={aoExplorar} />),
+})
+const peca = (nome: string | RegExp) => screen.getByRole('button', { name: nome })
+const situacao = (nome: string | RegExp) => peca(nome).closest('[data-peca]')!.getAttribute('data-peca')
+const nota = () => screen.getByRole('status').textContent
+
+const CICLO: Diagrama = { tipo: 'ciclo', etapas: ['evapora', 'condensa', 'chove', 'corre'].map((nome) => ({ nome, descricao: `d-${nome}` })) }
+const FUNCAO: DiagramaFuncao = { tipo: 'funcao', forma: 'quadratica', a: 1, b: -4, c: 3, xMin: -1, xMax: 5, marcarRaizes: true }
+
+describe('explorar as peças', () => {
+  it('só responde depois que o desenho termina', () => {
+    vi.useFakeTimers()
+    const { aoExplorar } = abrir(CICLO, vi.fn(), animando)
+    fireEvent.click(peca(/evapora/))
+    expect(aoExplorar).not.toHaveBeenCalled()
+    expect(peca(/evapora/).getAttribute('aria-pressed')).toBe('false')
+    for (let i = 0; i < 80; i++) act(() => void vi.advanceTimersByTime(50))
+    fireEvent.click(peca(/evapora/))
+    expect(aoExplorar).toHaveBeenCalledOnce()
+    expect(situacao(/evapora/)).toBe('frente')
+  })
+
+  it('ciclo: a peça vem para a frente, as vizinhas acendem, a outra recua e a ligação vai em palavras', async () => {
+    const usuario = userEvent.setup()
+    abrir(CICLO)
+    await usuario.click(peca(/evapora/))
+    expect(situacao(/evapora/)).toBe('frente')
+    expect(situacao(/condensa/)).toBe('ligada')
+    expect(situacao(/corre/)).toBe('ligada')
+    expect(situacao(/chove/)).toBe('recuada')
+    expect(nota()).toContain('corre')
+    expect(nota()).toContain('condensa')
+    await usuario.click(peca(/evapora/))
+    expect(situacao(/chove/)).toBe('')
+  })
+
+  it('com o teclado: Enter escolhe e Esc solta', async () => {
+    const usuario = userEvent.setup()
+    abrir(CICLO)
+    act(() => peca(/chove/).focus())
+    await usuario.keyboard('{Enter}')
+    expect(situacao(/chove/)).toBe('frente')
+    await usuario.keyboard('{Escape}')
+    expect(situacao(/chove/)).toBe('')
+  })
+
+  it('causas: uma causa acende o fato, não as consequências; o fato acende tudo', async () => {
+    const usuario = userEvent.setup()
+    abrir({ tipo: 'causas', causas: ['frio', 'fome'], fato: 'êxodo', consequencias: ['cidades'] })
+    await usuario.click(peca('frio'))
+    expect([situacao('êxodo'), situacao('fome'), situacao('cidades')]).toEqual(['ligada', 'recuada', 'recuada'])
+    await usuario.click(peca('êxodo'))
+    expect([situacao('frio'), situacao('fome'), situacao('cidades')]).toEqual(['ligada', 'ligada', 'ligada'])
+  })
+
+  it.each<[Diagrama, RegExp]>([
+    [{ tipo: 'partes', todo: 'o todo', partes: [{ nome: 'asa', descricao: 'voa' }, { nome: 'bico', descricao: 'come' }] }, /asa/],
+    [{ tipo: 'linha-do-tempo', eventos: [{ quando: '1500', oque: 'chegada' }, { quando: '1822', oque: 'grito' }] }, /1500/],
+    [{ tipo: 'classificacao', raiz: 'seres', grupos: [{ nome: 'aves', exemplos: ['pato'] }, { nome: 'peixes', exemplos: ['pacu'] }] }, /aves/],
+    [{ tipo: 'passos', itens: ['bater', 'assar'] }, /bater/],
+    [{ tipo: 'comparacao', esquerda: { titulo: 'A', pontos: ['liso'] }, direita: { titulo: 'B', pontos: ['áspero'] } }, /liso/],
+    [{ tipo: 'trecho', texto: 'Ser ou não ser', notas: [{ parte: 'Ser', comentario: 'verbo' }, { parte: 'não', comentario: 'nega' }] }, /verbo/],
+  ])('$tipo: tocar fixa e destaca', async (diagrama, nome) => {
+    const { aoExplorar } = abrir(diagrama)
+    await userEvent.setup().click(peca(nome))
+    expect(aoExplorar).toHaveBeenCalled()
+    expect(situacao(nome)).toBe('frente')
+  })
+
+  it('trecho: tocar na nota acende o pedaço do texto, e tocar no pedaço acende a nota', async () => {
+    const usuario = userEvent.setup()
+    const { container } = abrir({ tipo: 'trecho', texto: 'Ser ou não ser', notas: [{ parte: 'Ser', comentario: 'verbo' }, { parte: 'não', comentario: 'nega' }] })
+    const [ser, nao] = container.querySelectorAll('mark')
+    await usuario.click(peca(/verbo/))
+    expect(ser!.className).toContain('aceso')
+    await usuario.click(nao!)
+    expect(situacao(/nega/)).toBe('frente')
+    expect(ser!.className).not.toContain('aceso')
+  })
+
+  it('conta: destaca só o que mudou da linha anterior', async () => {
+    const { container } = abrir({ tipo: 'conta', linhas: ['f(3) = 3² − 18 + 5', 'f(3) = 9 − 18 + 5'], resultado: '−4' })
+    await userEvent.setup().click(peca('f(3) = 9 − 18 + 5'))
+    expect([...container.querySelectorAll('.mudou')].map((m) => m.textContent)).toEqual(['9'])
+  })
+
+  it('trocar de desenho ou pedir "Ver de novo" solta a peça', async () => {
+    const usuario = userEvent.setup()
+    const { rerender } = abrir(CICLO)
+    await usuario.click(peca(/evapora/))
+    await usuario.click(peca('Ver de novo'))
+    expect(situacao(/evapora/)).toBe('')
+    rerender(<DiagramaView diagrama={{ tipo: 'passos', itens: ['um', 'dois'] }} movimento={pronto} />)
+    expect(situacao('um')).toBe('')
+  })
+})
+
+describe('explorar a função', () => {
+  it('o ponto anda e diz x e y; perto da raiz, encaixa nela', () => {
+    const { aoExplorar } = abrir(FUNCAO)
+    const ponto = screen.getByRole('slider', { name: 'Ponto na curva' })
+    fireEvent.change(ponto, { target: { value: '4' } })
+    expect(ponto.getAttribute('aria-valuetext')).toBe('x = 4, y = 3')
+    expect(aoExplorar).toHaveBeenCalled()
+    fireEvent.change(ponto, { target: { value: '3' } })
+    expect(ponto.getAttribute('aria-valuetext')).toBe('x = 3, y = 0, raiz')
+  })
+
+  it('a, b e c deformam na hora e "Voltar ao original" desfaz', async () => {
+    const { container } = abrir(FUNCAO)
+    const curva = () => container.querySelector('path.tracado')!.getAttribute('d')
+    const antes = curva()
+    expect(peca('Voltar ao original')).toHaveProperty('disabled', true)
+    fireEvent.change(screen.getByRole('slider', { name: 'a' }), { target: { value: '2' } })
+    expect(screen.getByText('y = 2x² − 4x + 3')).toBeTruthy()
+    expect(screen.getByText('Não cruza o eixo x.')).toBeTruthy()
+    expect(curva()).not.toBe(antes)
+    await userEvent.setup().click(peca('Voltar ao original'))
+    expect(screen.getByText('y = x² − 4x + 3')).toBeTruthy()
+    expect(curva()).toBe(antes)
+  })
+
+  it('durante a construção os controles esperam', () => {
+    abrir(FUNCAO, vi.fn(), animando)
+    for (const controle of screen.getAllByRole('slider')) expect(controle).toHaveProperty('disabled', true)
+  })
+
+  it('os controles alcançam o valor original e o zero, e só os números que a forma usa', () => {
+    const controles = controlesDaFuncao(FUNCAO)
+    expect(controles.map((c) => c.letra)).toEqual(['a', 'b', 'c'])
+    for (const { letra, limite, passo } of controles) {
+      expect(limite).toBeGreaterThanOrEqual(Math.abs(FUNCAO[letra]))
+      expect(Math.abs(limite / passo - Math.round(limite / passo))).toBeLessThan(1e-6)
+    }
+    expect(controlesDaFuncao({ ...FUNCAO, forma: 'linear' }).map((c) => c.letra)).toEqual(['a', 'b'])
+    for (const forma of ['linear', 'quadratica', 'seno', 'exponencial'] as const)
+      for (const c of controlesDaFuncao({ ...FUNCAO, forma, a: 0, b: 0, c: 0 })) expect(c.limite).toBeGreaterThan(0)
+  })
+})
+
+describe('mudancas', () => {
+  it('separa o novo do que continua, sem perder texto', () => {
+    const pedacos = mudancas('Δ = (−6)² − 4 · 1 · 5', 'Δ = 36 − 20 = 16')
+    expect(pedacos.map((p) => p.texto).join('')).toBe('Δ = 36 − 20 = 16')
+    expect(pedacos.filter((p) => p.novo).map((p) => p.texto.trim()).join(' ')).toContain('36')
+    expect(mudancas('a + b', 'a + b')).toEqual([{ texto: 'a + b', novo: false }])
+  })
+})
+
+function NosPaineis({ aula, t }: { aula: Aula; t: number }) {
+  const paineis = usePaineis(aula, t, 'estudante', false)
+  return <Paineis paineis={paineis} aula={aula} nivel="estudante" t={t} />
+}
+
+describe('nos painéis', () => {
+  it('explorar fixa a cena, como "Não entendi"', async () => {
+    const usuario = userEvent.setup()
+    const cena = aulaRevolucao.cenas.find((c) => c.diagrama.estudante?.tipo === 'causas')!
+    render(<NosPaineis aula={aulaRevolucao} t={cena.inicio! + 1} />)
+    await usuario.click(peca('Ver de novo'))
+    expect(peca('Fixar')).toBeTruthy()
+    cleanup()
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    render(<NosPaineis aula={aulaRevolucao} t={cena.inicio! + 1} />)
+    const d = cena.diagrama.estudante as Extract<Diagrama, { tipo: 'causas' }>
+    await usuario.click(within(screen.getByRole('figure')).getByRole('button', { name: d.fato }))
+    expect(peca('Soltar')).toBeTruthy()
+  })
+
+  it('mexer na curva também fixa', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    const cena = aulaParabola.cenas.find((c) => c.diagrama.estudante?.tipo === 'funcao')!
+    render(<NosPaineis aula={aulaParabola} t={cena.inicio! + 1} />)
+    fireEvent.change(screen.getByRole('slider', { name: 'a' }), { target: { value: '0' } })
+    expect(peca('Soltar')).toBeTruthy()
+  })
+})

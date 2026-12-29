@@ -242,7 +242,7 @@ describe('ajustes da revisão', () => {
   it('a função nula diz que todo x é raiz, sem lista', () => {
     const tela = render(<DiagramaView diagrama={seno({ a: 0 })} movimento={{ tocando: true, pular: true }} />)
     expect(tela.container.textContent).toContain('vale zero em todo x')
-    expect(tela.container.querySelector('circle')).toBeNull()
+    expect(tela.container.querySelector('.raizes circle')).toBeNull()
   })
 
   it('com movimento reduzido não há "Ver de novo"', () => {
