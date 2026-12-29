@@ -13,6 +13,7 @@ import { ComoFunciona } from '../partes/ComoFunciona'
 import { CartaoSimples, VideoParaContinuar } from '../partes/CartaoDeVideo'
 import { revisaoDeHoje } from '../revisaoDeHoje'
 import { assinar, aulaEmMemoria, lerPreparo, transcricaoColada } from '../preparo'
+import { comPrazo } from '../prazo'
 import { navegar } from '../rota'
 import { comecar } from './comecar'
 import { RODAPE_GERAL, SEM_SERVIDOR } from './mensagens'
@@ -54,25 +55,12 @@ const NA_FILEIRA = 4
 
 const consultar = (videoId: string, sinal: AbortSignal) => consultarAula(videoId, transcricaoColada(videoId), sinal)
 
-/** Quanto a conferência do Começar pode demorar antes de contar como servidor fora do ar. */
-const PRAZO_MS = 5000
-
 /** A aula continua de graça? Sem resposta não se sabe: é falha do servidor, não uma cobrança. */
 async function conferirAgora(videoId: string): Promise<'de-graca' | 'agora-custa' | 'servidor'> {
-  const pedido = new AbortController()
-  let prazo: ReturnType<typeof setTimeout> | undefined
-  const demorou = new Promise<never>((_, falhou) => {
-    prazo = setTimeout(() => {
-      falhou(new Error('demorou'))
-      pedido.abort()
-    }, PRAZO_MS)
-  })
   try {
-    return (await Promise.race([consultar(videoId, pedido.signal), demorou])) === 'nova' ? 'agora-custa' : 'de-graca'
+    return (await comPrazo((sinal) => consultar(videoId, sinal))) === 'nova' ? 'agora-custa' : 'de-graca'
   } catch {
     return 'servidor'
-  } finally {
-    clearTimeout(prazo)
   }
 }
 

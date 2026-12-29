@@ -295,6 +295,30 @@ describe('Início', () => {
       }
     })
 
+    it.each([
+      ['de um vídeo novo', 'nova'],
+      ['de uma aula de graça', 'guardada'],
+    ])('conexões que não respondem no Começar %s: em 5 s o botão volta, e a resposta tardia não começa nada', async (_, estado) => {
+      responder(estado)
+      abrir(`/?link=${encodeURIComponent(URL_VIDEO)}`)
+      await act(async () => {})
+      vi.useFakeTimers()
+      try {
+        let soltar!: (r: Response) => void
+        rotas['/api/conexoes'] = () => new Promise<Response>((r) => (soltar = r))
+        await act(async () => clicar('Começar'))
+        await act(async () => void (await vi.advanceTimersByTimeAsync(5100)))
+        expect(botao('Começar').hasAttribute('disabled')).toBe(false)
+        expect(screen.getByText(/falar com o servidor do hub/)).toBeTruthy()
+        await act(async () => soltar(json(ativa)))
+        await act(async () => void (await vi.advanceTimersByTimeAsync(1000)))
+        expect(window.location.pathname).toBe('/')
+        expect(chamadas('/api/aula')).toEqual([])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('aula apagada em outra aba também não é cobrada sem aviso', async () => {
       guardados.salvar(registro())
       abrir(`/?link=${encodeURIComponent(URL_VIDEO)}`)

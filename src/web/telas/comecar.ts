@@ -3,6 +3,7 @@ import { lerConexoes } from '../api'
 import { guardarOuManter } from '../aulasDaAba'
 import { guardados, type Guardado } from '../guardados'
 import { aulaEmMemoria, lerPreparo, preparar, refazer, type Escolhas } from '../preparo'
+import { comPrazo } from '../prazo'
 import { registroPronto } from '../registroPronto'
 import { navegar } from '../rota'
 
@@ -57,7 +58,7 @@ async function haConta(): Promise<boolean | 'servidor' | null> {
   const antes = endereco()
   let conectada: boolean
   try {
-    conectada = (await lerConexoes()).some((c) => c.ativa)
+    conectada = (await comPrazo(lerConexoes)).some((c) => c.ativa)
   } catch {
     return 'servidor'
   }
