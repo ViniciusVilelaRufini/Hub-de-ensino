@@ -1,6 +1,6 @@
 # Hub de ensino: segunda versão
 
-Situação: **proposta, à espera de aprovação** (29/12/2026). Completa `hub-de-ensino-especificacao.md`; as regras de lá continuam valendo.
+Situação: **aprovada pelo usuário** (29/12/2026). Completa `hub-de-ensino-especificacao.md`; as regras de lá continuam valendo.
 
 ## O que foi pedido
 
