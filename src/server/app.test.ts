@@ -678,6 +678,32 @@ describe('o que foi pago não se perde nem é pago duas vezes', () => {
     await Promise.all(tres)
   })
 
+  const comId = (pedido: string, rota = '/api/pergunta') => pedir(rota, { corpo: { pergunta: 'o que é juro?', contexto: null, pedido } })
+
+  it('perguntar de novo logo depois de cancelar começa um pedido novo', async () => {
+    const uma = comId('a')
+    await chegou(1)
+    await comId('a', '/api/pergunta/cancelar')
+    const outra = comId('b')
+    await chegou(2)
+    soltar.forEach((s) => s())
+    expect(JSON.parse((await outra).texto).ok).toBe(true)
+    await uma
+    expect(sinais[1]!.aborted).toBe(false)
+  })
+
+  it('uma aba não cancela o pedido que a outra ainda espera', async () => {
+    const duas = [comId('a'), comId('b')]
+    await chegou(1)
+    await new Promise((r) => setTimeout(r, 50))
+    await comId('a', '/api/pergunta/cancelar')
+    expect(sinais[0]!.aborted).toBe(false)
+    await comId('b', '/api/pergunta/cancelar')
+    expect(sinais[0]!.aborted).toBe(true)
+    soltar.forEach((s) => s())
+    await Promise.all(duas)
+  })
+
   it('cancelar de propósito interrompe a chamada', async () => {
     const uma = perguntar()
     await chegou(1)

@@ -113,10 +113,12 @@ describe('a janela dos painéis', () => {
     guardar()
     const video = abrirCanal(ID)
     const comandos: Comando[] = []
+    /** Falso: a janela do vídeo sumiu e não responde mais. */
+    const vivo = { atual: true }
     const estado: Estado = { t: inicio(fv) + 1, nivel: 'curioso', fixadaId: null, tocando: true, aoVivo: true }
     video.aoComando((c) => {
       comandos.push(c)
-      if (c.tipo === 'ola') video.publicar(estado)
+      if (c.tipo === 'ola' && vivo.atual) video.publicar(estado)
     })
     const gravar = vi.spyOn(Storage.prototype, 'setItem')
     window.history.replaceState(null, '', `/paineis/${ID}`)
@@ -125,7 +127,7 @@ describe('a janela dos painéis', () => {
         <App />
       </StrictMode>,
     )
-    return { comandos, gravar, publicar: (m: Partial<Estado>) => act(() => video.publicar({ ...estado, ...m })) }
+    return { vivo, comandos, gravar, publicar: (m: Partial<Estado>) => act(() => video.publicar({ ...estado, ...m })) }
   }
   const titulo = () => screen.queryByRole('heading', { level: 3 })?.textContent
 
@@ -150,8 +152,15 @@ describe('a janela dos painéis', () => {
     expect(comandos).toEqual(expect.arrayContaining([{ tipo: 'nivel', nivel: 'estudante' }, { tipo: 'fixar', cenaId: fv!.id }, { tipo: 'juntar' }]))
   })
 
+  it('janela do vídeo escondida, sem publicar, mas que responde: não foi fechada', () => {
+    abrir()
+    passar(20_000)
+    expect(screen.queryByText(/foi fechada/)).toBeNull()
+  })
+
   it('3 segundos sem estado: a janela do vídeo foi fechada; se voltar, continua', () => {
-    const { publicar } = abrir()
+    const { publicar, vivo } = abrir()
+    vivo.atual = false
     passar(2500)
     expect(screen.queryByText(/foi fechada/)).toBeNull()
     passar(1000)
@@ -249,5 +258,40 @@ describe('as duas janelas, itens da revisão', () => {
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Título refeito')
     act(() => video.despedir())
     expect(screen.getByRole('alert').textContent).toContain('A janela do vídeo foi fechada.')
+  })
+})
+
+describe('a sessão e o que se lê do navegador', () => {
+  const chave = `hub:sessao:${ID}`
+  const abrir = () => {
+    const tela = render(<Assistir videoId={ID} busca="" Player={PlayerFalso} />)
+    act(() => player.aoPronto(controle))
+    return tela
+  }
+
+  it('aba aberta não deixa a sessão para uma cópia; recarregar a mantém', () => {
+    sessionStorage.clear()
+    guardar()
+    const tela = abrir()
+    expect(sessionStorage.getItem(chave)).toBeNull()
+    act(() => void window.dispatchEvent(new Event('pagehide')))
+    const minha = sessionStorage.getItem(chave)
+    expect(minha).toBeTruthy()
+    tela.unmount()
+    abrir()
+    act(() => void window.dispatchEvent(new Event('pagehide')))
+    expect(sessionStorage.getItem(chave)).toBe(minha)
+  })
+
+  it('a aula não é relida do navegador a cada desenho', () => {
+    guardar()
+    abrir()
+    passar(500)
+    const ler = vi.spyOn(Storage.prototype, 'getItem')
+    // Abrir a outra janela redesenha a tela sem gravar nada.
+    vi.spyOn(window, 'open').mockReturnValue({ closed: false, close: vi.fn() } as never)
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir painéis em outra janela' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Juntar os painéis' }))
+    expect(ler.mock.calls.filter(([c]) => c.includes(ID))).toEqual([])
   })
 })

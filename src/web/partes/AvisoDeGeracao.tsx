@@ -4,6 +4,8 @@ import { useSyncExternalStore } from 'react'
 import { enderecoDePreparo } from '../telas/comecar'
 import { assinar, cancelar, lerPreparo } from '../preparo'
 
+export const AULA_NOVA = 'hub:aula-nova'
+
 export function AvisoDeGeracao({ rota }: { rota: string }) {
   const preparo = useSyncExternalStore(assinar, lerPreparo)
   if (!preparo || rota === `/preparar/${preparo.id}`) return null
@@ -27,7 +29,11 @@ export function AvisoDeGeracao({ rota }: { rota: string }) {
           {fase === 'pronta' ? (
             <>
               <p>A aula ficou pronta.</p>
-              <a href={`/assistir/${id}`} onClick={() => setTimeout(cancelar)}>
+              <a href={`/assistir/${id}`} onClick={() => {
+                // Quem já está nesta aula recebe a versão nova, e não a que estava aberta.
+                window.dispatchEvent(new Event(AULA_NOVA))
+                setTimeout(cancelar)
+              }}>
                 Abrir a aula
               </a>
             </>

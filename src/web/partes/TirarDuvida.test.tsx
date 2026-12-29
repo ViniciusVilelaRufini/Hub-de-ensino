@@ -279,7 +279,7 @@ describe('itens da revisão', () => {
     enviar()
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(pedidos).toHaveLength(2)
-    expect(pedidos[1]!.corpo).toEqual({ pergunta: 'como rende a poupança hoje', contexto: expect.objectContaining({ videoId: 'abcdefghijk', cenaId: cena.id }) })
+    expect(pedidos[1]!.corpo).toEqual({ pergunta: 'como rende a poupança hoje', contexto: expect.objectContaining({ videoId: 'abcdefghijk', cenaId: cena.id }), pedido: pedidos[0]!.corpo.pedido })
   })
 })
 
@@ -373,7 +373,7 @@ describe('o momento da pergunta', () => {
     escrever('quem inventou o telefone')
     enviar()
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
-    expect(pedidos[1]!.corpo).toEqual({ pergunta: 'quem inventou o telefone', contexto: pedidos[0]!.corpo.contexto })
+    expect(pedidos[1]!.corpo).toEqual({ pergunta: 'quem inventou o telefone', contexto: pedidos[0]!.corpo.contexto, pedido: pedidos[0]!.corpo.pedido })
   })
 
   it.each([

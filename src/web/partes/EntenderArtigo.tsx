@@ -2,7 +2,7 @@
 import { useAvisos } from '../avisos'
 import { PlanoChatGPT } from './PlanoChatGPT'
 import { useEffect, useRef, useState } from 'react'
-import { cancelarPedido, entenderArtigo, type FimDoArtigo } from '../api'
+import { cancelarPedido, entenderArtigo, numeroDePedido, type FimDoArtigo } from '../api'
 import { SEM_SERVIDOR } from '../telas/mensagens'
 import { Custo, FALHAS } from './Resposta'
 import { rodape } from './rodape'
@@ -14,6 +14,7 @@ export function EntenderArtigo({ url, semRevisao }: { url: string; semRevisao: b
   const avisos = useAvisos()
   const [fase, setFase] = useState<Fase>('nada')
   const emCurso = useRef<AbortController | null>(null)
+  const numero = useRef('')
   useEffect(() => () => emCurso.current?.abort(), [])
 
   const pedir = () => {
@@ -27,10 +28,10 @@ export function EntenderArtigo({ url, semRevisao }: { url: string; semRevisao: b
       emCurso.current = null
       setFase(nova)
     }
-    entenderArtigo(url, pedido.signal).then(chegou, () => chegou('servidor'))
+    entenderArtigo(url, pedido.signal, (numero.current = numeroDePedido())).then(chegou, () => chegou('servidor'))
   }
   const cancelar = () => {
-    if (emCurso.current) cancelarPedido('artigo', { url })
+    if (emCurso.current) cancelarPedido('artigo', { url, pedido: numero.current })
     emCurso.current?.abort()
     emCurso.current = null
     setFase('nada')

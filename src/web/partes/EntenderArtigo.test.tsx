@@ -35,7 +35,7 @@ describe('Entender este artigo', () => {
     expect(aoServidor()).toHaveLength(0)
     fireEvent.click(b)
     fireEvent.click(b)
-    expect(aoServidor()).toEqual([expect.objectContaining({ corpo: { url: artigo.url } })])
+    expect(aoServidor()).toEqual([expect.objectContaining({ corpo: { url: artigo.url, pedido: expect.any(String) } })])
     await act(async () => soltar(json({ ok: true, valor, custo: 0.03 })))
     expect(screen.getByRole('heading', { name: 'Sono e memória' })).toBeTruthy()
     expect(screen.getByText('40 adultos <b>')).toBeTruthy()

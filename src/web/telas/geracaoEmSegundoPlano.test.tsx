@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { aulaParada } from '../../shared/exemplos'
+import { aulaParabola, aulaParada } from '../../shared/exemplos'
 import { App } from '../App'
 import { guardados } from '../guardados'
 import { cancelar } from '../preparo'
@@ -71,6 +71,22 @@ describe('Voltar do navegador durante uma geração paga', () => {
     expect(guardados.ler(ID)).not.toBeNull()
     expect(window.location.pathname).toBe('/')
     expect(screen.getByRole('link', { name: 'Abrir a aula' }).getAttribute('href')).toBe(`/assistir/${ID}`)
+  })
+
+  it('"Abrir a aula" já nessa aula mostra a versão nova', async () => {
+    await gerando()
+    guardados.salvar({
+      legenda, aula: aulaParabola, nivel: 'curioso', momento: 'ao-vivo', parouEm: 0, terminou: false,
+      respostas: {}, momentos: [], provedor: 'claude', atualizadoEm: new Date().toISOString(),
+    })
+    await act(async () => navegar(`/assistir/${ID}`))
+    expect(screen.getByText(/identificado: Matemática/)).toBeTruthy()
+    await enviar({ aula: aulaParada, uso: { entrada: 1, saida: 1 }, custo: 0.1 })
+    fireEvent.click(await screen.findByRole('link', { name: 'Abrir a aula' }))
+    expect(screen.getByText(/identificado: Saúde/)).toBeTruthy()
+    expect(screen.queryByText(/identificado: Matemática/)).toBeNull()
+    // O aviso se desfaz logo depois do clique: que isso não caia no próximo teste.
+    await act(async () => void (await new Promise((r) => setTimeout(r))))
   })
 
   it('começar outra não cancela a que está em curso sem a pessoa confirmar', async () => {

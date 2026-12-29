@@ -152,8 +152,8 @@ export async function pesquisar<T, E = never>(parte: 'hub' | 'videos' | 'artigos
 
 export type FimDaPergunta = ({ ok: true; valor: RespostaEstudo } | { ok: false; erro: ErroAula; peloMenos?: true }) & { custo?: number }
 
-export async function perguntar(pergunta: string, contexto: Contexto, deNovo: boolean, sinal: AbortSignal): Promise<FimDaPergunta> {
-  const dados = await json(await pedir('/api/pergunta', { pergunta, contexto, deNovo }, sinal))
+export async function perguntar(pergunta: string, contexto: Contexto, deNovo: boolean, sinal: AbortSignal, pedido: string): Promise<FimDaPergunta> {
+  const dados = await json(await pedir('/api/pergunta', { pergunta, contexto, deNovo, pedido }, sinal))
   if (dados?.ok === true) {
     const lida = RespostaEstudoSchema.safeParse(dados.valor)
     if (lida.success) return { ok: true, valor: lida.data, custo: dados.custo }
@@ -168,14 +168,17 @@ export async function esquecerNoServidor(videoId: string): Promise<void> {
 
 export type FimDoArtigo = ({ ok: true; valor: ArtigoExplicado } | { ok: false; erro: ErroAula | 'artigo-desconhecido' }) & { custo?: number }
 
-export async function entenderArtigo(url: string, sinal: AbortSignal): Promise<FimDoArtigo> {
-  const dados = await json(await pedir('/api/artigo/entender', { url }, sinal))
+export async function entenderArtigo(url: string, sinal: AbortSignal, pedido: string): Promise<FimDoArtigo> {
+  const dados = await json(await pedir('/api/artigo/entender', { url, pedido }, sinal))
   if (dados?.ok === true) {
     const lida = ArtigoExplicadoSchema.safeParse(dados.valor)
     if (lida.success) return { ok: true, valor: lida.data, custo: dados.custo }
   } else if (dados?.ok === false && typeof dados.erro === 'string' && dados.erro !== 'falha') return dados
   throw new SemServidor()
 }
+
+/** Um número por clique: é por ele que o "Cancelar" de uma aba não desfaz o pedido de outra. */
+export const numeroDePedido = () => Math.random().toString(36).slice(2, 12)
 
 /** O "Cancelar" de propósito: o servidor para o pedido à IA. Sair da tela não chama isto. */
 export const cancelarPedido = (o: 'pergunta' | 'artigo', corpo: object) =>

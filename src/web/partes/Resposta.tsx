@@ -4,7 +4,7 @@ import { PlanoChatGPT } from './PlanoChatGPT'
 import { useEffect, useRef, useState } from 'react'
 import { AVISOS, avisoInteiro, emergenciaNa, pedeMetodo } from '../../shared/emergencia'
 import type { Contexto, ErroAula, Nivel, RespostaEstudo } from '../../shared/tipos'
-import { cancelarPedido, perguntar } from '../api'
+import { cancelarPedido, numeroDePedido, perguntar } from '../api'
 import { SEM_SERVIDOR } from '../telas/mensagens'
 import { DiagramaView } from './diagramas/DiagramaView'
 import { DadosDoArtigo } from './Fontes'
@@ -35,7 +35,7 @@ type Fase =
 export function usePergunta(contexto: Contexto) {
   const [fase, setFase] = useState<Fase>({ fase: 'nada' })
   const emCurso = useRef<AbortController | null>(null)
-  const enviada = useRef<{ pergunta: string; contexto: Contexto }>({ pergunta: '', contexto: null })
+  const enviada = useRef<{ pergunta: string; contexto: Contexto; pedido: string }>({ pergunta: '', contexto: null, pedido: '' })
   // Sair da tela só deixa de esperar: o servidor termina e guarda o que já está sendo pago.
   useEffect(() => () => emCurso.current?.abort(), [])
 
@@ -48,14 +48,14 @@ export function usePergunta(contexto: Contexto) {
       const pedido = new AbortController()
       emCurso.current = pedido
       // Cancelar manda o mesmo: o servidor reconhece o pedido pela aula e pelo momento.
-      enviada.current = { pergunta, contexto: doMomento }
+      enviada.current = { pergunta, contexto: doMomento, pedido: numeroDePedido() }
       setFase({ fase: 'enviando', pergunta })
       const chegou = (nova: Fase) => {
         if (pedido.signal.aborted) return
         emCurso.current = null
         setFase(nova)
       }
-      perguntar(pergunta, doMomento, deNovo, pedido.signal).then(
+      perguntar(pergunta, doMomento, deNovo, pedido.signal, enviada.current.pedido).then(
         (r) =>
           chegou(
             r.ok

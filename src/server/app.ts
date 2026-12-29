@@ -1,6 +1,6 @@
 // As rotas do hub. Escuta só este computador, e só atende o próprio site.
 import express, { type ErrorRequestHandler, type Request, type RequestHandler, type Response } from 'express'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -232,18 +232,43 @@ export function criarApp(dep: Dependencias = {}) {
    * O que já está sendo pago. Sair da tela não interrompe: a resposta chega e fica guardada; um
    * pedido igual espera o mesmo. Só o "Cancelar" interrompe.
    */
-  type Pago = { parar: AbortController; fim: Promise<{ custo?: number; [campo: string]: unknown }> }
+  /** `esperando`: os pedidos (um por clique, de qualquer aba) que ainda querem a resposta, na ordem. */
+  type Pago = { parar: AbortController; fim: Promise<{ custo?: number; [campo: string]: unknown }>; esperando: string[] }
   const emPagamento = new Map<string, Pago>()
-  const umaVez = async (chave: string, fazer: (sinal: AbortSignal) => Pago['fim']) => {
-    const antes = emPagamento.get(chave)
-    // Quem só esperou não pagou de novo: o custo vai uma vez.
-    if (antes) return { ...(await antes.fim), custo: undefined }
-    const parar = new AbortController()
-    const fim = fazer(parar.signal).finally(() => emPagamento.delete(chave))
-    emPagamento.set(chave, { parar, fim })
-    return fim
+  const umaVez = async (chave: string, pedido: string, fazer: (sinal: AbortSignal) => Pago['fim']) => {
+    let pago = emPagamento.get(chave)
+    if (!pago) {
+      const parar = new AbortController()
+      const novo: Pago = { parar, esperando: [], fim: undefined as never }
+      novo.fim = fazer(parar.signal).finally(() => {
+        if (emPagamento.get(chave) === novo) emPagamento.delete(chave)
+      })
+      emPagamento.set(chave, (pago = novo))
+    }
+    pago.esperando.push(pedido)
+    const r = await pago.fim
+    // Quem só esperou não pagou de novo: o custo vai uma vez, para o mais antigo que ficou.
+    return pago.esperando[0] === pedido ? r : { ...r, custo: undefined }
   }
-  const cancelar = (chave: string) => emPagamento.get(chave)?.parar.abort()
+  /** Só interrompe quando ninguém mais espera; o próximo pedido igual já começa outro. */
+  const cancelar = (chave: string, pedido: string | null) => {
+    const pago = emPagamento.get(chave)
+    if (!pago) return
+    // Sem número não há como saber de quem é: interrompe.
+    if (pedido !== null) {
+      const lugar = pago.esperando.indexOf(pedido)
+      if (lugar < 0) return
+      pago.esperando.splice(lugar, 1)
+      if (pago.esperando.length) return
+    }
+    pago.parar.abort()
+    emPagamento.delete(chave)
+  }
+  /** O número que o navegador dá a cada clique. */
+  const numeroDoPedido = (req: Request) => {
+    const { pedido } = campos(req)
+    return typeof pedido === 'string' && pedido && pedido.length <= 64 ? pedido : null
+  }
 
   const lerPergunta = (req: Request) => {
     const { pergunta: bruta, contexto, deNovo } = campos(req)
@@ -257,7 +282,7 @@ export function criarApp(dep: Dependencias = {}) {
   app.post('/api/pergunta', soDoSite, async (req, res) => {
     const pedido = lerPergunta(req)
     if (!pedido) return recusar(res, 400, 'pedido-invalido')
-    const resposta = await umaVez(pedido.chave(pedido.deNovo), async (sinal) => {
+    const resposta = await umaVez(pedido.chave(pedido.deNovo), numeroDoPedido(req) ?? randomUUID(), async (sinal) => {
       const chamar = await conexoes.chamarAtiva()
       const r = await responder(
         pedido.q,
@@ -275,8 +300,8 @@ export function criarApp(dep: Dependencias = {}) {
   app.post('/api/pergunta/cancelar', soDoSite, (req, res) => {
     const pedido = lerPergunta(req)
     if (!pedido) return recusar(res, 400, 'pedido-invalido')
-    cancelar(pedido.chave(false))
-    cancelar(pedido.chave(true))
+    cancelar(pedido.chave(false), numeroDoPedido(req))
+    cancelar(pedido.chave(true), numeroDoPedido(req))
     res.json({ ok: true })
   })
 
@@ -286,7 +311,7 @@ export function criarApp(dep: Dependencias = {}) {
   app.post('/api/artigo/entender', soDoSite, async (req, res) => {
     const { url } = campos(req)
     if (typeof url !== 'string') return recusar(res, 400, 'pedido-invalido')
-    const resposta = await umaVez(chaveDoArtigo(url), async (sinal) => {
+    const resposta = await umaVez(chaveDoArtigo(url), numeroDoPedido(req) ?? randomUUID(), async (sinal) => {
       const guardada = await acervo.explicacaoGuardada(url)
       if (guardada) return { ok: true, valor: guardada }
       const artigo = conhecidos.get(url)
@@ -311,7 +336,7 @@ export function criarApp(dep: Dependencias = {}) {
   app.post('/api/artigo/cancelar', soDoSite, (req, res) => {
     const { url } = campos(req)
     if (typeof url !== 'string') return recusar(res, 400, 'pedido-invalido')
-    cancelar(chaveDoArtigo(url))
+    cancelar(chaveDoArtigo(url), numeroDoPedido(req))
     res.json({ ok: true })
   })
 

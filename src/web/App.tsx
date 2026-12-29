@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { videoPronto } from '../shared/aulaPronta'
 import { lerConexoes } from './api'
 import { guardados } from './guardados'
-import { AvisoDeGeracao } from './partes/AvisoDeGeracao'
+import { AULA_NOVA, AvisoDeGeracao } from './partes/AvisoDeGeracao'
 import { aulaEmMemoria, cancelar, esquecerTranscricoes, lerPreparo } from './preparo'
 import { interceptarLinks, navegar, useEndereco } from './rota'
 import { Assistir } from './telas/Assistir'
@@ -33,6 +33,14 @@ export function App() {
   useEffect(() => {
     document.addEventListener('click', interceptarLinks)
     return () => document.removeEventListener('click', interceptarLinks)
+  }, [])
+
+  /** Muda quando a aula aberta foi refeita: a tela monta de novo, com a nova. */
+  const [abertura, setAbertura] = useState(0)
+  useEffect(() => {
+    const reabrir = () => setAbertura((n) => n + 1)
+    window.addEventListener(AULA_NOVA, reabrir)
+    return () => window.removeEventListener(AULA_NOVA, reabrir)
   }, [])
 
   useEffect(() => {
@@ -105,7 +113,7 @@ export function App() {
     if (rota === '/conectar') return <ConectarIA busca={busca} />
     if (revisaoAntiga) return null
     if (emRevisao) return <Revisao key={emRevisao} videoId={emRevisao} />
-    if (video) return <Assistir key={video} videoId={video} busca={busca} />
+    if (video) return <Assistir key={`${video}:${abertura}`} videoId={video} busca={busca} />
     if (emPreparo) return <Preparacao key={emPreparo} id={emPreparo} busca={busca} />
 
     return (

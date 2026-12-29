@@ -133,7 +133,12 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
   const temCenasNoTempo = aula.cenas.some((c) => c.inicio !== null)
   const versaoDaAula = useMemo(() => versaoDe(aula), [aula])
   // A outra janela lê a aula do navegador: sem ela guardada, não há o que mostrar lá.
-  const aulaGuardada = !aulaEmMemoria(legenda.videoId) && (legenda.videoId === videoPronto.id || guardados.ler(legenda.videoId) !== null)
+  const guardadaNoNavegador = useMemo(
+    () => legenda.videoId === videoPronto.id || guardados.ler(legenda.videoId) !== null,
+    // Gravar falhar ou o registro ser removido muda a resposta.
+    [legenda.videoId, falhouAoGravar, removido],
+  )
+  const aulaGuardada = !aulaEmMemoria(legenda.videoId) && guardadaNoNavegador
   const segunda = useSegundaJanela(
     legenda.videoId,
     { t, nivel, fixadaId: paineis.fixadaId, tocando, aoVivo: momento === 'ao-vivo', aula: versaoDaAula },

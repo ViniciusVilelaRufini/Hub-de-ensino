@@ -9,8 +9,13 @@ import { rodape } from '../partes/rodape'
 import { usePaineis } from '../partes/usePaineis'
 import { registroDoVideo } from '../registroPronto'
 
-/** Sem notícia do vídeo por este tempo, a janela dele fechou. */
-const SILENCIO_MS = 3000
+/**
+ * Escondido, o navegador atrasa os relógios do vídeo, mas entrega as mensagens na hora. Por isso,
+ * no silêncio, perguntamos; só depois de tantas perguntas sem resposta a janela dele fechou.
+ */
+const A_CADA_MS = 500
+const SILENCIO_MS = 1000
+const SEM_RESPOSTA = 5
 
 export function JanelaDosPaineis({ videoId }: { videoId: string }) {
   const [registro, setRegistro] = useState(() => registroDoVideo(videoId))
@@ -23,6 +28,7 @@ export function JanelaDosPaineis({ videoId }: { videoId: string }) {
     const c = abrirCanal(videoId, sessao)
     canal.current = c
     let ultimo = Date.now()
+    let perguntas = 0
     let versao: string | undefined
     c.aoAdeus(() => setFechada(true))
     c.aoEstado((e) => {
@@ -32,11 +38,17 @@ export function JanelaDosPaineis({ videoId }: { videoId: string }) {
         setRegistro(registroDoVideo(videoId))
       }
       ultimo = Date.now()
+      perguntas = 0
       setFechada(false)
       setEstado(e)
     })
     c.comandar({ tipo: 'ola' })
-    const id = setInterval(() => Date.now() - ultimo >= SILENCIO_MS && setFechada(true), 500)
+    const id = setInterval(() => {
+      if (Date.now() - ultimo < SILENCIO_MS) return
+      if (perguntas >= SEM_RESPOSTA) return setFechada(true)
+      perguntas += 1
+      c.comandar({ tipo: 'ola' })
+    }, A_CADA_MS)
     return () => {
       clearInterval(id)
       c.fechar()
