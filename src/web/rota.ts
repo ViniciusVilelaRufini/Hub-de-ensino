@@ -8,7 +8,7 @@ const raiz = () => document.documentElement
 const aqui = () => window.location.pathname + window.location.search
 
 /** O lugar de cada tela no histórico, para saber o sentido, e a rolagem com que ela ficou. */
-type NoHistorico = { hub?: number; y?: number }
+type NoHistorico = { hub?: number; y?: number; sobre?: boolean }
 const noHistorico = () => (window.history.state ?? {}) as NoHistorico
 
 let indice = typeof window === 'undefined' ? 0 : (noHistorico().hub ?? 0)
@@ -173,13 +173,19 @@ function aoRolar() {
   espera = setTimeout(guardarRolagem, 100)
 }
 
+/** O que fazer quando o `fechar` em andamento terminar. */
+let fechando: (() => void) | null = null
+
 function aoAndarNoHistorico(e: PopStateEvent) {
   clearTimeout(espera)
   if (segurando === null) ultimas.set(indice, rolagem())
   const { hub = indice + 1, y = 0 } = noHistorico()
   const sentido = hub < indice ? 'voltar' : 'ir'
   indice = hub
+  const depois = fechando
+  fechando = null
   mostrar(segurando ?? mostrado, sentido, ultimas.get(hub) ?? y, e.hasUAVisualTransition, flushSync)
+  depois?.()
 }
 
 /**
@@ -195,6 +201,8 @@ function aoClicar(e: MouseEvent) {
   if (!apertouNaFoto) return
   apertouNaFoto = false
   if (e.target !== raiz()) return
+  // O segundo clique de um clique duplo era para a tela que saiu: na nova, ele poderia pagar uma aula.
+  if (e.detail > 1) return e.stopImmediatePropagation()
   const alvo = document.elementFromPoint(e.clientX, e.clientY)
   if (!alvo || alvo === raiz()) return
   e.stopImmediatePropagation()
@@ -238,17 +246,39 @@ export const esquecerOrigem = () => void (origem = null)
 /**
  * `junto`: o estado que muda com a tela. Mudado antes de navegar, ele redesenharia a tela que sai, que
  * fica à vista até a troca. Roda sempre, mesmo que outra navegação atropele esta.
+ * `sobre`: abre por cima da tela atual, na mesma tela; quem fecha é o `fechar`.
  */
-export function navegar(endereco: string, { substituir = false, junto: mudanca }: { substituir?: boolean; junto?: () => void } = {}) {
+export function navegar(
+  endereco: string,
+  { substituir = false, sobre = false, junto: mudanca }: { substituir?: boolean; sobre?: boolean; junto?: () => void } = {},
+) {
   const de = segurando ?? aqui()
   if (!/^\/(preparar\/|conectar)/.test(de)) origem = de
   guardarRolagem()
   if (!substituir) indice++
   ultimas.delete(indice)
   if (mudanca) junto.push(mudanca)
-  window.history[substituir ? 'replaceState' : 'pushState']({ hub: indice }, '', endereco)
+  window.history[substituir ? 'replaceState' : 'pushState']({ hub: indice, ...(sobre && { sobre }) }, '', endereco)
   // Sem transição, o React desenha na hora dele: isto pode vir de dentro de um efeito.
   mostrar(de, 'ir', 0, false, (f) => f())
+}
+
+/**
+ * Fecha o que se abriu com `sobre`: volta no histórico, para abrir e fechar não empilhar entradas.
+ * Aberto direto pelo endereço, voltar sairia do site: troca o endereço. `depois` roda com a tela já desenhada.
+ */
+export function fechar(endereco: string, depois: () => void = () => {}) {
+  if (fechando) return
+  if (noHistorico().sobre) {
+    fechando = depois
+    return window.history.back()
+  }
+  const de = aqui()
+  guardarRolagem()
+  ultimas.delete(indice)
+  window.history.replaceState({ hub: indice }, '', endereco)
+  mostrar(de, 'voltar', 0, false, flushSync)
+  depois()
 }
 
 /** Sem tecla que abra em outra aba ou janela. */

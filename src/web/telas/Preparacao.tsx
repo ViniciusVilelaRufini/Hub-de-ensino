@@ -1,11 +1,12 @@
 // Preparação: as etapas reais do servidor, os avisos antes de gastar e as falhas.
 import { SeletorDeTema } from '../partes/SeletorDeTema'
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react'
 import { videoPronto } from '../../shared/aulaPronta'
-import type { Legenda } from '../../shared/tipos'
-import { consultarAula, lerTitulo } from '../api'
+import { lerTitulo } from '../api'
+import { useCliqueQuePaga } from '../cliqueQuePaga'
+import { conferirAgora, useGasto } from '../gasto'
 import { guardados } from '../guardados'
-import { aulaEmMemoria, assinar, cancelar, enviarTranscricao, gerar, lerPreparo, tentarDeNovo, transcricaoColada, urlDoVideo, type Escolhas, type Preparo } from '../preparo'
+import { aulaEmMemoria, assinar, cancelar, enviarTranscricao, gerar, lerPreparo, tentarDeNovo, urlDoVideo, type Escolhas, type Preparo } from '../preparo'
 import { Assunto } from '../partes/Assunto'
 import { emMinutos } from '../partes/tempo'
 import type { SemResposta } from '../prazo'
@@ -130,19 +131,18 @@ const SEM_GASTO = {
   andando: 'Esta aula ainda está sendo preparada: o botão acompanha a mesma, sem pagar de novo.',
 }
 
+const AVISOS_DO_CLIQUE = {
+  ...SEM_RESPOSTA,
+  'agora-custa': 'Esta aula deixou de ser de graça: ela não está mais pronta no hub. Para preparar mesmo assim, clique de novo.',
+}
+
 /** O aviso da cobrança; quando o servidor sabe que não vai cobrar, diz isso no lugar. */
-function AvisoDoGasto({ id, legenda }: { id: string; legenda?: Legenda }) {
+function AvisoDoGasto({ estado, refazendo }: { estado: 'guardada' | 'andando' | 'nova'; refazendo?: boolean }) {
   const avisos = useAvisos()
-  const [estado, setEstado] = useState<'guardada' | 'andando' | 'nova'>('nova')
-  useEffect(() => {
-    const pedido = new AbortController()
-    consultarAula(id, legenda ?? transcricaoColada(id), pedido.signal).then(setEstado, () => {})
-    return () => pedido.abort()
-  }, [id, legenda])
   if (estado !== 'nova') return <p>{SEM_GASTO[estado]}</p>
   return (
     <>
-      <p>{avisos.aula}</p>
+      <p>{refazendo ? avisos.novaAula : avisos.aula}</p>
       <PlanoChatGPT />
     </>
   )
@@ -170,10 +170,41 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
   /** A aula que se quer refazer; a pronta vem do código e não se refaz. */
   const antiga = !preparo && paraRefazer && id !== videoPronto.id ? registroDoVideo(id) : null
   const semOQueRefazer = !preparo && paraRefazer && !antiga
-  const [semResposta, setSemResposta] = useState<SemResposta | null>(null)
+  const [semResposta, setSemResposta] = useState<keyof typeof AVISOS_DO_CLIQUE | null>(null)
   const [ocupado, setOcupado] = useState(false)
   /** De onde a pessoa veio; aberta direto pelo endereço, o início. */
   const [origem] = useState(() => telaDeOrigem() ?? '/')
+  const fase = preparo?.fase ?? 'antes'
+  // Refazer sempre paga, e da transcrição ainda não colada não há o que perguntar.
+  const podeSerDeGraca = (fase === 'antes' && !paraRefazer && !jaTemAula) || ((fase === 'confirmar' || fase === 'falhou') && !preparo?.refazendo)
+  const gasto = useGasto(id, preparo?.legenda, podeSerDeGraca ? fase : null)
+  const { recusar, segurar } = useCliqueQuePaga(`${fase} ${gasto.estado === 'nova'}`)
+  useEffect(() => setSemResposta(null), [fase])
+
+  /** Todo botão que paga passa por aqui. Com "sem custo" na tela, confere de novo: só começa o que continua de graça. */
+  const aoPagar = (iniciar: () => Promise<SemResposta | null> | void) => async (e: MouseEvent) => {
+    if (recusar(e)) return
+    setOcupado(true)
+    setSemResposta(null)
+    if (gasto.estado !== 'nova') {
+      const [antes, endereco] = [lerPreparo(), window.location.href]
+      const resposta = await conferirAgora(id, preparo?.legenda)
+      // Desistiu, ou saiu da tela, enquanto conferia.
+      if (lerPreparo() !== antes || window.location.href !== endereco) return setOcupado(false)
+      if (resposta !== 'de-graca') {
+        gasto.passouACustar()
+        setSemResposta(resposta)
+        return setOcupado(false)
+      }
+    }
+    setSemResposta((await iniciar()) ?? null)
+    setOcupado(false)
+  }
+  const avisoDoClique = semResposta && (
+    <p className="erro-do-campo" role="alert">
+      {AVISOS_DO_CLIQUE[semResposta]}
+    </p>
+  )
 
   useEffect(() => {
     if (jaTemAula || (semOQueRefazer && temAula)) navegar(`/assistir/${id}`, { substituir: true })
@@ -214,11 +245,8 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
               className="principal"
               disabled={ocupado}
               aria-busy={ocupado}
-              onClick={async () => {
-                setOcupado(true)
-                setSemResposta(await comecarDeNovo(antiga))
-                setOcupado(false)
-              }}
+              onKeyDown={segurar}
+              onClick={aoPagar(() => comecarDeNovo(antiga))}
             >
               Refazer a aula
             </button>
@@ -226,11 +254,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
               Manter a atual
             </a>
           </div>
-          {semResposta && (
-            <p className="erro-do-campo" role="alert">
-              {SEM_RESPOSTA[semResposta]}
-            </p>
-          )}
+          {avisoDoClique}
         </div>
       </Moldura>
     )
@@ -245,25 +269,18 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
           <h1>
             Preparar <em>a aula</em>
           </h1>
-          <AvisoDoGasto id={id} />
+          <AvisoDoGasto estado={gasto.estado} />
           <button
             type="button"
             className="principal"
             disabled={ocupado}
             aria-busy={ocupado}
-            onClick={async () => {
-              setOcupado(true)
-              setSemResposta(await comecar(id, escolhas))
-              setOcupado(false)
-            }}
+            onKeyDown={segurar}
+            onClick={aoPagar(() => comecar(id, escolhas))}
           >
             Preparar a aula
           </button>
-          {semResposta && (
-            <p className="erro-do-campo" role="alert">
-              {SEM_RESPOSTA[semResposta]}
-            </p>
-          )}
+          {avisoDoClique}
         </div>
       </Moldura>
     )
@@ -339,11 +356,19 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
                   {AVISOS_DA_TRANSCRICAO[preparo.aviso]}
                 </p>
               )}
+              <AvisoDoGasto estado="nova" />
               <div className="botoes">
-                <button type="submit" className="principal" disabled={preparo.enviando} aria-busy={preparo.enviando}>
+                <button
+                  type="submit"
+                  className="principal"
+                  disabled={preparo.enviando}
+                  aria-busy={preparo.enviando}
+                  onKeyDown={segurar}
+                  onClick={(e) => recusar(e) && e.preventDefault()}
+                >
                   Usar a transcrição
                 </button>
-                <button type="button" className="secundario" disabled={preparo.enviando} onClick={tentarDeNovo}>
+                <button type="button" className="secundario" disabled={preparo.enviando} onKeyDown={segurar} onClick={aoPagar(tentarDeNovo)}>
                   Tentar ler de novo
                 </button>
               </div>
@@ -364,13 +389,14 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
                 antiga fica guardada à parte.
               </p>
             )}
-            <AvisoDoGasto id={id} legenda={legenda} />
+            <AvisoDoGasto estado={gasto.estado} />
             <div className="botoes">
-              <button type="button" className="principal" onClick={() => void gerar()}>
+              <button type="button" className="principal" disabled={ocupado} aria-busy={ocupado} onKeyDown={segurar} onClick={aoPagar(() => void gerar())}>
                 Preparar mesmo assim
               </button>
               {cancelarPreparo}
             </div>
+            {avisoDoClique}
           </>
         )}
 
@@ -385,8 +411,9 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
             <Custo valor={preparo.custoMinimo} peloMenos />
             {preparo.refazendo && <p>A aula atual continua como estava.</p>}
             {preparo.erro === 'limite' && <PlanoChatGPT limite />}
+            <AvisoDoGasto estado={gasto.estado} refazendo={preparo.refazendo} />
             <div className="botoes">
-              <button type="button" className="principal" onClick={tentarDeNovo}>
+              <button type="button" className="principal" disabled={ocupado} aria-busy={ocupado} onKeyDown={segurar} onClick={aoPagar(tentarDeNovo)}>
                 Tentar de novo
               </button>
               {(preparo.erro === 'sem-acesso' || preparo.erro === 'sem-conexao') && (
@@ -396,6 +423,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
               )}
               {cancelarPreparo}
             </div>
+            {avisoDoClique}
           </>
         )}
 

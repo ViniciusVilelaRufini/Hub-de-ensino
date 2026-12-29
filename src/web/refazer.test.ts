@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { videoPronto } from '../shared/aulaPronta'
 import { aulaParabola, aulaParada } from '../shared/exemplos'
 import { App } from './App'
+import { comCalma } from './cliqueCalmo'
 import { guardarCartoesDaResposta } from './cartoesDeResposta'
 import { guardados, type Guardado } from './guardados'
 import { memoria } from './memoria'
@@ -86,7 +87,7 @@ describe('Refazer a aula', () => {
     return render(createElement(StrictMode, null, createElement(App)))
   }
   const geracoes = () => pedidos.filter((p) => p.caminho === '/api/aula')
-  const confirmar = () => fireEvent.click(screen.getByRole('button', { name: 'Refazer a aula' }))
+  const confirmar = () => comCalma(() => fireEvent.click(screen.getByRole('button', { name: 'Refazer a aula' })))
   const intacta = () => {
     expect(guardados.ler(ID)).toEqual(registro())
     expect(memoria.listar().length).toBeGreaterThan(0)
@@ -120,7 +121,7 @@ describe('Refazer a aula', () => {
     await screen.findByRole('button', { name: 'Tentar de novo' })
     intacta()
     rotas['/api/aula'] = () => linhas(pronta)
-    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    comCalma(() => fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' })))
     await waitFor(() => expect(guardados.ler(ID)!.aula).toEqual(aulaParada))
     expect(memoria.listar()).toEqual([])
   })

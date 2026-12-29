@@ -180,6 +180,20 @@ describe('troca de telas', () => {
     delete (document as { elementFromPoint?: unknown }).elementFromPoint
   })
 
+  it('o segundo clique de um clique duplo não chega à tela nova', () => {
+    document.body.innerHTML = '<button>Pagar</button>'
+    const pagar = document.querySelector('button')!
+    const clicou = vi.fn()
+    pagar.addEventListener('click', clicou)
+    Object.assign(document, { elementFromPoint: () => pagar })
+    rota.navegar(`/preparar/${A}`)
+    trocas[0]!.trocar()
+    raiz.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+    raiz.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }))
+    expect(clicou).not.toHaveBeenCalled()
+    delete (document as { elementFromPoint?: unknown }).elementFromPoint
+  })
+
   it('redirecionar durante a troca aproveita a mesma transição', () => {
     const redirecionar = () => {
       window.removeEventListener('hub:navegou', redirecionar)
@@ -191,6 +205,41 @@ describe('troca de telas', () => {
     expect(iniciar).toHaveBeenCalledTimes(1)
     expect(trocas[0]!.pular).not.toHaveBeenCalled()
     expect(onde()).toBe(`/assistir/${A}`)
+  })
+})
+
+describe('o que se abre por cima da tela', () => {
+  const chegou = () => new Promise((ok) => window.addEventListener('popstate', ok, { once: true }))
+
+  it('fechar volta uma entrada, com a rolagem de antes; dois cliques fecham uma vez só', async () => {
+    rota.navegar('/biblioteca')
+    trocas[0]!.trocar()
+    raiz.scrollTop = 300
+    rota.navegar('/biblioteca?praticar=1', { sobre: true })
+    const quantas = window.history.length
+    const depois = vi.fn()
+    const volta = chegou()
+    rota.fechar('/biblioteca', depois)
+    rota.fechar('/biblioteca', depois)
+    await volta
+    await new Promise((r) => setTimeout(r, 30))
+    expect(onde()).toBe('/biblioteca')
+    expect(depois).toHaveBeenCalledTimes(1)
+    expect(raiz.scrollTop).toBe(300)
+    expect(window.history.length).toBe(quantas)
+    // A entrada fechada continua adiante.
+    const ida = chegou()
+    window.history.forward()
+    await ida
+    expect(onde()).toBe('/biblioteca?praticar=1')
+  })
+
+  it('aberto direto pelo endereço, fechar troca o endereço sem sair do site', () => {
+    window.history.replaceState(null, '', '/biblioteca?praticar=1')
+    const quantas = window.history.length
+    rota.fechar('/biblioteca')
+    expect(onde()).toBe('/biblioteca')
+    expect(window.history.length).toBe(quantas)
   })
 })
 

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aulaParabola, aulaParada } from '../../shared/exemplos'
 import { App } from '../App'
+import { comCalma } from '../cliqueCalmo'
 import { guardados } from '../guardados'
 import { cancelar } from '../preparo'
 import { navegar } from '../rota'
@@ -44,7 +45,7 @@ async function gerando() {
   window.history.replaceState(null, '', '/')
   render(<App />)
   fireEvent.change(screen.getByRole('textbox', { name: /quer aprender/ }), { target: { value: `https://youtu.be/${ID}` } })
-  fireEvent.click(screen.getByRole('button', { name: 'Começar' }))
+  comCalma(() => fireEvent.click(screen.getByRole('button', { name: 'Começar' })))
   await waitFor(() => expect(pedidosDeAula).toBe(1))
 }
 
@@ -94,7 +95,7 @@ describe('Voltar do navegador durante uma geração paga', () => {
     await voltar()
     await act(async () => navegar('/'))
     fireEvent.change(screen.getByRole('textbox', { name: /quer aprender/ }), { target: { value: 'https://youtu.be/ttttttttttT' } })
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Começar' })))
+    await act(async () => comCalma(() => fireEvent.click(screen.getByRole('button', { name: 'Começar' }))))
     expect(window.location.pathname).toBe('/preparar/ttttttttttT')
     expect(sinal.aborted).toBe(false)
     expect(pedidosDeAula).toBe(1)

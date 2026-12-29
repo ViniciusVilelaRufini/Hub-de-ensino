@@ -35,6 +35,8 @@ export async function comecar(id: string, escolhas: Escolhas): Promise<SemRespos
     const outra = lerPreparo()
     const cancelaOutra = outra?.fase === 'gerando' && outra.id !== id && window.location.pathname !== `/preparar/${id}`
     navegar(destino, {
+      // Da própria preparação, seria a mesma tela duas vezes no histórico.
+      substituir: window.location.pathname === `/preparar/${id}`,
       // Quem saiu antes de a tela trocar não gasta.
       junto: () => void (!cancelaOutra && window.location.pathname === `/preparar/${id}` && preparar(id, escolhas)),
     })

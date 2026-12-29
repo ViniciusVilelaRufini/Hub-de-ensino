@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aulaParada } from '../../shared/exemplos'
 import type { Conexao, Legenda } from '../../shared/tipos'
 import { App } from '../App'
+import { comCalma } from '../cliqueCalmo'
 import { aulaEmMemoria, esquecerDaAba, guardarOuManter } from '../aulasDaAba'
 import { guardados, type Guardado } from '../guardados'
 import { memoria } from '../memoria'
@@ -76,7 +77,7 @@ function abrir(endereco = '/') {
 }
 const chamadas = (caminho: string) => pedidos.filter((p) => p.caminho === caminho)
 const botao = (nome: string | RegExp) => screen.getByRole('button', { name: nome })
-const clicar = (nome: string | RegExp) => fireEvent.click(botao(nome))
+const clicar = (nome: string | RegExp) => comCalma(() => fireEvent.click(botao(nome)))
 function colar(texto: string) {
   fireEvent.change(screen.getByRole('textbox', { name: /quer aprender/ }), { target: { value: texto } })
   clicar('Começar')

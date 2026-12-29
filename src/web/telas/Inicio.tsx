@@ -5,15 +5,15 @@ import { lerEntrada } from '../../shared/entrada'
 import { extrairTempo } from '../../shared/link'
 import type { Nivel } from '../../shared/tipos'
 import { guardados, type Guardado } from '../guardados'
-import { consultarAula } from '../api'
+import { semEnterSegurado, useCliqueQuePaga } from '../cliqueQuePaga'
+import { conferirAgora, consultar } from '../gasto'
 import { AvisoDeIlegiveis } from '../partes/AvisoDeIlegiveis'
 import { Cabecalho } from '../partes/Cabecalho'
 import { Escolha } from '../partes/Escolha'
 import { ComoFunciona } from '../partes/ComoFunciona'
 import { CartaoSimples, VideoParaContinuar } from '../partes/CartaoDeVideo'
 import { revisaoDeHoje } from '../revisaoDeHoje'
-import { assinar, aulaEmMemoria, lerPreparo, transcricaoColada } from '../preparo'
-import { comPrazo, porQueFalhou, type SemResposta } from '../prazo'
+import { assinar, aulaEmMemoria, lerPreparo } from '../preparo'
 import { navegar } from '../rota'
 import { comecar } from './comecar'
 import { RODAPE_GERAL, SEM_RESPOSTA } from './mensagens'
@@ -52,17 +52,6 @@ const ERRO_DESCONHECIDO = 'Não deu para ler este vídeo. Tente de novo ou escol
 
 /** A fileira na tela mais larga; nas menores o CSS mostra menos. Os outros ficam na Biblioteca. */
 const NA_FILEIRA = 4
-
-const consultar = (videoId: string, sinal: AbortSignal) => consultarAula(videoId, transcricaoColada(videoId), sinal)
-
-/** A aula continua de graça? Sem resposta não se sabe: é falha do servidor, não uma cobrança. */
-async function conferirAgora(videoId: string): Promise<'de-graca' | 'agora-custa' | SemResposta> {
-  try {
-    return (await comPrazo((sinal) => consultar(videoId, sinal))) === 'nova' ? 'agora-custa' : 'de-graca'
-  } catch (erro) {
-    return porQueFalhou(erro)
-  }
-}
 
 /**
  * O vídeo novo é cobrado, a menos que o hub já tenha a aula dele ou a esteja preparando. Na dúvida, é.
@@ -121,6 +110,7 @@ export function Inicio({ busca }: { busca: string }) {
       ? entrada.videoId
       : null
   const vaiCustar = useVaiCustar(videoNovo, falhas, olhada)
+  const { recusar } = useCliqueQuePaga(falhas)
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault()
@@ -155,7 +145,7 @@ export function Inicio({ busca }: { busca: string }) {
     <div className="tela entrada">
       <Cabecalho atual="/" />
       <main className="inicio">
-        <form className="novo-video surge" aria-label="Novo vídeo" noValidate onSubmit={enviar}>
+        <form className="novo-video surge" aria-label="Novo vídeo" noValidate onSubmit={enviar} onKeyDown={semEnterSegurado}>
           <h1>
             <label htmlFor="link">O que você quer aprender?</label>
           </h1>
@@ -177,7 +167,14 @@ export function Inicio({ busca }: { busca: string }) {
                 setErro(null)
               }}
             />
-            <button type="submit" className="principal" disabled={conferindo} aria-busy={conferindo}>
+            <button
+              type="submit"
+              className="principal"
+              disabled={conferindo}
+              aria-busy={conferindo}
+              // O Enter no campo também passa por aqui. Pesquisar um assunto não custa: vai na hora.
+              onClick={(e) => entrada.tipo === 'video' && recusar(e) && e.preventDefault()}
+            >
               Começar
             </button>
           </div>

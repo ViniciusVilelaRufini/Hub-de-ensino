@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aulaParada } from '../shared/exemplos'
 import { App } from './App'
+import { comCalma } from './cliqueCalmo'
 import { guardados } from './guardados'
 import { cancelar, esquecerTranscricoes, lerPreparo } from './preparo'
 import { navegar } from './rota'
@@ -73,7 +74,7 @@ describe('mudar o estado e trocar de tela são uma coisa só', () => {
     abrir('/biblioteca')
     await ir(`/preparar/${ID}?refazer=1`)
     await titulo(/Refazer/)
-    fireEvent.click(screen.getByRole('button', { name: 'Refazer a aula' }))
+    comCalma(() => fireEvent.click(screen.getByRole('button', { name: 'Refazer a aula' })))
     await titulo(/Preparando/)
     vistos = []
     if (nome === 'Sair e cancelar') fireEvent.click(screen.getByRole('link', { name: 'Trocar de vídeo' }))
@@ -88,7 +89,7 @@ describe('mudar o estado e trocar de tela são uma coisa só', () => {
     abrir('/biblioteca')
     await ir(`/preparar/${ID}`)
     await titulo(/Preparar/)
-    fireEvent.click(screen.getByRole('button', { name: 'Preparar a aula' }))
+    comCalma(() => fireEvent.click(screen.getByRole('button', { name: 'Preparar a aula' })))
     await titulo(/Preparando/)
     vistos = []
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
@@ -100,7 +101,7 @@ describe('mudar o estado e trocar de tela são uma coisa só', () => {
     abrir('/biblioteca')
     await ir(`/preparar/${ID}`)
     await titulo(/Preparar/)
-    fireEvent.click(screen.getByRole('button', { name: 'Preparar a aula' }))
+    comCalma(() => fireEvent.click(screen.getByRole('button', { name: 'Preparar a aula' })))
     await titulo(/Preparando/)
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     await ir('/hoje')
@@ -112,7 +113,7 @@ describe('mudar o estado e trocar de tela são uma coisa só', () => {
   it('começar do início não prepara nada se a pessoa sai antes da troca', async () => {
     abrir('/')
     fireEvent.change(screen.getByRole('textbox', { name: /quer aprender/ }), { target: { value: `https://youtu.be/${ID}` } })
-    fireEvent.click(screen.getByRole('button', { name: 'Começar' }))
+    comCalma(() => fireEvent.click(screen.getByRole('button', { name: 'Começar' })))
     await waitFor(() => expect(window.location.pathname).toBe(`/preparar/${ID}`))
     await ir('/hoje')
     await assentar()
@@ -124,7 +125,7 @@ describe('mudar o estado e trocar de tela são uma coisa só', () => {
     doYoutube = () => json({ ok: false, erro: 'video-bloqueado' })
     abrir('/')
     fireEvent.change(screen.getByRole('textbox', { name: /quer aprender/ }), { target: { value: `https://youtu.be/${ID}` } })
-    fireEvent.click(screen.getByRole('button', { name: 'Começar' }))
+    comCalma(() => fireEvent.click(screen.getByRole('button', { name: 'Começar' })))
     await screen.findByText('Este vídeo só pode ser visto no próprio YouTube.')
     expect(vistos).not.toContain('sem título')
   })
@@ -134,7 +135,7 @@ describe('mudar o estado e trocar de tela são uma coisa só', () => {
     aula = () => new Promise((ok) => (acabar = () => ok(linhas({ aula: aulaParada, uso: { entrada: 1, saida: 1 }, custo: 0.1 }))))
     abrir('/')
     fireEvent.change(screen.getByRole('textbox', { name: /quer aprender/ }), { target: { value: `https://youtu.be/${ID}` } })
-    fireEvent.click(screen.getByRole('button', { name: 'Começar' }))
+    comCalma(() => fireEvent.click(screen.getByRole('button', { name: 'Começar' })))
     await titulo(/Preparando/)
     await waitFor(() => expect(acabar).toBeTruthy())
     await ir('/biblioteca')
