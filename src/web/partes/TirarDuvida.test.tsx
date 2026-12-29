@@ -279,7 +279,7 @@ describe('itens da revisão', () => {
     enviar()
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(pedidos).toHaveLength(2)
-    expect(pedidos[1]!.corpo).toEqual({ pergunta: 'como rende a poupança hoje', contexto: { videoId: 'abcdefghijk', cenaId: cena.id } })
+    expect(pedidos[1]!.corpo).toEqual({ pergunta: 'como rende a poupança hoje', contexto: expect.objectContaining({ videoId: 'abcdefghijk', cenaId: cena.id }) })
   })
 })
 
@@ -349,5 +349,42 @@ describe('recusa e frase ambígua', () => {
     enviar()
     expect(screen.getByRole('alert').textContent).toContain('188')
     expect(pedidos).toHaveLength(1)
+  })
+})
+
+describe('o momento da pergunta', () => {
+  const outra = aulaRevolucao.cenas[2]!
+  const tela = (t: number, cenaId: string) => (
+    <TirarDuvida videoId="abcdefghijk" legenda={legenda} t={t} aula={aulaRevolucao} temTempos cenaId={cenaId} nivel="curioso" video={video} />
+  )
+
+  it('a resposta grátis fica na cena em que se perguntou, e a IA recebe esse momento', () => {
+    const { rerender } = render(tela(42, cena.id))
+    escrever('não entendi essa parte')
+    enviar()
+    rerender(tela(300, outra.id))
+    expect(screen.getByText(cena.outroJeito.curioso)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Perguntar à IA mesmo assim' }))
+    expect(pedidos[0]!.corpo.contexto).toMatchObject({ cenaId: cena.id, t: 42 })
+  })
+
+  it('cancelar manda o mesmo contexto do pedido', () => {
+    abrir()
+    escrever('quem inventou o telefone')
+    enviar()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(pedidos[1]!.corpo).toEqual({ pergunta: 'quem inventou o telefone', contexto: pedidos[0]!.corpo.contexto })
+  })
+
+  it.each([
+    ['saude', [45], true],
+    ['matematica', [], true],
+    ['matematica', [45], false],
+  ])('"Do vídeo" em %s com momentos %j: aviso de fonte = %s', async (materia, momentos, avisa) => {
+    abrir()
+    escrever('quem inventou o telefone')
+    enviar()
+    await chegar({ ok: true, valor: { ...resposta, materia, origem: 'video', fontes: [], momentos } })
+    expect(screen.queryByText(/Sem fonte que confirme/) !== null).toBe(avisa)
   })
 })

@@ -15,7 +15,7 @@ import {
   type RespostaEstudo,
   type Uso,
 } from '../shared/tipos'
-import { apontaParaOVideo, pedidoSobreOVideo } from '../shared/pedidoSobreOVideo'
+import { pedidoSobreOVideo, sobreOProprioVideo } from '../shared/pedidoSobreOVideo'
 import { conferirDiagrama } from '../shared/validar'
 import { blocoDaAula, momentosQueExistem, type VideoDaPergunta } from './aulaDaPergunta'
 import type { Acervo, AcervoDeRespostas, Tema } from './acervo'
@@ -137,15 +137,23 @@ const resumido = (texto: string) => createHash('sha256').update(texto).digest('h
 
 /**
  * A chave de uma resposta guardada muda com as instruções e com o vídeo: o que foi respondido sem
- * ele, ou de outro jeito, não volta. A cena só conta quando a pergunta aponta para o que está na tela.
+ * ele, ou de outro jeito, não volta. Ao lado do vídeo vale a cena e o trecho de 15 segundos: "por
+ * que?" muda de sentido a cada momento. Só o resumo do vídeo inteiro serve em qualquer um.
  */
 const chaveComContexto = (pergunta: string, video: VideoDaPergunta | undefined) =>
   [
     resumido(INSTRUCOES_DA_RESPOSTA),
     video ? resumido(JSON.stringify([video.legenda, video.aula])) : '',
-    video && apontaParaOVideo(pergunta) ? (video.cenaId ?? '') : '',
+    video && pedidoSobreOVideo(pergunta) !== 'resumo' ? `${video.cenaId ?? ''}@${video.t === null ? '' : Math.floor(video.t / 15)}` : '',
     chaveDe(pergunta),
   ].join('|')
+
+const videoDoContexto = (contexto: Contexto): VideoDaPergunta | undefined =>
+  contexto?.video ? { ...contexto.video, cenaId: contexto.cenaId, nivel: contexto.nivel ?? 'curioso', t: contexto.t ?? null } : undefined
+
+/** Dois pedidos só esperam um pelo outro se guardariam a resposta no mesmo lugar. */
+export const chaveDaPergunta = (pergunta: string, contexto: Contexto) =>
+  JSON.stringify([contexto?.videoId ?? null, chaveComContexto(pergunta, videoDoContexto(contexto))])
 
 const doHub = (tema: Tema): Omit<RespostaEstudo, 'emergencia'> => ({
   titulo: tema.titulo,
@@ -245,9 +253,7 @@ export async function responder(
   { deNovo = false, sinal }: { deNovo?: boolean; sinal?: AbortSignal } = {},
 ): Promise<ResultadoDaResposta> {
   const videoId = contexto?.videoId ?? null
-  const video: VideoDaPergunta | undefined = contexto?.video
-    ? { ...contexto.video, cenaId: contexto.cenaId, nivel: contexto.nivel ?? 'curioso', t: contexto.t ?? null }
-    : undefined
+  const video = videoDoContexto(contexto)
   const chave = chaveComContexto(pergunta, video)
   const emergencia = avisoInteiro(pergunta)
   // Pedido de método não tem resposta: nem da IA, nem do que está guardado.
@@ -266,7 +272,7 @@ export async function responder(
   // Os do vídeo primeiro.
   const trechos = [...temas].sort((a, b) => Number(b.videoId === videoId) - Number(a.videoId === videoId))
   // "Resume" e "o que é isso" não são assunto para as bases de artigos.
-  const semAssunto = video && (pedidoSobreOVideo(pergunta) || apontaParaOVideo(pergunta))
+  const semAssunto = video && sobreOProprioVideo(pergunta)
   const artigos = emergencia || semAssunto ? [] : await artigosSobre(pergunta, buscar, sinal)
   let gasto: { uso?: Uso; buscas?: number; peloMenos?: true } = {}
   const registrar = async (erro?: ErroAula) => {

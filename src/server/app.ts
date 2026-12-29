@@ -17,7 +17,7 @@ import {
 import { avisoInteiro } from '../shared/emergencia'
 import { entenderArtigo } from './artigo'
 import { criarAcervo, type Acervo, type AcervoDeRespostas } from './acervo'
-import { responder } from './responder'
+import { chaveDaPergunta, responder } from './responder'
 import { semPergunta } from './etiquetas'
 import { ChaveInvalida, criarConexoes, SemConexao, type Chamador, type Conexoes } from './conexoes'
 import { gerarAula as gerarComIA } from './gerar'
@@ -160,6 +160,10 @@ export function criarApp(dep: Dependencias = {}) {
   const soDoSite: RequestHandler = (req, res, next) =>
     req.headers.origin === undefined ? recusar(res, 403, 'origem-recusada') : next()
 
+  // Um GET de outro site (uma imagem, por exemplo) não traz `Origin`: o navegador diz de onde veio aqui.
+  const soDaquiNoGet: RequestHandler = (req, res, next) => (deOutroSite(req) ? recusar(res, 403, 'origem-recusada') : next())
+  const deOutroSite = (req: Request) => !['same-origin', 'none', undefined].includes(req.headers['sec-fetch-site'] as string | undefined)
+
   const campos = (req: Request): Record<string, unknown> => (req.body ?? {}) as Record<string, unknown>
 
   app.post('/api/legenda', async (req, res) => {
@@ -246,7 +250,7 @@ export function criarApp(dep: Dependencias = {}) {
     const q = typeof bruta === 'string' ? bruta.trim() : ''
     const lido = ContextoSchema.safeParse(contexto ?? null)
     if (!q || q.length > 500 || !lido.success) return null
-    const chave = (denovo: boolean) => JSON.stringify(['pergunta', q, lido.data?.videoId ?? null, lido.data?.cenaId ?? null, denovo])
+    const chave = (denovo: boolean) => JSON.stringify(['pergunta', chaveDaPergunta(q, lido.data), denovo])
     return { q, contexto: lido.data, deNovo: deNovo === true, chave }
   }
 
@@ -313,9 +317,7 @@ export function criarApp(dep: Dependencias = {}) {
 
   /** A pergunta de uma pesquisa, ou nulo (e o pedido já recusado). */
   const pergunta = (req: Request, res: Response): string | null => {
-    // Um GET de outro site (uma imagem, por exemplo) não traz `Origin`: o navegador diz de onde veio aqui.
-    const de = req.headers['sec-fetch-site']
-    if (de !== undefined && de !== 'same-origin' && de !== 'none') {
+    if (deOutroSite(req)) {
       recusar(res, 403, 'origem-recusada')
       return null
     }
@@ -388,7 +390,7 @@ export function criarApp(dep: Dependencias = {}) {
     res.json({ ok: true, valor: await youtube() })
   })
 
-  app.get('/api/conexoes/comando-do-login', (_req, res) => {
+  app.get('/api/conexoes/comando-do-login', soDaquiNoGet, (_req, res) => {
     res.json({ comando: comandoDoLogin(process.platform, homedir(), existsSync) })
   })
 

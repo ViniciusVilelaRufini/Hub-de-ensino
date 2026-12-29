@@ -58,6 +58,15 @@ describe('o bloco da aula', () => {
     },
   )
 
+  it('o bloco inteiro tem teto: as cenas encurtam, e a fala perto do momento não se repete', () => {
+    const cenas = Array.from({ length: 60 }, (_, i) => ({ ...cena, id: `c${i}`, explicacao: { curioso: `cena ${i} ${'y'.repeat(1400)}`, estudante: '' } }))
+    const falas = Array.from({ length: 3000 }, (_, i) => ({ inicio: i * 2, texto: `fala número ${i} ${'x'.repeat(30)}` }))
+    const bloco = pedidoDaResposta({ pergunta: 'oi', artigos: [], trechos: [], video: { legenda: { ...legenda, falas }, aula: { ...aulaRevolucao, cenas }, cenaId: 'c3', nivel: 'curioso', t: 100 } })
+    expect(bloco.length).toBeLessThan(21_000)
+    expect(bloco).toContain('cena 59 ')
+    expect(bloco.split('fala número 50 ')).toHaveLength(2)
+  })
+
   it('legenda longa é amostrada por igual e cabe no limite', () => {
     const falas = Array.from({ length: 3000 }, (_, i) => ({ inicio: i * 2, texto: `fala número ${i} ${'x'.repeat(30)}` }))
     const pedido = pedidoDaResposta({ pergunta: 'oi', artigos: [], trechos: [], video: { ...contexto!.video!, legenda: { ...legenda, falas }, cenaId: null, nivel: 'curioso', t: null } })
@@ -111,14 +120,40 @@ describe('a resposta sobre o vídeo', () => {
     expect(chamar).toHaveBeenCalledTimes(1)
   })
 
-  it('a resposta guardada vale para o mesmo vídeo; outra cena só importa se a pergunta aponta para ela', async () => {
+  it.each(['por que?', 'como assim?', 'pode dar um exemplo?', 'o que foi dito nesse momento?', 'quais são os quatro perfis?'])(
+    'a resposta guardada é do momento em que se perguntou: %s',
+    async (q) => {
+      const chamar = ia()
+      await perguntar(q, chamar)
+      await perguntar(q, chamar, { ...contexto!, t: 48 })
+      expect(chamar).toHaveBeenCalledTimes(1)
+      await perguntar(q, chamar, { ...contexto!, cenaId: aulaRevolucao.cenas[2]!.id, t: 200 })
+      expect(chamar).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  it('duas vezes "o que ele disse agora?" na mesma cena, em momentos diferentes', async () => {
     const chamar = ia()
-    await perguntar('quais são os quatro perfis?', chamar)
-    await perguntar('quais são os quatro perfis?', chamar, { ...contexto!, cenaId: aulaRevolucao.cenas[2]!.id, t: 200 })
+    await perguntar('o que ele disse agora?', chamar)
+    await perguntar('o que ele disse agora?', chamar, { ...contexto!, t: 80 })
+    expect(chamar).toHaveBeenCalledTimes(2)
+  })
+
+  it('o que é claramente sobre o vídeo inteiro vale em qualquer momento', async () => {
+    const chamar = ia()
+    await perguntar('resume o vídeo', chamar)
+    await perguntar('resume o vídeo', chamar, { ...contexto!, cenaId: aulaRevolucao.cenas[2]!.id, t: 200 })
     expect(chamar).toHaveBeenCalledTimes(1)
-    await perguntar('o que é isso?', chamar)
-    await perguntar('o que é isso?', chamar, { ...contexto!, cenaId: aulaRevolucao.cenas[2]!.id, t: 200 })
-    expect(chamar).toHaveBeenCalledTimes(3)
+  })
+
+  it('pergunta de assunto, mesmo com "essa", busca artigos; sobre o próprio vídeo, não', async () => {
+    buscar.mockClear()
+    await perguntar('por que essa enzima para de funcionar?', ia())
+    await perguntar('qual parte da célula produz energia?', ia())
+    expect(buscar).toHaveBeenCalledTimes(2)
+    for (const q of ['por que?', 'o que é isso?', 'o que ele disse agora?', 'o que foi dito nesse momento?', 'explica essa parte da aula', 'pode dar um exemplo?'])
+      await perguntar(q, ia())
+    expect(buscar).toHaveBeenCalledTimes(2)
   })
 
   it('o que foi guardado sem o vídeo (ou com outras instruções) não é servido', async () => {

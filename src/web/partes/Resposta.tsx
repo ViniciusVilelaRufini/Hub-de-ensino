@@ -40,20 +40,21 @@ export function usePergunta(contexto: Contexto) {
 
   return {
     fase,
-    enviar(pergunta: string, deNovo = false) {
+    /** `doMomento`: onde a pessoa estava quando perguntou; "de novo" repete o do pedido anterior. */
+    enviar(pergunta: string, deNovo = false, doMomento = deNovo ? enviada.current.contexto : contexto) {
       // Dois cliques, um pedido: o segundo chegaria a ser cobrado.
       if (emCurso.current) return
       const pedido = new AbortController()
       emCurso.current = pedido
-      // Para cancelar basta dizer onde foi: a aula e a legenda não vão de novo.
-      enviada.current = { pergunta, contexto: contexto && { videoId: contexto.videoId, cenaId: contexto.cenaId } }
+      // Cancelar manda o mesmo: o servidor reconhece o pedido pela aula e pelo momento.
+      enviada.current = { pergunta, contexto: doMomento }
       setFase({ fase: 'enviando', pergunta })
       const chegou = (nova: Fase) => {
         if (pedido.signal.aborted) return
         emCurso.current = null
         setFase(nova)
       }
-      perguntar(pergunta, contexto, deNovo, pedido.signal).then(
+      perguntar(pergunta, doMomento, deNovo, pedido.signal).then(
         (r) =>
           chegou(
             r.ok
@@ -133,7 +134,8 @@ function Resposta({
     <article className="resposta">
       <p className={`origem-da-resposta origem-${origem}`}>{ORIGENS[origem]}</p>
       <h3>{resposta.titulo}</h3>
-      {fontes.length === 0 && (origem === 'ia' || origem === 'internet') && (
+      {/* Um vídeo não é fonte que confirme: em saúde, ou sem o momento citado, o aviso fica. */}
+      {fontes.length === 0 && (origem === 'ia' || origem === 'internet' || (origem === 'video' && (materia === 'saude' || !resposta.momentos?.length))) && (
         <p className="sem-fonte">
           {materia === 'saude'
             ? 'Sem fonte que confirme: não trate como fato. Procure um profissional ou um órgão de saúde.'

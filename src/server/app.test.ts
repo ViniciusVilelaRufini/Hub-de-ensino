@@ -668,6 +668,16 @@ describe('o que foi pago não se perde nem é pago duas vezes', () => {
     expect([a.custo, b.custo].filter(Boolean)).toHaveLength(1)
   })
 
+  it('a mesma pergunta em outro momento, ou com outra aula, é outro pedido', async () => {
+    const video = (titulo: string) => ({ legenda: { ...legenda, titulo }, aula: aulaParada })
+    const em = (t: number, titulo = 'a') =>
+      pedir('/api/pergunta', { corpo: { pergunta: 'por que?', contexto: { videoId: legenda.videoId, cenaId: null, t, video: video(titulo) } } })
+    const tres = [em(10), em(100), em(10, 'b')]
+    await chegou(3)
+    soltar.forEach((s) => s())
+    await Promise.all(tres)
+  })
+
   it('cancelar de propósito interrompe a chamada', async () => {
     const uma = perguntar()
     await chegou(1)
@@ -747,5 +757,13 @@ describe('a dúvida leva o vídeo', () => {
     await subir()
     expect((await pedir('/api/pergunta', { corpo: { pergunta: 'resume', contexto: ruim } })).status).toBe(400)
     expect(perguntarFalso).not.toHaveBeenCalled()
+  })
+})
+
+describe('pedidos de outro site', () => {
+  it('não leem o comando do login', async () => {
+    await abrir()
+    const r = await pedir('/api/conexoes/comando-do-login', { cabecalhos: { 'sec-fetch-site': 'cross-site' } })
+    expect(r.status).toBe(403)
   })
 })

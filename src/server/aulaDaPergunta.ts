@@ -7,6 +7,9 @@ export type VideoDaPergunta = { legenda: Legenda; aula: Aula; cenaId: string | n
 const LETRAS_DA_LEGENDA = 12_000
 const LETRAS_PERTO = 3_000
 const LETRAS_DA_FALA = 500
+const LETRAS_DO_BLOCO = 20_000
+/** Mesmo com muita legenda, as cenas ficam com este espaço. */
+const LETRAS_DAS_CENAS = 6_000
 
 const linha = (f: Legenda['falas'][number]) =>
   `${f.inicio === null ? '' : `[${Math.floor(f.inicio)} s] `}${limpar(f.texto.slice(0, LETRAS_DA_FALA))}`
@@ -31,17 +34,28 @@ export function blocoDaAula({ legenda, aula, cenaId, nivel, t }: VideoDaPergunta
       .join(' '),
   )
   const perto = t === null ? [] : legenda.falas.filter((f) => f.inicio !== null && f.inicio >= t - 90 && f.inicio <= t + 30)
-  return [
+  const pertoDoMomento = amostra(perto.map(linha), LETRAS_PERTO)
+  // O que já vai perto do momento não se repete na legenda inteira.
+  const jaForam = new Set(pertoDoMomento)
+  const resto = legenda.falas.map(linha).filter((l) => !jaForam.has(l))
+  const inicio = [
     '<aula>',
     `Título do vídeo: ${curto(legenda.titulo, 300)}`,
     `Resumo da aula: ${curto(aula.resumo[nivel], 3000)}`,
     'Cenas:',
-    ...cenas,
+  ]
+  const momento = [
     ...(t === null ? [] : [`Momento atual do vídeo: ${Math.floor(t)} s`]),
-    ...(perto.length ? ['Legenda perto do momento atual:', ...amostra(perto.map(linha), LETRAS_PERTO)] : []),
-    ...(legenda.falas.length ? ['Legenda do vídeo:', ...amostra(legenda.falas.map(linha), LETRAS_DA_LEGENDA)] : []),
-    '</aula>',
-  ].join('\n')
+    ...(pertoDoMomento.length ? ['Legenda perto do momento atual:', ...pertoDoMomento] : []),
+  ]
+  const letras = (linhas: string[]) => linhas.reduce((s, l) => s + l.length + 1, 0)
+  const sobra = LETRAS_DO_BLOCO - letras(inicio) - letras(momento)
+  // Passou do teto: primeiro encurtam as cenas, depois a legenda.
+  const paraCenas = Math.max(LETRAS_DAS_CENAS, sobra - Math.min(letras(resto), LETRAS_DA_LEGENDA))
+  const porCena = Math.floor(paraCenas / (cenas.length || 1)) - 1
+  const curtas = letras(cenas) <= paraCenas ? cenas : cenas.map((c) => c.slice(0, porCena))
+  const legendaToda = amostra(resto, Math.min(LETRAS_DA_LEGENDA, sobra - letras(curtas)))
+  return [...inicio, ...curtas, ...momento, ...(legendaToda.length ? ['Legenda do vídeo:', ...legendaToda] : []), '</aula>'].join('\n')
 }
 
 /** O instante citado, se ele existe: o começo de uma cena ou de uma fala. */

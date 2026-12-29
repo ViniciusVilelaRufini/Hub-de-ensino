@@ -41,8 +41,12 @@ export function TirarDuvida({
   const [sobreOVideo, setSobreOVideo] = useState<'resumo' | 'parte' | null>(null)
   const [pausado, setPausado] = useState(false)
   const [vazia, setVazia] = useState(false)
-  const pergunta = usePergunta({ videoId, cenaId, nivel, t: t === null ? null : Math.round(t), video: { legenda, aula } })
-  const cena = aula.cenas.find((c) => c.id === cenaId)
+  const agora = { videoId, cenaId, nivel, t: t === null ? null : Math.round(t), video: { legenda, aula } }
+  const pergunta = usePergunta(agora)
+  /** Onde o vídeo estava na última pergunta: a resposta grátis não muda enquanto ele segue. */
+  const [doEnvio, setDoEnvio] = useState<typeof agora>(agora)
+  const cena = aula.cenas.find((c) => c.id === doEnvio.cenaId)
+  const perguntarAIA = () => pergunta.enviar(enviada, false, doEnvio)
 
   const enviar = (e: FormEvent) => {
     e.preventDefault()
@@ -53,10 +57,11 @@ export function TirarDuvida({
     setEnviada(q)
     if (pergunta.fase.fase === 'enviando') return
     pergunta.limpar()
+    setDoEnvio(agora)
     // As cenas desta aula que já falam disso: sem servidor e sem custo.
     // "Resume o vídeo" e "não entendi essa parte" a própria aula responde.
     const pedido = avisoInteiro(q) ? null : pedidoSobreOVideo(q)
-    const local = pedido === 'parte' && !cena ? null : pedido
+    const local = pedido === 'parte' && !aula.cenas.some((c) => c.id === cenaId) ? null : pedido
     setSobreOVideo(local)
     const achados = avisoInteiro(q) || local ? [] : buscarNasAulas(q, [{ videoId, titulo: '', aula, temTempos, momentos: [] }], 3).filter((a) => a.cena !== null)
     setNaAula(achados)
@@ -107,10 +112,10 @@ export function TirarDuvida({
       {vazia && <p>Escreva a sua dúvida.</p>}
       <AvisoDeEmergencia pergunta={enviada} />
       {sobreOVideo === 'resumo' && pergunta.fase.fase === 'nada' && (
-        <ResumoDoVideo aula={aula} nivel={nivel} irPara={temTempos ? video.irPara : undefined} aoPerguntar={() => pergunta.enviar(enviada)} />
+        <ResumoDoVideo aula={aula} nivel={nivel} irPara={temTempos ? video.irPara : undefined} aoPerguntar={perguntarAIA} />
       )}
       {sobreOVideo === 'parte' && cena && pergunta.fase.fase === 'nada' && (
-        <OutroJeitoDaCena cena={cena} nivel={nivel} irPara={temTempos ? video.irPara : undefined} aoPerguntar={() => pergunta.enviar(enviada)} />
+        <OutroJeitoDaCena cena={cena} nivel={nivel} irPara={temTempos ? video.irPara : undefined} aoPerguntar={perguntarAIA} />
       )}
       {naAula.length > 0 && pergunta.fase.fase === 'nada' && (
         <RespostaDaAula
@@ -119,12 +124,12 @@ export function TirarDuvida({
           pergunta={enviada}
           nivel={nivel}
           irPara={temTempos ? video.irPara : undefined}
-          aoPerguntar={() => pergunta.enviar(enviada)}
+          aoPerguntar={perguntarAIA}
         />
       )}
       {/* Num pedido de ajuda, a IA só com outro clique. */}
       {naAula.length === 0 && !sobreOVideo && pergunta.fase.fase === 'nada' && avisoInteiro(enviada) && !pedeMetodo(enviada) && (
-        <button type="button" className="botao-leve" onClick={() => pergunta.enviar(enviada)}>
+        <button type="button" className="botao-leve" onClick={perguntarAIA}>
           Perguntar à IA
         </button>
       )}
