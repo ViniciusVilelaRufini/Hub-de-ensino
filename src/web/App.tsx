@@ -13,6 +13,7 @@ import { Inicio } from './telas/Inicio'
 import { JanelaDosPaineis } from './telas/Paineis'
 import { Pesquisar } from './telas/Pesquisar'
 import { Preparacao } from './telas/Preparacao'
+import { Recomendados } from './telas/Recomendados'
 import { Revisao } from './telas/Revisao'
 import { RevisaoDoDia } from './telas/RevisaoDoDia'
 
@@ -88,6 +89,8 @@ export function App() {
               ? 'Revisão do dia'
               : rota === '/biblioteca'
                 ? 'Biblioteca'
+                : rota === '/recomendados'
+                  ? 'Recomendados'
                 : rota === '/pesquisar'
                   ? 'Pesquisa'
             : rota === '/'
@@ -109,6 +112,7 @@ export function App() {
     if (soPaineis) return <JanelaDosPaineis key={soPaineis} videoId={soPaineis} />
     if (rota === '/hoje') return <RevisaoDoDia />
     if (rota === '/biblioteca') return <Biblioteca />
+    if (rota === '/recomendados') return <Recomendados />
     if (rota === '/pesquisar') return <Pesquisar busca={busca} />
     if (rota === '/conectar') return <ConectarIA busca={busca} />
     if (revisaoAntiga) return null

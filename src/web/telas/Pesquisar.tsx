@@ -13,31 +13,13 @@ import { LinhaDeAjuda } from '../partes/LinhaDeAjuda'
 import { NoSeuHub } from '../partes/NoSeuHub'
 import { Andamento, AvisoDeEmergencia, usePergunta } from '../partes/Resposta'
 import { Secao, useParte } from '../partes/Parte'
-import { emMinutos } from '../partes/tempo'
+import { BuscarNoYouTube, CartaoDoAchado, FALHA_DOS_VIDEOS, type ErroDeVideo, type Video } from '../partes/VideoAchado'
 import type { Guardado } from '../guardados'
 import { navegar } from '../rota'
 import { enderecoDePreparo } from './comecar'
 import { RODAPE_GERAL } from './mensagens'
 
 type Escolhas = { nivel: Nivel; momento: Guardado['momento'] }
-type Video = { videoId: string; titulo: string; canal: string; duracao: number; capa: string }
-type ErroDeVideo = 'sem-chave' | 'chave-recusada' | 'limite'
-
-const FALHA_DOS_VIDEOS: Record<ErroDeVideo | 'indisponivel', ReactNode> = {
-  'sem-chave': (
-    <>
-      Para ver os vídeos aqui, guarde uma chave gratuita do YouTube em <a href="/conectar">Conectar IA</a>.
-    </>
-  ),
-  'chave-recusada': (
-    <>
-      O YouTube recusou a chave guardada. Confira em <a href="/conectar">Conectar IA</a>.
-    </>
-  ),
-  limite: 'O limite de buscas de hoje acabou.',
-  indisponivel: 'Não deu para buscar os vídeos agora.',
-}
-
 /** A resposta escrita, com fontes. Só com o clique: pode ser cobrada. */
 function ComFontes({ q, inicial, conectar }: { q: string; inicial: Nivel; conectar: string }) {
   const avisos = useAvisos()
@@ -80,33 +62,11 @@ function Videos({ q, vez, escolhas }: { q: string; vez: number; escolhas: Escolh
       ) : (
         <ul className="achados-de-video">
           {parte.itens.map((v) => (
-            <li key={v.videoId} className="cartao-de-video">
-              <img src={v.capa} alt="" loading="lazy" />
-              <div>
-                <h3>{v.titulo}</h3>
-                <p>
-                  {v.canal}
-                  {v.duracao > 0 ? ` · ${emMinutos(v.duracao)}` : ''}
-                </p>
-                <div className="acoes-do-cartao">
-                  {/* A preparação mostra o que será usado e só gasta com o clique. */}
-                  <a href={enderecoDePreparo(v.videoId, { ...escolhas, t: null })} aria-label={`Estudar este vídeo: ${v.titulo}`}>
-                    Estudar este vídeo
-                  </a>
-                </div>
-              </div>
-            </li>
+            <CartaoDoAchado key={v.videoId} video={v} nivel={escolhas.nivel} momento={escolhas.momento} />
           ))}
         </ul>
       )}
-      <a
-        className="botao-leve buscar-fora"
-        href={`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Buscar no YouTube
-      </a>
+      <BuscarNoYouTube q={q} />
     </Secao>
   )
 }

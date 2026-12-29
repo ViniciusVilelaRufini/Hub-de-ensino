@@ -90,6 +90,14 @@ Com ela, a pesquisa mostra vídeos dentro do hub.
 
 A cota gratuita padrão dá cerca de 100 buscas por dia.
 
+### Recomendados
+
+A aba **Recomendados** mostra vídeos sobre os assuntos das aulas que você já estudou, sem você escolher nada e sem usar a IA. Com a chave, abrir a aba envia o nome de cada assunto ao YouTube: os 3 mais recentes sozinhos (até 3 das buscas do dia), os demais quando você clica em **Mostrar mais assuntos**. A mesma busca não é repetida por 24 horas enquanto o hub estiver aberto. Sem a chave, cada assunto tem o link **Buscar no YouTube**.
+
+## Modo escuro
+
+No alto de todas as telas há o campo **Tema**: **Sistema** (o padrão, que acompanha o computador), **Claro** ou **Escuro**. A escolha fica guardada no navegador.
+
 ## 6. Vídeo sem legenda
 
 O hub precisa da legenda para saber do que o vídeo fala. Se ela não vier sozinha:
@@ -112,7 +120,7 @@ Quem conseguir abrir essa pasta consegue usar as suas chaves. Não a envie a nin
 
 **No navegador** (só no endereço do hub): as aulas que você assistiu, onde parou, anotações, momentos salvos e cartões de revisão. Outro navegador não os vê.
 
-**Para fora do computador** vão: a legenda e as suas perguntas (para a IA escolhida), os termos de busca (para os sites de artigos OpenAlex, Europe PMC, DOAJ e arXiv, e para o YouTube) e o link do vídeo (para o YouTube).
+**Para fora do computador** vão: a legenda e as suas perguntas (para a IA escolhida), os termos de busca (para os sites de artigos OpenAlex, Europe PMC, DOAJ e arXiv, e para o YouTube), o nome dos assuntos já estudados (para o YouTube, quando a aba Recomendados é aberta com chave) e o link do vídeo (para o YouTube).
 
 ## 8. Apagar tudo
 

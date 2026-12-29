@@ -49,3 +49,8 @@
 .resumo-do-video > ol, .resumo-do-video > .mapa { align-self: stretch; }
 .resumo-do-video > ol { display: flex; flex-direction: column; gap: 6px; }
 .resumo-do-video > ol > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+
+/* Recomendados */
+.porque-estudou { font-size: 15px; color: var(--cinza); overflow-wrap: anywhere; }
+.parte-da-pesquisa > h2 { overflow-wrap: anywhere; }
+.mais-assuntos { align-self: center; }
