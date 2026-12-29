@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { aulaPronta } from '../../../shared/aulaPronta'
 import { aulaParada } from '../../../shared/exemplos'
 import type { Aula, Cena, Diagrama } from '../../../shared/tipos'
@@ -158,6 +158,51 @@ describe('montarExercicios', () => {
     // Números que são do fato ficam.
     expect(montar(tempo('13 colônias livres', '2.500 soldados', 'Segunda-feira negra'))!.certos).toEqual(['13 colônias livres', '2.500 soldados', 'Segunda-feira negra'])
     expect(montar(passos('1. bater', '2. assar', '3. comer'))!.certos).toEqual(['bater', 'assar', 'comer'])
+  })
+
+  it('só tira a numeração quando a lista toda é numerada 1, 2, 3; senão, nenhum texto muda', () => {
+    const tempo = (...oque: string[]): Diagrama => ({ tipo: 'linha-do-tempo', eventos: oque.map((o, i) => ({ quando: `${1700 + i * 50}`, oque: o })) })
+    const certos = (d: Diagrama) => de(montarExercicios(aula([cena('t', d)]), 'curioso', 1), 'ordenar')[0]?.certos
+    const intactas = [
+      ['8 - 3 = 5', '10: 2 = 5', 'x = 5'],
+      ['1 – 2 dias: febre', '2 – 3 dias: manchas', '3 – 5 dias: melhora'],
+      ['1 - x = 0', '2 - x = 0', '3 - x = 0'],
+      ['11 - 13 anos: infância', '14 - 18 anos: adolescência', '19 - 25 anos: juventude'],
+      ['3 - 0 no placar', 'fim do jogo', 'festa'],
+      ['1: 2 = 0,5', '2: 2 = 1', '3: 2 = 1,5'],
+    ]
+    for (const lista of intactas) {
+      expect(certos(passos(...lista))).toEqual(lista)
+      expect(certos(tempo(...lista))).toEqual(lista)
+      expect(certos(ciclo(...lista))).toEqual(lista)
+    }
+    // Numeração pela metade ou fora de ordem: nos passos, o texto fica como veio.
+    for (const lista of [['1. bater', 'assar', '3. comer'], ['2. bater', '1. assar', '3. comer'], ['1. bater', '2. assar', '8 - 3 = 5']])
+      expect(certos(passos(...lista))).toEqual(lista)
+    // Na linha do tempo, o fato que diz o lugar dele sai; os outros não mudam.
+    expect(certos(tempo('1. vapor', 'aço', '8 - 3 = 5', '4ª: redes', 'nuvem'))).toEqual(['aço', '8 - 3 = 5', 'nuvem'])
+    expect(certos(tempo('1. Primeira Guerra', '2. rádio', '3. TV', '4. redes'))).toEqual(['rádio', 'TV', 'redes'])
+  })
+
+  it('o ciclo numerado também perde a numeração', () => {
+    const [e] = de(montarExercicios(aula([cena('c', ciclo('1. sobe', '2. esfria', '3. chove'))]), 'curioso', 1), 'ordenar')
+    expect(e!.certos).toEqual(['sobe', 'esfria', 'chove'])
+    expect(e!.ciclo).toBe(true)
+  })
+
+  it('≠ não é =', () => {
+    expect(montarExercicios(aula([cena('p', passos('a = b', 'a ≠ b', 'c'))]), 'curioso', 1)).toHaveLength(1)
+  })
+
+  it('com um glossário grande, limpa cada texto uma vez só', () => {
+    const nomes = Array.from({ length: 60 }, (_, i) => `termo${String.fromCharCode(97 + (i % 26))}${i}x`)
+    // Todo significado fala de todos os outros termos: a busca vai até o fim sem achar.
+    const glossario = nomes.map((termo, i) => ({ termo, significado: `${i} ${nomes.join(' ')}` }))
+    const limpar = vi.spyOn(String.prototype, 'normalize')
+    montarExercicios(aula([cena('a', null, { explicacao: textos(nomes.join(' ')) })], glossario), 'curioso', 1)
+    const vezes = limpar.mock.calls.length
+    limpar.mockRestore()
+    expect(vezes).toBeLessThan(1000)
   })
 
   it('respeita o nível: no Curioso, nada das cenas do Estudante', () => {

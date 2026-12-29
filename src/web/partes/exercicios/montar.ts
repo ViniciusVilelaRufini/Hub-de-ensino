@@ -63,7 +63,8 @@ function igual(t: string): string {
   const cru = t.trim().toLocaleLowerCase('pt-BR')
   const limpo = cru
     .normalize('NFD')
-    .replace(/\p{Mn}/gu, '')
+    // U+0338 é o risco de "≠": sem ele, viraria "=".
+    .replace(/(?!\u0338)\p{Mn}/gu, '')
     .replace(/(?<!\d)[.,]|[.,](?!\d)|[;:!?…"'“”‘’«»()[\]]/gu, ' ')
     .replace(/(?<=\p{L})[-–—](?=\p{L})|\s[-–—](?=\s)/gu, ' ')
     .replace(/\s+/g, ' ')
@@ -89,27 +90,38 @@ export function foraDaOrdem(ordem: Ordem, feita: string[]): string[] {
   return feita.filter((_, i) => !emB.has(i))
 }
 
-const ORDINAL = '(?:primeir|segund|terceir|quart|quint|sext|sétim|oitav|non|décim)[oa]'
-const NUMERACAO = new RegExp(`^\\s*(?:\\(?\\d+\\s*[.)]?\\s*[ªº°]?|${ORDINAL})(?:[.):]+(?=\\s)|\\s*[–—:-]\\s)\\s*`, 'iu')
-const POSICAO = new RegExp(`^\\s*(?:\\d+\\s*\\.?[ªº°]|${ORDINAL}(?![\\p{L}-]))`, 'iu')
+const ORDINAIS = ['primeir', 'segund', 'terceir', 'quart', 'quint', 'sext', 'sétim', 'oitav', 'non', 'décim']
+const ORDINAL = `(?:${ORDINAIS.join('|')})[oa]`
+/** "1ª: carvão", "2) aço", "Terceira – rádio": o número, o que separa e o resto. */
+const NUMERADO = new RegExp(`^\\s*(?:\\(?(\\d+)(?:\\s*\\.?\\s*[ªº°])?|(${ORDINAL}))\\s*([.):]+|[–—-])\\s+(.+)$`, 'isu')
+/** O começo que diz o lugar do fato: "2ª Guerra", "Primeira viagem", "3. rádio". */
+const POSICAO = new RegExp(`^\\s*(?:\\d+\\s*\\.?[ªº°]|\\(?\\d+[.)]+\\s+\\p{L}|${ORDINAL}(?![\\p{L}-]))`, 'iu')
 
-/** Sem a numeração do começo ("1ª: carvão"). Nulo se o próprio fato diz a posição ("Primeira Guerra"). */
-function semPosicao(texto: string): string | null {
-  const resto = texto.replace(NUMERACAO, '')
-  return !resto.trim() || POSICAO.test(resto) ? null : resto
+/**
+ * Tira a numeração só quando a lista toda é numerada 1, 2, 3 na ordem da aula. Na dúvida, nenhum
+ * texto muda: "8 - 3 = 5" e "1 – 2 dias" também começam com número, e cortados diriam outra coisa.
+ */
+function semNumeracao(textos: string[]): string[] {
+  const limpos = textos.flatMap((texto, i) => {
+    const [, numero, ordinal, separa, resto] = NUMERADO.exec(texto) ?? []
+    if (!separa || !resto) return []
+    const lugar = numero ? Number(numero) : 1 + ORDINAIS.findIndex((o) => ordinal!.toLocaleLowerCase('pt-BR').startsWith(o))
+    // Depois do traço ou dos dois-pontos pode vir uma conta ou um intervalo, não um fato.
+    const conta = /^[^\p{L}"“‘'(]/u.test(resto) || (/[:–—-]/.test(separa) && /[=≠<>≤≥]/.test(resto))
+    return lugar === i + 1 && !conta ? [resto] : []
+  })
+  return limpos.length === textos.length ? limpos : textos
 }
 
 function ordenar(cena: Cena, d: Diagrama, base: Omit<Base, 'pecas'>, acaso: Acaso): De<'ordenar'> | null {
+  const textos = semNumeracao(
+    d.tipo === 'passos' ? d.itens : d.tipo === 'ciclo' ? d.etapas.map((e) => e.nome) : d.tipo === 'linha-do-tempo' ? d.eventos.map((e) => e.oque) : [],
+  )
   // O fato que entrega o lugar dele fica de fora; a ordem dos outros continua valendo.
-  const fatos =
-    d.tipo === 'linha-do-tempo'
-      ? d.eventos.flatMap((e) => {
-          const oque = semPosicao(e.oque)
-          return oque === null ? [] : { quando: e.quando, oque }
-        })
-      : null
-  const quando = fatos?.map((e) => e.quando)
-  const certos = fatos?.map((e) => e.oque) ?? (d.tipo === 'passos' ? d.itens.map((t) => semPosicao(t) ?? t) : d.tipo === 'ciclo' ? d.etapas.map((e) => e.nome) : [])
+  const datas = d.tipo === 'linha-do-tempo' ? d.eventos.map((e) => e.quando) : null
+  const ficam = textos.map((t) => !datas || !POSICAO.test(t))
+  const certos = textos.filter((_, i) => ficam[i])
+  const quando = datas?.filter((_, i) => ficam[i])
   // Dois fatos na mesma data teriam duas ordens certas.
   if (certos.length < 3 || certos.length > 6 || !semRepetir(certos) || (quando && !semRepetir(quando))) return null
   const ordem: Ordem = d.tipo === 'ciclo' ? { certos, ciclo: true } : { certos }
@@ -141,48 +153,51 @@ function agrupar(cena: Cena, d: Diagrama, base: Omit<Base, 'pecas'>, acaso: Acas
 
 type Par = De<'ligar'>['pares'][number]
 
+/** O par com os textos já limpos: limpar de novo a cada comparação travaria a tela em um glossário grande. */
+type Candidato = { par: Par; termo: string; significado: string }
+
 /** O significado de um fala do outro: o par errado pareceria certo. */
-const seMisturam = (a: Par, b: Par) => {
-  const fala = (significado: string, termo: string) => {
-    const t = igual(termo)
-    // Do começo da palavra em diante, para pegar o plural; os curtos, só inteiros.
-    return ` ${igual(significado)} `.includes(t.length > 3 ? ` ${t}` : ` ${t} `)
-  }
+const seMisturam = (a: Candidato, b: Candidato) => {
+  // Do começo da palavra em diante, para pegar o plural; os curtos, só inteiros.
+  const fala = (significado: string, termo: string) => ` ${significado} `.includes(termo.length > 3 ? ` ${termo}` : ` ${termo} `)
   return fala(a.significado, b.termo) || fala(b.significado, a.termo)
 }
 
 /** Quatro pares que não se misturam, se houver, qualquer que seja o sorteio. */
-function quatroQueCombinam(pares: Par[], ja: Par[] = []): Par[] | null {
+function quatroQueCombinam(restam: Candidato[], ja: Candidato[] = []): Candidato[] | null {
   if (ja.length === PARES) return ja
-  for (const [i, p] of pares.entries()) {
-    const achados = ja.some((o) => seMisturam(o, p)) ? null : quatroQueCombinam(pares.slice(i + 1), [...ja, p])
+  for (const [i, c] of restam.entries()) {
+    // Só segue com quem combina com este: a busca encolhe a cada escolha.
+    const achados = quatroQueCombinam(restam.slice(i + 1).filter((o) => !seMisturam(c, o)), [...ja, c])
     if (achados) return achados
   }
   return null
 }
 
 function ligar(aula: Aula, cenas: Cena[], nivel: Nivel, acaso: Acaso): De<'ligar'>[] {
-  const pares: Par[] = []
+  const candidatos: Candidato[] = []
   for (const { termo, significado } of aula.glossario) {
     if (!termo.trim() || !significado.trim()) continue
-    if (pares.some((p) => igual(p.termo) === igual(termo) || igual(p.significado) === igual(significado))) continue
+    const limpo = { termo: igual(termo), significado: igual(significado) }
+    if (candidatos.some((c) => c.termo === limpo.termo || c.significado === limpo.significado)) continue
     // O glossário não tem nível: vale o termo que aparece no que este nível lê.
     const cena = cenas.find((c) =>
       [c.titulo[nivel], c.explicacao[nivel], c.outroJeito[nivel], c.naVidaReal ?? ''].some((t) => marcarTermos(t, [{ termo, significado }]).some((p) => typeof p !== 'string')),
     )
-    if (cena) pares.push({ termo, significado, cenaId: cena.id })
+    if (cena) candidatos.push({ ...limpo, par: { termo, significado, cenaId: cena.id } })
   }
-  const quartetos: Par[][] = []
-  let restam = embaralhar(pares, acaso)
+  const quartetos: Candidato[][] = []
+  let restam = embaralhar(candidatos, acaso)
   for (let destes = quatroQueCombinam(restam); destes && quartetos.length < MAXIMO; destes = quatroQueCombinam(restam)) {
     const usados = destes
     quartetos.push(usados)
-    restam = restam.filter((p) => !usados.includes(p))
+    restam = restam.filter((c) => !usados.includes(c))
   }
-  return quartetos.map((destes) => {
+  return quartetos.map((quarteto) => {
+    const destes = quarteto.map((c) => c.par)
     const significados = destes.map((p) => p.significado)
     return {
-      id: `ligar:${destes.map((p) => igual(p.termo)).sort().join('|')}`,
+      id: `ligar:${quarteto.map((c) => c.termo).sort().join('|')}`,
       cenaId: destes[0]!.cenaId,
       assunto: 'Palavras da aula',
       tipo: 'ligar',
