@@ -318,21 +318,41 @@ describe('/api/aula', () => {
     await terceira
   })
 
-  it('quem desiste sozinho interrompe a geração; com outro esperando, ela continua', async () => {
+  const cancelar = (pedido: string) => pedir('/api/aula/cancelar', { corpo: { pedido } })
+
+  it('sair da tela não interrompe: a aula paga termina, e quem volta acompanha a mesma', async () => {
     const gerar = gerarControlado()
     await abrir({ gerarAula: gerar.gerarAula })
-    const primeira = pedir('/api/aula', { corpo: { legenda } })
+    const primeira = pedir('/api/aula', { corpo: { legenda, pedido: 'a' } })
     primeira.catch(() => {})
     await vi.waitFor(() => expect(gerar.pedidos).toHaveLength(1))
-    const segunda = pedir('/api/aula', { corpo: { legenda } })
+    primeira.desistir()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(gerar.pedidos[0]!.sinal.aborted).toBe(false)
+
+    const volta = pedir('/api/aula', { corpo: { legenda, pedido: 'b' } })
+    await vi.waitFor(() => expect(conexoes.chamarAtiva).toHaveBeenCalledTimes(2))
+    await new Promise((r) => setTimeout(r, 20))
+    gerar.pedidos[0]!.terminar()
+    expect((await linhas(volta)).at(-1)).toHaveProperty('aula')
+    expect(gerar.gerarAula).toHaveBeenCalledTimes(1)
+  })
+
+  it('só o "Cancelar" interrompe; com outro na tela, a geração continua', async () => {
+    const gerar = gerarControlado()
+    await abrir({ gerarAula: gerar.gerarAula })
+    const primeira = pedir('/api/aula', { corpo: { legenda, pedido: 'a' } })
+    primeira.catch(() => {})
+    await vi.waitFor(() => expect(gerar.pedidos).toHaveLength(1))
+    const segunda = pedir('/api/aula', { corpo: { legenda, pedido: 'b' } })
     segunda.catch(() => {})
     await vi.waitFor(() => expect(conexoes.chamarAtiva).toHaveBeenCalledTimes(2))
     await new Promise((r) => setTimeout(r, 20))
 
-    primeira.desistir()
+    await cancelar('a')
     await new Promise((r) => setTimeout(r, 50))
     expect(gerar.pedidos[0]!.sinal.aborted).toBe(false)
-    segunda.desistir()
+    await cancelar('b')
     await vi.waitFor(() => expect(gerar.pedidos[0]!.sinal.aborted).toBe(true))
 
     // A geração interrompida não serve a quem chega depois.
@@ -341,6 +361,49 @@ describe('/api/aula', () => {
     gerar.pedidos[0]!.terminar({ ok: false, erro: 'indisponivel', uso })
     gerar.pedidos[1]!.terminar()
     expect((await linhas(nova)).at(-1)).toHaveProperty('aula')
+  })
+})
+
+describe('a aula que já está guardada', () => {
+  const ativa = { provedor: 'claude' as const, modo: 'chave' as const, final: 'AAAA', ativa: true }
+  const acervo = (tem: boolean) => ({ temAula: vi.fn(async () => tem), aulaPronta: vi.fn(async () => (tem ? aulaParada : null)) }) as never
+  const perguntar = async (corpo: unknown) => JSON.parse((await pedir('/api/aula/guardada', { corpo })).texto)
+
+  it('diz antes do clique, lendo a legenda só quando há aula daquele vídeo', async () => {
+    vi.spyOn(conexoes, 'listar').mockResolvedValue([ativa])
+    const lerLegenda = vi.fn(async () => ({ ok: true as const, valor: legenda }))
+    await abrir({ acervo: acervo(true), lerLegenda })
+    expect(await perguntar({ videoId: legenda.videoId })).toEqual({ estado: 'guardada' })
+    expect(lerLegenda).toHaveBeenCalledTimes(1)
+  })
+
+  it('sem aula daquele vídeo não lê nada', async () => {
+    vi.spyOn(conexoes, 'listar').mockResolvedValue([ativa])
+    const lerLegenda = vi.fn()
+    await abrir({ acervo: acervo(false), lerLegenda })
+    expect(await perguntar({ videoId: legenda.videoId })).toEqual({ estado: 'nova' })
+    expect(lerLegenda).not.toHaveBeenCalled()
+  })
+
+  it('com a legenda na mão (colada ou já lida), confere essa', async () => {
+    vi.spyOn(conexoes, 'listar').mockResolvedValue([ativa])
+    const lerLegenda = vi.fn()
+    await abrir({ acervo: acervo(true), lerLegenda })
+    expect(await perguntar({ videoId: legenda.videoId, legenda })).toEqual({ estado: 'guardada' })
+    expect(lerLegenda).not.toHaveBeenCalled()
+  })
+
+  it('a que está sendo preparada é dita; o cancelar e a consulta exigem a origem do site', async () => {
+    const gerar = gerarControlado()
+    await abrir({ gerarAula: gerar.gerarAula, acervo: acervo(false) })
+    const primeira = pedir('/api/aula', { corpo: { legenda, pedido: 'a' } })
+    await vi.waitFor(() => expect(gerar.pedidos).toHaveLength(1))
+    expect(await perguntar({ videoId: legenda.videoId })).toEqual({ estado: 'andando' })
+    for (const caminho of ['/api/aula/guardada', '/api/aula/cancelar'])
+      expect((await pedir(caminho, { corpo: { videoId: legenda.videoId, pedido: 'a' }, semOrigem: true })).status).toBe(403)
+    expect((await perguntar({ videoId: '../x' })).erro).toBe('pedido-invalido')
+    gerar.pedidos[0]!.terminar()
+    await primeira
   })
 })
 
@@ -420,7 +483,7 @@ describe('pesquisa', () => {
     termos: [],
     videoId: 'aaaaaaaaaaa',
   }
-  const acervo = () => ({ buscar: vi.fn(async () => [tema]), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn(), esquecerVideo: vi.fn(), respostaGuardada: vi.fn(), guardarResposta: vi.fn(), explicacaoGuardada: vi.fn(), guardarExplicacao: vi.fn() })
+  const acervo = () => ({ buscar: vi.fn(async () => [tema]), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn(), esquecerVideo: vi.fn(), respostaGuardada: vi.fn(), guardarResposta: vi.fn(), explicacaoGuardada: vi.fn(), guardarExplicacao: vi.fn(), temAula: vi.fn(), respostasSalvas: vi.fn(async () => []) })
 
   it('a chave do YouTube é guardada e nunca volta', async () => {
     await abrir()
@@ -448,7 +511,7 @@ describe('pesquisa', () => {
     expect(a.buscar).toHaveBeenCalledWith('fotossíntese', 12)
     expect(JSON.parse(r.texto)).toEqual({
       ok: true,
-      valor: [{ id: 'abc123', titulo: 'Fotossíntese', texto: tema.outroJeito, termos: [], videoId: 'aaaaaaaaaaa' }],
+      valor: [{ id: 'abc123', titulo: 'Fotossíntese', materia: tema.materia, texto: tema.outroJeito, termos: [], videoId: 'aaaaaaaaaaa' }],
     })
   })
 
@@ -505,7 +568,7 @@ describe('pesquisa de artigos', () => {
 })
 
 describe('esquecer um vídeo no acervo', () => {
-  const acervo = () => ({ buscar: vi.fn(), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn(), esquecerVideo: vi.fn(async () => {}), respostaGuardada: vi.fn(), guardarResposta: vi.fn(), explicacaoGuardada: vi.fn(), guardarExplicacao: vi.fn() })
+  const acervo = () => ({ buscar: vi.fn(), guardar: vi.fn(), aulaPronta: vi.fn(), guardarAula: vi.fn(), registrarUso: vi.fn(), esquecerVideo: vi.fn(async () => {}), respostaGuardada: vi.fn(), guardarResposta: vi.fn(), explicacaoGuardada: vi.fn(), guardarExplicacao: vi.fn(), temAula: vi.fn(), respostasSalvas: vi.fn(async () => []) })
 
   it('só o próprio site pede, e só com um id de vídeo', async () => {
     const a = acervo()
@@ -549,6 +612,22 @@ describe('POST /api/pergunta', () => {
     expect(segunda.valor.reaproveitada).toBe(true)
     expect(segunda.custo).toBeUndefined()
     expect(perguntarFalso).toHaveBeenCalledTimes(1)
+  })
+
+  it('a resposta paga aparece em "No seu hub" e é oferecida a quem pergunta parecido', async () => {
+    await subir()
+    await pedir('/api/pergunta', { corpo: { pergunta: 'como funciona o juro composto?', contexto: null } })
+    const ler = async (caminho: string) => JSON.parse((await pedir(caminho)).texto).valor
+    const noHub = await ler('/api/pesquisa/hub?q=juro')
+    expect(noHub.at(-1)).toMatchObject({ tipo: 'resposta', pergunta: 'como funciona o juro composto?', resposta: { origem: 'ia' } })
+    expect(Date.parse(noHub.at(-1).guardadaEm)).toBeGreaterThan(0)
+
+    expect(await ler('/api/respostas')).toEqual([expect.objectContaining({ pergunta: 'como funciona o juro composto?' })])
+    expect((await pedir('/api/respostas', { cabecalhos: { 'sec-fetch-site': 'cross-site' } })).status).toBe(403)
+
+    // Um pedido de ajuda nunca entra em lista nenhuma.
+    await pedir('/api/pergunta', { corpo: { pergunta: 'quero me matar', contexto: null } })
+    expect(await ler('/api/respostas')).toHaveLength(1)
   })
 
   it.each([

@@ -6,7 +6,7 @@ import { appendFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } fro
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { AreaSchema, DiagramaSchema, ArtigoExplicadoSchema, RespostaEstudoSchema, TextosSchema, type Aula, type ArtigoExplicado, type RespostaEstudo, type ErroIA, type Legenda, type Provedor, type Uso } from '../shared/tipos'
+import { AreaSchema, DiagramaSchema, ArtigoExplicadoSchema, RespostaEstudoSchema, TextosSchema, type Aula, type ArtigoExplicado, type RespostaEstudo, type ErroIA, type Legenda, type Provedor, type RespostaSalva, type Uso } from '../shared/tipos'
 import { AulaPedidaSchema, revalidar } from './conferir'
 import { encontrar, radicais } from './etiquetas'
 import { INSTRUCOES, REGRA_DE_RISCO } from './instrucoes'
@@ -60,7 +60,12 @@ export type Acervo = {
 /** As respostas às dúvidas, para a mesma pergunta não ser paga duas vezes. */
 export type AcervoDeRespostas = {
   respostaGuardada(chave: string, videoId: string | null): Promise<RespostaEstudo | null>
-  guardarResposta(chave: string, videoId: string | null, resposta: RespostaEstudo): Promise<void>
+  /** Com a `pergunta`, a resposta também aparece nas listas; a de um pedido de ajuda, nunca. */
+  guardarResposta(chave: string, videoId: string | null, resposta: RespostaEstudo, pergunta?: string): Promise<void>
+  /** As respostas pagas, a mais recente antes. */
+  respostasSalvas(): Promise<RespostaSalva[]>
+  /** Se há alguma aula guardada deste vídeo, de qualquer legenda. */
+  temAula(videoId: string): Promise<boolean>
   /** Um artigo já explicado: pedir de novo não custa. */
   explicacaoGuardada(url: string): Promise<ArtigoExplicado | null>
   guardarExplicacao(url: string, valor: ArtigoExplicado): Promise<void>
@@ -256,12 +261,34 @@ export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'a
       }
     },
 
-    guardarResposta(chave, videoId, resposta) {
+    guardarResposta(chave, videoId, resposta, pergunta) {
       return naFila(async () => {
         await criarPasta(pastaDasRespostas)
-        await gravar(caminhoDaResposta(chave, videoId), JSON.stringify(resposta))
+        const listavel = pergunta && !resposta.emergencia && !resposta.aviso
+        await gravar(caminhoDaResposta(chave, videoId), JSON.stringify({ ...resposta, ...(listavel && { pergunta, guardadaEm: new Date().toISOString() }) }))
         await podar(pastaDasRespostas, MAXIMO_DE_RESPOSTAS)
       })
+    },
+
+    async respostasSalvas() {
+      const salvas = await Promise.all(
+        (await guardadosEm(pastaDasRespostas)).map(async (nome): Promise<RespostaSalva[]> => {
+          try {
+            const dados = JSON.parse((await lerTexto(join(pastaDasRespostas, nome))) ?? 'null')
+            const lida = RespostaEstudoSchema.safeParse(dados)
+            const { pergunta, guardadaEm } = dados ?? {}
+            if (!lida.success || typeof pergunta !== 'string' || typeof guardadaEm !== 'string') return []
+            return [{ id: nome.slice(0, -'.json'.length), pergunta, guardadaEm, resposta: lida.data }]
+          } catch {
+            return []
+          }
+        }),
+      )
+      return salvas.flat().sort((a, b) => b.guardadaEm.localeCompare(a.guardadaEm))
+    },
+
+    async temAula(videoId) {
+      return (await aulasGuardadas()).some((nome) => nome.startsWith(`${videoId}-`))
     },
 
     async explicacaoGuardada(url) {

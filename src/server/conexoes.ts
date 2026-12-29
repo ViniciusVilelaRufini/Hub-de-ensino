@@ -20,6 +20,8 @@ export type Chamador = ChamarIA & { modelo: string; provedor: Provedor; pergunta
 
 export type Conexoes = {
   listar(): Promise<Conexao[]>
+  /** O que a pessoa precisa saber sobre o arquivo das conexões. */
+  aviso?(): string | null
   salvarChave(p: Provedor, chave: string): Promise<void | { aviso: string }>
   usarLogin(p: Provedor): Promise<void>
   ativar(p: Provedor): Promise<void>
@@ -89,6 +91,9 @@ export function criarConexoes(
   const AVISO_DA_SAIDA =
     'Saímos neste computador, mas o ChatGPT não confirmou o encerramento do acesso. Confira em chatgpt.com, nas configurações de uso.'
 
+  /** O nome com que um arquivo ilegível foi guardado à parte. */
+  let separado: string | null = null
+
   async function ler(): Promise<Arquivo> {
     let texto: string
     try {
@@ -101,6 +106,15 @@ export function criarConexoes(
     try {
       return ArquivoSchema.parse(JSON.parse(texto))
     } catch {
+      // Sai do caminho antes de qualquer gravação: as chaves dele não se perdem.
+      const nome = `conexoes.json.corrompido-${Date.now()}`
+      try {
+        await rename(caminho, join(pasta, nome))
+        separado = nome
+      } catch (erro) {
+        // Outra leitura já o tirou dali.
+        if ((erro as NodeJS.ErrnoException).code !== 'ENOENT') throw erro
+      }
       return { ativa: null }
     }
   }
@@ -135,6 +149,10 @@ export function criarConexoes(
 
   return {
     chatgpt,
+
+    aviso: () =>
+      separado &&
+      `O arquivo das conexões estava ilegível e foi guardado como ${separado}, na pasta .hub-de-ensino do seu usuário. Conecte de novo.`,
 
     async listar() {
       const dados = await ler()

@@ -276,8 +276,12 @@ export type ErroDoServidor =
   | 'falha'
 
 /** Uma linha da resposta de `/api/aula`. `custo` em dólares, estimado; nulo se o preço é desconhecido. */
+/** Uma resposta paga, como fica guardada: a pergunta, quando, e o que veio. */
+export type RespostaSalva = { id: string; pergunta: string; guardadaEm: string; resposta: RespostaEstudo }
+
 export type LinhaDaAula =
   | { etapa: Etapa }
   /** `semArtigos`: a busca não trouxe nenhum artigo de apoio. */
-  | { aula: Aula; uso: Uso; custo: number | null; semArtigos?: true }
+  /** `guardada`: veio do acervo, sem custo. */
+  | { aula: Aula; uso: Uso; custo: number | null; semArtigos?: true; guardada?: true }
   | { erro: ErroAula; uso?: Uso; custo?: number | null; peloMenos?: true }

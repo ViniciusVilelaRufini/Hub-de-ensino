@@ -13,11 +13,13 @@ import {
   type ErroDoServidor,
   type Legenda,
   type LinhaDaAula,
+  type Provedor,
 } from '../shared/tipos'
 import { avisoInteiro } from '../shared/emergencia'
 import { entenderArtigo } from './artigo'
 import { criarAcervo, type Acervo, type AcervoDeRespostas } from './acervo'
 import { chaveDaPergunta, responder } from './responder'
+import { sobre } from '../shared/parecidas'
 import { semPergunta } from './etiquetas'
 import { ChaveInvalida, criarConexoes, SemConexao, type Chamador, type Conexoes } from './conexoes'
 import { gerarAula as gerarComIA } from './gerar'
@@ -73,8 +75,17 @@ const longa = (l: Legenda) =>
   l.falas.length > MAXIMO_DE_FALAS ||
   l.falas.reduce((soma, f) => soma + f.texto.length, l.titulo.length + l.idioma.length) > MAXIMO_DE_LETRAS
 
+/** Um clique que ainda quer o que está sendo pago; `naTela` cai quando quem pediu sai. */
+type Quem = { pedido: string; naTela: boolean }
+
 /** Uma geração em andamento, que vários pedidos iguais podem acompanhar. */
-type Geracao = { linhas: LinhaDaAula[]; ouvintes: Set<(linha: LinhaDaAula) => void>; parar: AbortController; terminou: boolean }
+type Geracao = {
+  videoId: string
+  linhas: LinhaDaAula[]
+  ouvintes: Set<(linha: LinhaDaAula) => void>
+  esperando: Quem[]
+  parar: AbortController
+}
 
 export function criarApp(dep: Dependencias = {}) {
   const {
@@ -88,6 +99,8 @@ export function criarApp(dep: Dependencias = {}) {
     site = siteConstruido(),
   } = dep
   const emAndamento = new Map<string, Geracao>()
+  /** "Cancelar" que chegou antes de o pedido dele começar a ser pago. */
+  const desistidos = new Set<string>()
   /** Pelo endereço. O resumo que a IA lê é sempre o que a nossa busca trouxe, nunca um enviado pelo site. */
   const conhecidos = new Map<string, Artigo>()
   const lembrar = (artigos: Artigo[]) => {
@@ -101,14 +114,13 @@ export function criarApp(dep: Dependencias = {}) {
   }
 
   function iniciar(chave: string, legenda: Legenda, chamar: Chamador, refazer: boolean): Geracao {
-    const geracao: Geracao = { linhas: [], ouvintes: new Set(), parar: new AbortController(), terminou: false }
+    const geracao: Geracao = { videoId: legenda.videoId, linhas: [], ouvintes: new Set(), esperando: [], parar: new AbortController() }
     emAndamento.set(chave, geracao)
     const emitir = (linha: LinhaDaAula) => {
       geracao.linhas.push(linha)
       geracao.ouvintes.forEach((ouvinte) => ouvinte(linha))
     }
     const terminar = (linha: LinhaDaAula) => {
-      geracao.terminou = true
       if (emAndamento.get(chave) === geracao) emAndamento.delete(chave)
       emitir(linha)
     }
@@ -123,12 +135,12 @@ export function criarApp(dep: Dependencias = {}) {
       }
     }
 
-    const reuso = { acervo, provedor: chamar.provedor, refazer }
+    const reuso = { acervo, provedor: chamar.provedor, refazer, abandonada: () => !geracao.esperando.some((q) => q.naTela) }
     gerarAula(legenda, (etapa) => emitir({ etapa }), chamar, geracao.parar.signal, undefined, reuso).then(
       (r) =>
         terminar(
           r.ok
-            ? { aula: r.valor, ...gasto(r), ...(r.semArtigos ? { semArtigos: true } : {}) }
+            ? { aula: r.valor, ...gasto(r), ...(r.semArtigos ? { semArtigos: true } : {}), ...(r.guardada ? { guardada: true } : {}) }
             : { erro: r.erro, ...gasto(r), ...(r.peloMenos && { peloMenos: true }) },
         ),
       (erro: unknown) => {
@@ -215,28 +227,67 @@ export function criarApp(dep: Dependencias = {}) {
 
     const refazer = campos(req).refazer === true
     const chave = createHash('sha256').update(`${chamar.modelo}\n${refazer}\n${JSON.stringify(lida.data)}`).digest('hex')
+    const quem: Quem = { pedido: numeroDoPedido(req) ?? randomUUID(), naTela: true }
+    if (desistidos.delete(quem.pedido)) return void res.end()
     const geracao = emAndamento.get(chave) ?? iniciar(chave, lida.data, chamar, refazer)
+    geracao.esperando.push(quem)
     geracao.linhas.forEach(enviar)
     geracao.ouvintes.add(enviar)
+    // Sair da tela (F5, fechar a aba) não interrompe: a aula paga termina e fica guardada.
     sair = () => {
+      quem.naTela = false
       geracao.ouvintes.delete(enviar)
-      if (geracao.terminou || geracao.ouvintes.size > 0) return
-      // Ninguém mais espera: interrompe para não gastar à toa.
-      geracao.parar.abort()
-      if (emAndamento.get(chave) === geracao) emAndamento.delete(chave)
     }
   })
+
+  /** Só o "Cancelar" interrompe, e só quando ninguém na tela ainda espera. */
+  app.post('/api/aula/cancelar', soDoSite, (req, res) => {
+    const pedido = numeroDoPedido(req)
+    if (!pedido) return recusar(res, 400, 'pedido-invalido')
+    res.json({ ok: true })
+    for (const [chave, geracao] of emAndamento) {
+      const lugar = geracao.esperando.findIndex((q) => q.pedido === pedido)
+      if (lugar < 0) continue
+      const [quem] = geracao.esperando.splice(lugar, 1)
+      quem!.naTela = false
+      // O pedido ainda na linha recebe o resto, se a geração seguir por causa de outro.
+      if (geracao.esperando.some((q) => q.naTela)) return
+      geracao.parar.abort()
+      emAndamento.delete(chave)
+      return
+    }
+    desistidos.add(pedido)
+    while (desistidos.size > 100) desistidos.delete(desistidos.values().next().value!)
+  })
+
+  /** Antes do clique, sem gastar: esta aula já está guardada, ou sendo preparada? */
+  app.post('/api/aula/guardada', soDoSite, async (req, res) => {
+    const { videoId, legenda } = campos(req)
+    if (typeof videoId !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(videoId)) return recusar(res, 400, 'pedido-invalido')
+    if ([...emAndamento.values()].some((g) => g.videoId === videoId)) return void res.json({ estado: 'andando' })
+    res.json({ estado: (await jaGuardada(videoId, legenda).catch(() => false)) ? 'guardada' : 'nova' })
+  })
+
+  const jaGuardada = async (videoId: string, enviada: unknown): Promise<boolean> => {
+    const provedor: Provedor | undefined = (await conexoes.listar()).find((c) => c.ativa)?.provedor
+    if (!provedor) return false
+    const lida = LegendaSchema.safeParse(enviada)
+    let legenda = lida.success && lida.data.videoId === videoId && !longa(lida.data) ? lida.data : null
+    if (!legenda) {
+      // Sem a legenda só dá para saber lendo, e só vale a pena quando há aula deste vídeo.
+      if (!(await acervo.temAula(videoId))) return false
+      const r = await lerLegenda(`https://www.youtube.com/watch?v=${videoId}`)
+      legenda = r.ok ? r.valor : null
+    }
+    return !!legenda && (await acervo.aulaPronta(legenda, provedor)) !== null
+  }
 
   /** Uma dúvida: o que já está guardado sai de graça; senão a IA conectada responde. */
   /**
    * O que já está sendo pago. Sair da tela não interrompe: a resposta chega e fica guardada; um
    * pedido igual espera o mesmo. Só o "Cancelar" interrompe.
    */
-  /**
-   * `esperando`: os pedidos (um por clique, de qualquer aba) que ainda querem a resposta, na ordem.
-   * `naTela` cai quando quem pediu sai: a chamada segue, mas ele já não segura um "Cancelar".
-   */
-  type Quem = { pedido: string; naTela: boolean }
+  /** `esperando`: os pedidos (um por clique, de qualquer aba) que ainda querem a resposta, na ordem. */
   type Pago = { parar: AbortController; fim: Promise<{ custo?: number; [campo: string]: unknown }>; esperando: Quem[] }
   const emPagamento = new Map<string, Pago>()
   const umaVez = async (chave: string, pedido: string, res: Response, fazer: (sinal: AbortSignal) => Pago['fim']) => {
@@ -379,7 +430,14 @@ export function criarApp(dep: Dependencias = {}) {
     const q = pergunta(req, res)
     if (q === null) return
     const temas = await acervo.buscar(q, 12)
-    res.json({ ok: true, valor: temas.map(({ id, titulo, outroJeito, termos, videoId }) => ({ id, titulo, texto: outroJeito, termos, videoId })) })
+    const respostas = sobre(await acervo.respostasSalvas(), q).map((r) => ({ tipo: 'resposta', ...r }))
+    const assuntos = temas.map(({ id, titulo, materia, outroJeito, termos, videoId }) => ({ id, titulo, materia, texto: outroJeito, termos, videoId }))
+    res.json({ ok: true, valor: [...assuntos, ...respostas] })
+  })
+
+  /** As respostas já pagas: ao lado do vídeo, as parecidas são oferecidas antes de uma nova. */
+  app.get('/api/respostas', soDaquiNoGet, async (_req, res) => {
+    res.json({ ok: true, valor: await acervo.respostasSalvas() })
   })
 
   app.get('/api/pesquisa/videos', async (req, res) => {
@@ -403,6 +461,12 @@ export function criarApp(dep: Dependencias = {}) {
 
   /** Da chave só saem os 4 últimos caracteres. */
   const youtube = async () => ({ final: (await conexoes.chaveYoutube())?.slice(-4) ?? null })
+
+  app.get('/api/conexoes/aviso', async (_req, res) => {
+    // Ler primeiro: é a leitura que descobre o arquivo ilegível.
+    await conexoes.listar()
+    res.json({ aviso: conexoes.aviso?.() ?? null })
+  })
 
   app.get('/api/conexoes/youtube', async (_req, res) => {
     res.json(await youtube())

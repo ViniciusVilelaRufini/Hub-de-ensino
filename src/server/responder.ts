@@ -331,6 +331,6 @@ export async function responder(
   }
   await registrar()
   // Sem guardar, a próxima seria cobrada outra vez; mas a resposta paga não se perde por isso.
-  if (!semConteudo) await acervo.guardarResposta(chave, videoId, valor).catch(() => {})
+  if (!semConteudo) await acervo.guardarResposta(chave, videoId, valor, emergencia ? undefined : pergunta).catch(() => {})
   return { ok: true, valor, ...gasto }
 }

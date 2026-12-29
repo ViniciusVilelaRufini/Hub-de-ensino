@@ -118,13 +118,19 @@ describe('conexoes', () => {
   })
 
   it.each(['{quebrado', 'null', '{"ativa":"claude","claude":{"modo":"magia"}}'])(
-    'arquivo corrompido (%s) vira nenhuma conexão e pode ser regravado',
+    'arquivo ilegível (%s) é guardado à parte e avisado, nunca gravado por cima',
     async (texto) => {
       await nova().salvarChave('claude', CLAUDE)
       await writeFile(join(pasta, 'conexoes.json'), texto)
-      expect(await nova().listar()).toEqual([])
-      await nova().salvarChave('openai', OPENAI)
-      expect(await nova().listar()).toHaveLength(1)
+      const conexoes = nova()
+      expect(conexoes.aviso!()).toBeNull()
+      expect(await conexoes.listar()).toEqual([])
+      const [separado] = (await readdir(pasta)).filter((n) => n.startsWith('conexoes.json.corrompido-'))
+      expect(await readFile(join(pasta, separado!), 'utf8')).toBe(texto)
+      expect(conexoes.aviso!()).toContain(separado!)
+      await conexoes.salvarChave('openai', OPENAI)
+      expect(await conexoes.listar()).toHaveLength(1)
+      expect(await readFile(join(pasta, separado!), 'utf8')).toBe(texto)
     },
   )
 

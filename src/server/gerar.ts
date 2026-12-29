@@ -31,6 +31,8 @@ export type ResultadoDaAula = Resultado<Aula, ErroIA> & {
   curto?: { modelo: string; uso: Uso }
   /** Procuramos artigos e nenhum chegou. */
   semArtigos?: true
+  /** Veio pronta do acervo: não custou nada. */
+  guardada?: true
   /** A chamada foi cortada no meio: `uso` é só um piso. */
   peloMenos?: true
 }
@@ -57,7 +59,13 @@ export class FalhaIA extends Error {
 }
 
 /** Com o acervo: a aula pronta volta de graça, e os temas conhecidos poupam escrita. */
-export type Reuso = { acervo: Acervo; provedor: Provedor; refazer?: boolean }
+export type Reuso = {
+  acervo: Acervo
+  provedor: Provedor
+  refazer?: boolean
+  /** Ninguém mais espera: guarda a aula mesmo sem os artigos, para o que foi pago não se perder. */
+  abandonada?: () => boolean
+}
 
 export async function gerarAula(
   l: Legenda,
@@ -71,7 +79,7 @@ export async function gerarAula(
   if (aproveitar) {
     // A mesma legenda, com a mesma IA, não é paga duas vezes.
     const pronta = await tentar(() => reuso.acervo.aulaPronta(l, reuso.provedor))
-    if (pronta) return { ok: true, valor: pronta, uso: { entrada: 0, saida: 0 } }
+    if (pronta) return { ok: true, valor: pronta, uso: { entrada: 0, saida: 0 }, guardada: true }
   }
   const temas = aproveitar ? ((await tentar(() => reuso.acervo.buscar([l.titulo, ...l.falas.map((f) => f.texto)].join(' '), 12))) ?? []) : []
 
@@ -120,7 +128,7 @@ export async function gerarAula(
     if (refazer) await tentar(() => acervo.esquecerVideo(l.videoId))
     await tentar(() => acervo.guardar(resultado.valor, l, { substituir: !!refazer }))
     // Sem os artigos por uma falha passageira, a aula não vira a definitiva.
-    if (!(buscaFalhou && artigos.length === 0)) await tentar(() => acervo.guardarAula(l, provedor, resultado.valor))
+    if (!(buscaFalhou && artigos.length === 0) || reuso.abandonada?.()) await tentar(() => acervo.guardarAula(l, provedor, resultado.valor))
   }
   await registrar(resultado, usados)
   return { ...resultado, ...extras }

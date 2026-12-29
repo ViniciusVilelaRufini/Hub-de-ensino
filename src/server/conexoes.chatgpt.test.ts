@@ -40,6 +40,15 @@ describe('a conexão pelo ChatGPT', () => {
     expect(testes.openai).not.toHaveBeenCalled()
   })
 
+  it('a chave guardada só é trocada quando a entrada dá certo: começar e cancelar não mexem nela', async () => {
+    const c = criar()
+    await c.salvarChave('openai', 'sk-proj-chave-que-fica-1234')
+    await c.chatgpt!.comecar({ outraConta: true })
+    await c.chatgpt!.cancelar()
+    expect(await c.listar()).toEqual([{ provedor: 'openai', modo: 'chave', final: '1234', ativa: true }])
+    expect(entrada.sair).not.toHaveBeenCalled()
+  })
+
   it('login vencido: não há o que chamar, e o teste diz', async () => {
     const c = criar()
     await aoConectar()

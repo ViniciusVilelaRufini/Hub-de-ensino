@@ -344,7 +344,7 @@ describe('gerarAula com acervo', () => {
   it('aula pronta volta sem chamar a IA e sem gasto', async () => {
     const acervo = acervoFalso(esperada.ok ? esperada.valor : null)
     const { r, chamar } = await comAcervo(acervo, '')
-    expect(r).toEqual({ ...esperada, uso: { entrada: 0, saida: 0 } })
+    expect(r).toEqual({ ...esperada, uso: { entrada: 0, saida: 0 }, guardada: true })
     expect(chamar).not.toHaveBeenCalled()
   })
 
@@ -449,6 +449,20 @@ describe('gerarAula com acervo', () => {
     const { r } = await comAcervo(comTemas([{ ...tema, diagrama: { curioso: null, estudante: null }, cartoes: [] }]), texto)
     expect(cenaFv(r).diagrama.curioso).toEqual({ tipo: 'passos', itens: ['da IA'] })
     expect(r.ok && r.valor.cartoes.filter((c) => c.cenaId === 'fv')).toEqual(aulaParada.cartoes.filter((c) => c.cenaId === 'fv'))
+  })
+
+  it('a aula que já estava guardada volta marcada, sem gasto', async () => {
+    const { r } = await comAcervo(acervoFalso(aulaParada), comTema(null))
+    expect(r).toMatchObject({ ok: true, guardada: true, uso: { entrada: 0, saida: 0 } })
+  })
+
+  it('sem ninguém esperando, a aula sem artigos também é guardada: a chamada foi paga', async () => {
+    const acervo = acervoFalso()
+    const curto = Object.assign(async () => ({ texto: JSON.stringify({ assuntos: [{ pt: 'fibrilação', en: 'fibrillation', area: 'saude' }] }), uso: { entrada: 1, saida: 1 } }), { modelo: 'pequeno' })
+    const chamar = Object.assign(async () => resposta({ texto: comTema(null) }), { curto }) as ChamarIA
+    const fora = async () => ({ ok: false as const, erro: 'indisponivel' as const })
+    await gerarAula(legenda, () => {}, chamar, undefined, fora, { acervo, provedor: 'claude', abandonada: () => true })
+    expect(acervo.guardarAula).toHaveBeenCalled()
   })
 
   it('refazer tira o que o acervo tinha daquele vídeo antes de guardar o novo', async () => {
