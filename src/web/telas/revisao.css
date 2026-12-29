@@ -30,13 +30,18 @@
 .perguntas h3 { font-size: 20px; line-height: 1.35; }
 .perguntas article > div:nth-of-type(1) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; }
 .perguntas article button { min-height: 56px; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; border: 1.5px solid var(--borda-de-controle); border-radius: 8px; background: var(--fundo); }
-.perguntas article button span:last-child { flex: none; font-family: var(--mono); font-weight: 600; font-size: 13px; }
+/* A marca a caneta e a palavra dela, juntas. O certo se desenha depois do traço do erro. */
+.marca-da-opcao { flex: none; display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-weight: 600; font-size: 13px; }
 .perguntas article button.certa { border-color: var(--azul); background: var(--azul-claro); }
-.perguntas article button.certa span:last-child { color: var(--azul-escuro); }
+.certa .marca-da-opcao { color: var(--azul-escuro); }
 .perguntas article button.errada { border: 1.5px dashed var(--laranja); background: var(--laranja-claro); }
-.perguntas article button.errada span:last-child { color: var(--laranja-escuro); }
-.explicacao-da-resposta { padding-top: 14px; border-top: 1px dashed var(--linha); max-width: var(--leitura); animation: surgir 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.errada .marca-da-opcao { color: var(--laranja-escuro); }
+.marca-da-opcao .marca-a-caneta { width: 25px; height: 22px; }
+.agora .marca-a-caneta path { animation: desenhar 0.35s ease-out both; }
+.agora:has(.errada) .certa .marca-a-caneta path { animation-delay: 0.25s; }
+.explicacao-da-resposta { padding-top: 14px; border-top: 1px dashed var(--linha); max-width: var(--leitura); }
+.agora .explicacao-da-resposta { animation: surgir 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .perguntas > .botao-leve { align-self: flex-start; }
 .revisao footer { padding-top: 16px; border-top: 1.5px solid var(--contorno); font-family: var(--mono); font-size: 13px; color: var(--cinza); }
 a.botao-leve { display: inline-flex; align-items: center; color: var(--tinta); text-decoration: none; }
-@media (prefers-reduced-motion: reduce) { .explicacao-da-resposta { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .agora .explicacao-da-resposta, .agora .marca-a-caneta path { animation: none; } }

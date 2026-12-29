@@ -12,6 +12,7 @@ import { PraticarNaRevisao, usePratica } from '../partes/exercicios/PraticarNaRe
 import { Explicacao } from '../partes/Explicacao'
 import { Fontes } from '../partes/Fontes'
 import { Mapa } from '../partes/Mapa'
+import { Marca } from '../partes/Marca'
 import { useNaTela } from '../partes/naTela'
 import { rodape } from '../partes/rodape'
 import { emMinutos } from '../partes/tempo'
@@ -70,6 +71,9 @@ function CenaRevista({ cena, aula, nivel, videoId }: { cena: Cena; aula: Aula; n
   )
 }
 
+/** Quanto as marcas levam para se desenhar, com folga. */
+const DESENHO_MS = 1000
+
 function Perguntas({
   perguntas,
   respostas,
@@ -81,6 +85,14 @@ function Perguntas({
   aoResponder: (pergunta: number, opcao: number) => void
   aoRefazer: () => void
 }) {
+  /** Só a pergunta recém-respondida se desenha; as guardadas de antes já vêm prontas. */
+  const [agora, setAgora] = useState<number | null>(null)
+  useEffect(() => {
+    if (agora === null) return
+    // Terminado o traço, esconder e mostrar a revisão (como em Praticar) não o repete.
+    const fim = setTimeout(() => setAgora(null), DESENHO_MS)
+    return () => clearTimeout(fim)
+  }, [agora, respostas])
   return (
     <section className="perguntas" aria-labelledby="titulo-das-perguntas">
       <h2 id="titulo-das-perguntas">
@@ -90,7 +102,7 @@ function Perguntas({
         const escolhida = respostas[i]
         const respondida = escolhida !== undefined
         return (
-          <article key={i}>
+          <article key={i} className={agora === i ? 'agora' : undefined}>
             <h3>
               {i + 1}. {q.texto}
             </h3>
@@ -104,15 +116,38 @@ function Perguntas({
                     type="button"
                     className={certa ? 'certa' : errou ? 'errada' : undefined}
                     aria-pressed={escolhida === k}
-                    onClick={() => aoResponder(i, k)}
+                    onClick={() => {
+                      if (k !== escolhida) setAgora(i)
+                      aoResponder(i, k)
+                    }}
                   >
                     <span>{opcao}</span>
-                    <span>{certa ? 'Certa' : errou ? 'Sua resposta' : ''}</span>
+                    {certa && (
+                      <span className="marca-da-opcao">
+                        <Marca tipo="certo" />
+                        Certa
+                      </span>
+                    )}
+                    {errou && (
+                      <span className="marca-da-opcao">
+                        <Marca tipo="traco" />
+                        <span>
+                          Sua resposta<span className="so-leitor">, errada</span>
+                        </span>
+                      </span>
+                    )}
                   </button>
                 )
               })}
             </div>
-            <div aria-live="polite">{respondida && <p className="explicacao-da-resposta">{q.explicacao}</p>}</div>
+            <div aria-live="polite">
+              {respondida && (
+                <>
+                  <p className="so-leitor">{escolhida === q.certa ? 'Certa.' : `Errada. A certa é: ${q.opcoes[q.certa]}`}</p>
+                  <p className="explicacao-da-resposta">{q.explicacao}</p>
+                </>
+              )}
+            </div>
           </article>
         )
       })}

@@ -1,6 +1,7 @@
 // Praticar: exercícios curtos com o material da aula, um por vez, com resposta na hora. Sem IA.
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useMovimentoReduzido } from '../construcao'
+import { Marca } from '../Marca'
 import { Agrupar } from './Agrupar'
 import { Ligar } from './Ligar'
 import { Ordenar } from './Ordenar'
@@ -175,18 +176,14 @@ export function Praticar({ exercicios, aoResponder, aoVerCena, children }: Props
         <div role="status">
           {conferido === 'certo' && (
             <p className="retorno-frase">
-              <svg viewBox="0 0 32 28" aria-hidden="true">
-                <path pathLength={1} d="M4 15C8 18 10 21 12 25 16 15 21 8 29 3" />
-              </svg>
+              <Marca tipo="certo" />
               Isso mesmo
             </p>
           )}
           {conferido === 'errado' && (
             <>
               <p className="retorno-frase">
-                <svg viewBox="0 0 32 28" aria-hidden="true">
-                  <path pathLength={1} d="M5 5C12 11 19 17 27 24M26 4C19 11 12 17 6 25" />
-                </svg>
+                <Marca tipo="errado" />
                 Ainda não
               </p>
               <p aria-hidden="true">O certo ficou aí em cima.{denovo ? '' : ' Você tenta de novo no fim.'}</p>

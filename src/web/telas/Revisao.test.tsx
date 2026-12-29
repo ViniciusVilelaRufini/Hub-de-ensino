@@ -160,6 +160,60 @@ describe('Revisão', () => {
     expect(salvo().respostas).toEqual({})
   })
 
+  describe('o certo e o errado a caneta', () => {
+    const opcao = (k: number) => botao(new RegExp(`^${pergunta!.opcoes[k]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
+    const marca = (k: number) => opcao(k).querySelector('svg.marca-a-caneta')?.getAttribute('data-marca') ?? null
+    const certa = pergunta!.certa
+    const errada = (certa + 1) % pergunta!.opcoes.length
+    const desenhando = () => document.querySelectorAll('.perguntas article.agora').length
+
+    it('errou: um traço curto na escolhida, o certo na certa, tudo dito também em palavras, sem perder o foco', () => {
+      abrir({ nivel: 'estudante' })
+      act(() => opcao(errada).focus())
+      fireEvent.click(opcao(errada))
+      expect([marca(errada), marca(certa)]).toEqual(['traco', 'certo'])
+      expect(opcao(errada).textContent).toMatch(/Sua resposta, errada$/)
+      expect(opcao(certa).textContent).toMatch(/Certa$/)
+      expect(opcao(errada).querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
+      expect(document.activeElement).toBe(opcao(errada))
+      expect(screen.getByText(`Errada. A certa é: ${pergunta!.opcoes[certa]}`).closest('[aria-live]')).toBeTruthy()
+    })
+
+    it('acertou: só o certo', () => {
+      abrir({ nivel: 'estudante' })
+      fireEvent.click(opcao(certa))
+      expect(document.querySelectorAll('.perguntas svg.marca-a-caneta')).toHaveLength(1)
+      expect(marca(certa)).toBe('certo')
+      expect(screen.getByText('Certa.')).toBeTruthy()
+    })
+
+    it('só se desenha a pergunta que acabou de ser respondida', () => {
+      vi.useFakeTimers()
+      try {
+        // Guardada de outra visita: já vem pronta.
+        abrir({ nivel: 'estudante', respostas: { 0: errada } })
+        expect(marca(errada)).toBe('traco')
+        expect(desenhando()).toBe(0)
+        // A mesma resposta de novo não redesenha; outra, sim.
+        fireEvent.click(opcao(errada))
+        expect(desenhando()).toBe(0)
+        fireEvent.click(opcao(certa))
+        expect(desenhando()).toBe(1)
+        expect(marca(errada)).toBeNull()
+        // Terminado o traço, ir a outra parte da tela e voltar não o repete.
+        act(() => void vi.advanceTimersByTime(1500))
+        expect(desenhando()).toBe(0)
+        fireEvent.click(opcao(errada))
+        clicar('Curioso')
+        clicar('Estudante')
+        expect(marca(errada)).toBe('traco')
+        expect(desenhando()).toBe(0)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
   it('mostra os artigos da aula em qualquer nível', () => {
     const fontes = [{ id: 'a1', titulo: 'Uma revisão', revista: 'R', ano: 2025, url: 'https://doi.org/10.1/1', tipo: 'revisao' as const }]
     abrir({ aula: { ...aulaParada, fontes } })

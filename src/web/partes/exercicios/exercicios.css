@@ -111,8 +111,10 @@
 .retorno-frase { display: flex; align-items: center; gap: 12px; font-family: var(--serifa); font-size: 30px; line-height: 1.1; }
 .retorno-certo .retorno-frase { color: var(--azul-escuro); }
 .retorno-errado .retorno-frase { color: var(--laranja-escuro); }
-.retorno-frase svg { flex: none; width: 32px; height: 28px; overflow: visible; }
-.retorno-frase path { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; animation: desenhar 0.35s ease-out both; }
+/* As marcas de caneta, também nas perguntas da revisão. */
+.marca-a-caneta { flex: none; width: 32px; height: 28px; overflow: visible; }
+.marca-a-caneta path { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; }
+.retorno-frase .marca-a-caneta path { animation: desenhar 0.35s ease-out both; }
 
 /* O fim: um círculo de caneta em volta do resultado e uns riscos para fora. Tudo em menos de 1,5 s. */
 .festa { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding-bottom: 60px; text-align: center; }
@@ -136,6 +138,6 @@
   .retorno { padding: 12px 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .exercicio, .peca.balanca, .caneta path, .linhas path, .retorno-frase path, .festa.andando path { animation: none; }
+  .exercicio, .peca.balanca, .caneta path, .linhas path, .retorno-frase .marca-a-caneta path, .festa.andando path { animation: none; }
   .progresso-feito, .peca, .ordenar .arrastando .peca:not(.na-mao), .grupo, .ponta::after, .retorno { transition: none; }
 }
