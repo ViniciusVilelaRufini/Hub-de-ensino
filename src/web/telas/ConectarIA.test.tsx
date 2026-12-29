@@ -344,6 +344,13 @@ describe('Continuar com ChatGPT', () => {
     expect(screen.getByText(/depois você volta a ele/)).toBeTruthy()
   })
 
+  it('com uma entrada feita, "Usar outra conta" começa um registro novo', async () => {
+    lista = [{ provedor: 'openai', modo: 'login', final: null, ativa: true }]
+    abrir()
+    fireEvent.click(await waitFor(() => cartao(CARTAO).getByRole('button', { name: 'Usar outra conta' })))
+    await waitFor(() => expect(aoServidor('/api/chatgpt/comecar')[0]!.corpo).toEqual({ outraConta: true }))
+  })
+
   it('com uma chave guardada da OpenAI, avisa antes de apagar; "Sair" tira o login', async () => {
     lista = [chaveOpenAI]
     abrir()

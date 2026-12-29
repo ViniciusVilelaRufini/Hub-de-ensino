@@ -64,7 +64,8 @@ describe('o campo do início', () => {
     expect(screen.getByText(/Escreva um assunto ou cole um link antes/)).toBeTruthy()
     enviar('https://vimeo.com/1')
     expect(screen.getByText('Este link não é de um vídeo do YouTube.')).toBeTruthy()
-    expect(pedidos).toEqual([])
+    // Só a conferência de qual conexão está em uso.
+    expect(pedidos.filter((p) => p !== '/api/conexoes')).toEqual([])
     enviar('juros compostos')
     expect(onde()).toBe('/pesquisar?q=juros+compostos')
   })
@@ -143,7 +144,8 @@ describe('Pesquisar', () => {
 
   it('um link colado aqui vai para o vídeo; sem pergunta, não busca nada', async () => {
     abrir('/pesquisar')
-    expect(pedidos).toEqual([])
+    // Só a conferência de qual conexão está em uso.
+    expect(pedidos.filter((p) => p !== '/api/conexoes')).toEqual([])
     const campo = screen.getByRole('searchbox', { name: 'Assunto ou dúvida' })
     fireEvent.change(campo, { target: { value: 'https://youtu.be/aaaaaaaaaaa' } })
     fireEvent.submit(campo.closest('form')!)

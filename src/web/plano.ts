@@ -1,7 +1,10 @@
-// Lembra, neste navegador, se a conexão em uso é o plano do ChatGPT, para avisar perto dos pedidos.
+// Se a conexão em uso é o plano do ChatGPT, como o servidor contou. O navegador só lembra a última
+// resposta, para o aviso já estar certo quando a tela abre.
+import { useSyncExternalStore } from 'react'
 import type { Conexao } from '../shared/tipos'
 
 const CHAVE = 'hub:plano-chatgpt'
+const ouvintes = new Set<() => void>()
 
 export const USO_DO_CHATGPT = 'https://chatgpt.com/settings/usage'
 
@@ -12,6 +15,7 @@ export function anotarPlano(conexoes: Conexao[]): void {
   } catch {
     // Sem armazenamento, só não há o lembrete.
   }
+  ouvintes.forEach((avisar) => avisar())
 }
 
 export function usandoOPlano(): boolean {
@@ -21,3 +25,10 @@ export function usandoOPlano(): boolean {
     return false
   }
 }
+
+const assinar = (ouvinte: () => void) => {
+  ouvintes.add(ouvinte)
+  return () => void ouvintes.delete(ouvinte)
+}
+
+export const useNoPlano = () => useSyncExternalStore(assinar, usandoOPlano)

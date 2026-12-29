@@ -1,5 +1,6 @@
 // Conectar IA: o login deste computador ou uma chave de API. A chave vai direto
 // do campo para o servidor local, sem passar pelo estado do React nem pelo navegador.
+import { useAvisos } from '../avisos'
 import { Cabecalho } from '../partes/Cabecalho'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Conexao, ErroIA, Provedor } from '../../shared/tipos'
@@ -7,8 +8,7 @@ import { lerConexoes, mudarConexao, testarConexao, lerChaveYoutube, mudarChaveYo
 import { PlanoChatGPT } from '../partes/PlanoChatGPT'
 import { navegar } from '../rota'
 import { comecar } from './comecar'
-import { AVISO_DA_PERGUNTA } from '../partes/Resposta'
-import { AVISO_DA_CONTA, SEM_SERVIDOR } from './mensagens'
+import { SEM_SERVIDOR } from './mensagens'
 
 const FALHAS_DO_TESTE: Record<ErroIA, string> = {
   'sem-acesso': 'O provedor recusou a chave. Confira se ela foi copiada inteira e se ainda vale.',
@@ -17,6 +17,8 @@ const FALHAS_DO_TESTE: Record<ErroIA, string> = {
   recusada: 'O provedor recusou o teste.',
   indisponivel: 'O provedor não respondeu. Confira a internet e teste de novo.',
   'resposta-invalida': 'O provedor respondeu de um jeito inesperado. Teste de novo.',
+  restrito: 'O ChatGPT não permitiu o uso do plano daqui: pode ser a região ou uma regra da conta. Você ainda pode usar uma chave de API.',
+  'plano-indisponivel': 'O uso do plano não está disponível para esta conta do ChatGPT. Você ainda pode usar uma chave de API.',
 }
 const FALHA_DESCONHECIDA = 'O teste não passou. Tente de novo.'
 const LOGIN_SEM_ACESSO = 'O login deste computador não deu acesso. Rode “ant auth login” no seu terminal de novo e teste.'
@@ -48,6 +50,7 @@ function destinoDeVolta(busca: string) {
 }
 
 export function ConectarIA({ busca }: { busca: string }) {
+  const avisos = useAvisos()
   const [conexoes, setConexoes] = useState<Conexao[] | null>(null)
   const [semServidor, setSemServidor] = useState(false)
   const [resultados, setResultados] = useState<Partial<Record<Lugar, Resultado>>>({})
@@ -190,7 +193,7 @@ export function ConectarIA({ busca }: { busca: string }) {
           Conectar <em>IA</em>
         </h1>
         <p>
-          O uso é cobrado na conta que você conectar. A chave fica guardada em texto simples neste computador, na sua pasta de
+          {avisos.conectar} A chave fica guardada em texto simples neste computador, na sua pasta de
           usuário, e é enviada só ao provedor.
         </p>
         {semServidor && (
@@ -210,7 +213,7 @@ export function ConectarIA({ busca }: { busca: string }) {
         )}
         {volta && prontaParaUsar && (
           <div className="volta-ao-video">
-            <p>{volta.pergunta ? AVISO_DA_PERGUNTA : AVISO_DA_CONTA}</p>
+            <p>{volta.pergunta ? avisos.pergunta : avisos.aula}</p>
             {volta.pergunta ? (
               <button type="button" className="principal" onClick={() => navegar(volta.pergunta!)}>
                 Voltar à pergunta
@@ -282,9 +285,10 @@ export function ConectarIA({ busca }: { busca: string }) {
                 className="continuar-com-chatgpt"
                 confirmacao={conexoes?.some((c) => c.provedor === 'openai' && c.modo === 'chave') ? 'Confirmar: apagar a chave guardada da OpenAI' : null}
                 ocupado={ocupado || conexoes === null}
-                aoConfirmar={() => fazer(chatgpt.comecar)}
+                aoConfirmar={() => fazer(() => chatgpt.comecar())}
                 data-oai-siwc-button
               >
+                {/* LOGO OFICIAL DO CHATGPT: entra aqui, quando a pessoa autorizar o download. Sem imitação. */}
                 Continuar com ChatGPT
               </EmDoisPassos>
             )}
@@ -298,6 +302,12 @@ export function ConectarIA({ busca }: { busca: string }) {
                 {chatgpt.falha}
               </p>
             )}
+            {conexoes?.some((c) => lugarDe(c) === 'chatgpt') && chatgpt.estado?.situacao !== 'esperando' && (
+              <button type="button" className="botao-leve" disabled={ocupado} onClick={() => fazer(() => chatgpt.comecar(true))}>
+                Usar outra conta
+              </button>
+            )}
+            {chatgpt.estado?.aviso && <p role="alert">{chatgpt.estado.aviso}</p>}
             {conexoes?.some((c) => lugarDe(c) === 'chatgpt' && c.ativa) && <PlanoChatGPT />}
             {aviso && <p role="status">{aviso}</p>}
           </>,
@@ -359,12 +369,12 @@ function useChatGPT(aoConectar: () => void) {
     boasVindas,
     ler,
     falha: estado && (estado.situacao === 'recusado' || estado.situacao === 'erro') ? (FIM_DA_ENTRADA[estado.motivo ?? ''] ?? ENTRADA_FALHOU) : null,
-    async comecar() {
+    async comecar(outraConta = false) {
       // A aba é aberta já no clique; o endereço chega depois.
       const aba = window.open('', '_blank')
       if (aba) aba.opener = null
       try {
-        const url = await comecarChatGPT()
+        const url = await comecarChatGPT(outraConta)
         setEndereco(url)
         if (aba) aba.location = url
       } catch (erro) {

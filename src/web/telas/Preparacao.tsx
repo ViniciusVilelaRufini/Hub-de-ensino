@@ -11,7 +11,8 @@ import { registroDoVideo } from '../registroPronto'
 import { comecar, comecarDeNovo } from './comecar'
 import { PlanoChatGPT } from '../partes/PlanoChatGPT'
 import { Custo } from '../partes/Resposta'
-import { AVISO_DA_CONTA, SEM_SERVIDOR } from './mensagens'
+import { SEM_SERVIDOR } from './mensagens'
+import { useAvisos } from '../avisos'
 
 const PASSOS = ['Lendo a legenda', 'Buscando artigos', 'Encontrando os assuntos', 'Montando os diagramas']
 const PASSO_DA_ETAPA = { artigos: 1, assuntos: 2, diagramas: 3 }
@@ -24,6 +25,8 @@ const FALHAS: Record<Extract<Preparo, { fase: 'falhou' }>['erro'], string> = {
   recusada: 'A IA não quis preparar esta aula.',
   indisponivel: 'A IA não respondeu. Confira a internet e tente de novo.',
   'resposta-invalida': 'A IA respondeu de um jeito que não deu para usar. Tente de novo.',
+  restrito: 'O ChatGPT não permitiu o uso do plano daqui: pode ser a região ou uma regra da conta. Abra Conectar IA para usar uma chave de API.',
+  'plano-indisponivel': 'O uso do plano não está disponível para esta conta do ChatGPT. Abra Conectar IA para usar uma chave de API.',
   'sem-conexao': 'Nenhuma IA conectada. Abra Conectar IA.',
   'legenda-longa': 'Esta legenda é grande demais para virar uma aula.',
   servidor: SEM_SERVIDOR,
@@ -130,6 +133,7 @@ function VideoEscolhido({ id, escolhas }: { id: string; escolhas: Escolhas }) {
 }
 
 export function Preparacao({ id, busca }: { id: string; busca: string }) {
+  const avisos = useAvisos()
   const atual = useSyncExternalStore(assinar, lerPreparo)
   const preparo = atual?.id === id ? atual : null
   const paraRefazer = new URLSearchParams(busca).has('refazer')
@@ -171,7 +175,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
           <h1>
             Refazer <em>a aula</em>
           </h1>
-          <p>Uma aula nova é preparada com a legenda guardada. Isso usa a sua conta de IA, e o uso é cobrado nela.</p>
+          <p>{avisos.novaAula}</p>
           <p>
             A aula atual só é trocada quando a nova estiver pronta. O ponto do vídeo e os momentos ficam; respostas e cartões deste vídeo
             recomeçam.
@@ -212,7 +216,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
           <h1>
             Preparar <em>a aula</em>
           </h1>
-          <p>{AVISO_DA_CONTA}</p>
+          <p>{avisos.aula}</p>
           <PlanoChatGPT />
           <button
             type="button"
@@ -332,7 +336,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
                 antiga fica guardada à parte.
               </p>
             )}
-            <p>{AVISO_DA_CONTA}</p>
+            <p>{avisos.aula}</p>
             <PlanoChatGPT />
             <div className="botoes">
               <button type="button" className="principal" onClick={() => void gerar()}>
@@ -349,7 +353,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
               Não deu <em>desta vez</em>
             </h1>
             <p className="erro-do-campo" role="alert">
-              {FALHAS[preparo.erro]}
+              {preparo.erro === 'limite' ? avisos.limiteDaAula : FALHAS[preparo.erro]}
             </p>
             <Custo valor={preparo.custoMinimo} peloMenos />
             {preparo.refazendo && <p>A aula atual continua como estava.</p>}

@@ -31,11 +31,17 @@ export type Situacao = 'parado' | 'esperando' | 'conectado' | 'recusado' | 'erro
 export type Motivo = 'sem-plano' | 'prazo' | 'incompleto' | 'negado' | 'outra-conta' | 'falha'
 
 export type EntradaChatGPT = {
-  comecar(): Promise<{ url: string }>
+  /** `outraConta`: registra mais uma, sem mexer na atual até a entrada dar certo. */
+  comecar(o?: { outraConta?: boolean }): Promise<{ url: string }>
   situacao(): Situacao
   motivo(): Motivo | null
   cancelar(): Promise<void>
-  tokenValido(): Promise<string | null>
+  /** `renovar`: a API recusou o token; troca mesmo sem estar vencendo. */
+  tokenValido(renovar?: boolean): Promise<string | null>
+  /** A API recusou também o token novo: só outra entrada resolve. Os tokens ficam no arquivo. */
+  recusar(): void
+  /** Algo sobre o arquivo que a pessoa precisa saber. */
+  aviso(): string | null
   /** Há tokens guardados (podem estar vencidos e ainda renovar). */
   conectada(): Promise<boolean>
   /** Os modelos da conta que são para mostrar, na ordem do servidor. */
@@ -48,6 +54,8 @@ const Guardado = z.object({
   clientId: z.string().optional(),
   sub: z.string().optional(),
   tokens: z.object({ acesso: z.string(), renovacao: z.string(), venceEm: z.number() }).optional(),
+  /** Registros de outras contas usadas aqui: nunca são sobrescritos. */
+  anteriores: z.array(z.object({ clientId: z.string(), sub: z.string() })).optional(),
 })
 type Guardado = z.infer<typeof Guardado>
 
@@ -84,6 +92,11 @@ export function criarEntradaChatGPT(o: {
   let motivo: Motivo | null = null
   let tentativa: { ouvinte: Server; prazo: NodeJS.Timeout } | null = null
   let renovando: Promise<string | null> | null = null
+  /** Cada entrada tem um número; começar outra, cancelar ou sair deixa as anteriores sem valor. */
+  let numero = 0
+  let emVoo: Promise<void> = Promise.resolve()
+  let recusada = false
+  let separado: string | null = null
 
   async function ler(): Promise<Guardado | null> {
     let texto: string
@@ -96,6 +109,16 @@ export function criarEntradaChatGPT(o: {
     try {
       return Guardado.parse(JSON.parse(texto))
     } catch {
+      // Ilegível: vai para um nome à parte, para nada ser gravado por cima.
+      const outro = `chatgpt-ilegivel-${new Date(agora()).toISOString().replace(/[:.]/g, '-')}.json`
+      try {
+        await rename(caminho, join(pasta, outro))
+        separado = outro
+        console.warn(`chatgpt.json ilegível; guardado como ${outro}`)
+      } catch (erro) {
+        // Outra leitura já o separou.
+        if ((erro as NodeJS.ErrnoException).code !== 'ENOENT') throw erro
+      }
       return null
     }
   }
@@ -163,16 +186,25 @@ export function criarEntradaChatGPT(o: {
     tentativa = null
   }
 
-  async function concluir(volta: URLSearchParams, pedido: { verificador: string; nonce: string; redirect: string }) {
+  type Pedido = { numero: number; outraConta: boolean; verificador: string; nonce: string; redirect: string }
+
+  async function concluir(volta: URLSearchParams, pedido: Pedido) {
+    const valendo = () => {
+      if (pedido.numero !== numero) throw new Falha('falha')
+    }
+    valendo()
     if (volta.has('error')) throw new Falha(volta.get('error') === 'access_denied' ? 'negado' : 'falha')
-    const dados = (await ler())!
+    const salvo = (await ler())!
+    // Para outra conta, o registro atual não entra no pedido.
+    const dados: Guardado = pedido.outraConta ? { hostId: salvo.hostId } : salvo
     const devolvido = volta.get('client_id')
     if (dados.clientId && devolvido && devolvido !== dados.clientId) throw new Falha('falha')
     const clientId = dados.clientId ?? devolvido
     const code = volta.get('code')
     if (!clientId || !code) throw new Falha('incompleto')
     // O registro vale mesmo que a troca falhe: a próxima tentativa o reaproveita.
-    await gravar({ ...dados, clientId })
+    valendo()
+    if (!pedido.outraConta) await gravar({ ...dados, clientId })
     const r = await pedir(TOKEN, {
       grant_type: 'authorization_code',
       client_id: clientId,
@@ -186,16 +218,25 @@ export function criarEntradaChatGPT(o: {
     if (!t.id_token) throw new Falha('falha')
     const sub = await conferirId(t.id_token, clientId, pedido.nonce)
     if (dados.sub && dados.sub !== sub) throw new Falha('outra-conta')
-    const semTokens: Guardado = { hostId: dados.hostId, clientId, sub }
+    const atual = pedido.outraConta && salvo.clientId && salvo.sub ? [{ clientId: salvo.clientId, sub: salvo.sub }] : []
+    const anteriores = [...(salvo.anteriores ?? []), ...atual].filter((c) => c.clientId !== clientId)
+    const semTokens: Guardado = { hostId: dados.hostId, clientId, sub, ...(anteriores.length && { anteriores }) }
+    valendo()
     if (!t.scope?.split(' ').includes(DO_PLANO)) {
-      await gravar(semTokens)
+      // Outra conta sem o plano: a atual continua como estava.
+      if (!pedido.outraConta) await gravar(semTokens)
       throw new Falha('sem-plano')
     }
     await gravar({ ...semTokens, tokens: { acesso: t.access_token, renovacao: t.refresh_token, venceEm: agora() + t.expires_in * 1000 } })
+    recusada = false
+    valendo()
     await aoConectar?.()
+    // A conta que saiu de uso tem o acesso encerrado; o registro dela fica.
+    if (atual.length && salvo.tokens) await revogar(salvo.tokens.renovacao, salvo.clientId!)
   }
 
   async function cancelar() {
+    numero += 1
     fechar()
     if (situacao === 'esperando') situacao = 'parado'
   }
@@ -223,18 +264,35 @@ export function criarEntradaChatGPT(o: {
     return tokens!.acesso
   }
 
-  async function tokenValido(): Promise<string | null> {
+  async function tokenValido(forcar = false): Promise<string | null> {
     const dados = await ler()
-    if (!dados?.tokens || !dados.clientId) return null
-    if (agora() < dados.tokens.venceEm - ANTECEDENCIA_MS) return dados.tokens.acesso
+    if (recusada || !dados?.tokens || !dados.clientId) return null
+    if (!forcar && agora() < dados.tokens.venceEm - ANTECEDENCIA_MS) return dados.tokens.acesso
     renovando ??= renovar(dados).finally(() => (renovando = null))
     return renovando
   }
 
+  async function revogar(renovacao: string, clientId: string): Promise<boolean> {
+    for (let vez = 0; vez < 3; vez += 1) {
+      try {
+        const { revocation_endpoint } = await descobrir()
+        const r = await pedir(revocation_endpoint, { token: renovacao, token_type_hint: 'refresh_token', client_id: clientId })
+        if (r.ok) return true
+        if (r.status < 500) return false
+      } catch {
+        // Rede: tenta de novo.
+      }
+    }
+    return false
+  }
+
   return {
-    async comecar() {
+    async comecar({ outraConta = false } = {}) {
       await cancelar()
-      const semPlano = motivo === 'sem-plano'
+      const minha = numero
+      // Uma antiga ainda em andamento termina antes: ela não grava mais nada.
+      await emVoo
+      const semPlano = !outraConta && motivo === 'sem-plano'
       const dados = (await ler()) ?? { hostId: `urn:uuid:${randomUUID()}` }
       await gravar(dados)
       const state = aleatorio()
@@ -252,12 +310,14 @@ export function criarEntradaChatGPT(o: {
         usado = true
         clearTimeout(prazo)
         ouvinte.close()
-        concluir(url.searchParams, { verificador, nonce, redirect }).then(
+        emVoo = concluir(url.searchParams, { numero: minha, outraConta, verificador, nonce, redirect }).then(
           () => {
+            if (minha !== numero) return void responder(200, 'Esta entrada foi abandonada. Volte ao hub.')
             situacao = 'conectado'
             responder(200, 'Conectado. Pode fechar esta aba e voltar ao hub.')
           },
           (erro: unknown) => {
+            if (minha !== numero) return void responder(200, 'Esta entrada foi abandonada. Volte ao hub.')
             motivo = erro instanceof Falha ? erro.motivo : 'falha'
             situacao = motivo === 'negado' || motivo === 'sem-plano' ? 'recusado' : 'erro'
             responder(200, 'A entrada não foi concluída. Volte ao hub para ver o motivo.')
@@ -278,8 +338,8 @@ export function criarEntradaChatGPT(o: {
       url.search = String(
         new URLSearchParams({
           response_type: 'code',
-          client_id: dados.clientId ?? 'dynamic_agent_client',
-          ...(!dados.clientId && { agent_name_hint: NOME }),
+          client_id: (!outraConta && dados.clientId) || 'dynamic_agent_client',
+          ...((outraConta || !dados.clientId) && { agent_name_hint: NOME }),
           ext_agent_host_id: dados.hostId,
           redirect_uri: redirect,
           scope: ESCOPOS,
@@ -298,12 +358,16 @@ export function criarEntradaChatGPT(o: {
     motivo: () => motivo,
     cancelar,
     tokenValido,
-    conectada: async () => !!(await ler())?.tokens,
+    conectada: async () => !recusada && !!(await ler())?.tokens,
+    recusar: () => void (recusada = true),
+    aviso: () => separado && `O arquivo da entrada com o ChatGPT estava ilegível e foi guardado como ${separado}. Entre de novo.`,
 
     async modelos() {
-      const token = await tokenValido()
+      let token = await tokenValido()
       if (!token) return []
-      const r = await buscar(`${RECURSO}/models`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(PEDIDO_MS) })
+      const listar = () => buscar(`${RECURSO}/models`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(PEDIDO_MS) })
+      let r = await listar()
+      if (r.status === 401 && (token = await tokenValido(true))) r = await listar()
       if (!r.ok) throw Object.assign(new Error('modelos'), { status: r.status })
       const lista = z.object({ models: z.array(z.object({ slug: z.string(), visibility: z.string().optional() })) }).parse(await r.json())
       return lista.models.filter((m) => m.visibility === 'list').map((m) => m.slug)
@@ -311,22 +375,14 @@ export function criarEntradaChatGPT(o: {
 
     async sair() {
       await cancelar()
+      await emVoo
       await renovando?.catch(() => {})
       const dados = await ler()
       situacao = 'parado'
       motivo = null
+      recusada = false
       if (!dados?.tokens) return { confirmada: true }
-      let confirmada = false
-      for (let vez = 0; vez < 3 && !confirmada; vez += 1) {
-        try {
-          const { revocation_endpoint } = await descobrir()
-          const r = await pedir(revocation_endpoint, { token: dados.tokens.renovacao, token_type_hint: 'refresh_token', client_id: dados.clientId! })
-          confirmada = r.ok
-          if (!r.ok && r.status < 500) break
-        } catch {
-          // Rede: tenta de novo.
-        }
-      }
+      const confirmada = await revogar(dados.tokens.renovacao, dados.clientId!)
       // Confirmada ou não, os tokens saem deste computador. O registro do aplicativo fica.
       await gravar({ ...dados, tokens: undefined })
       return { confirmada }

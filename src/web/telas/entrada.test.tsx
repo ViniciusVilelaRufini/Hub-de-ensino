@@ -40,6 +40,9 @@ function fluxo(sinal?: AbortSignal) {
 }
 const linhas = (...l: object[]) => new Response(l.map((x) => JSON.stringify(x)).join('\n') + '\n')
 
+/** Fora a conferência de qual conexão está em uso, que não lê nem gasta nada. */
+const semConexoes = () => pedidos.filter((p) => p.caminho !== '/api/conexoes')
+
 beforeEach(() => {
   localStorage.clear()
   pedidos = []
@@ -98,7 +101,7 @@ describe('Início', () => {
     abrir()
     colar('www.meusvideos.com/aula-12')
     expect(screen.getByText('Este link não é de um vídeo do YouTube.')).toBeTruthy()
-    expect(pedidos).toEqual([])
+    expect(semConexoes()).toEqual([])
   })
 
   it('vídeo bloqueado volta ao início com o texto do design, sem gerar', async () => {
@@ -147,7 +150,7 @@ describe('Início', () => {
     colar(`  ${URL_VIDEO}?t=90  `)
     await waitFor(() => expect(onde()).toBe(`/assistir/${ID}?t=90`))
     expect(guardados.ler(ID)).toMatchObject({ nivel: 'estudante', momento: 'no-final' })
-    expect(pedidos).toEqual([])
+    expect(semConexoes()).toEqual([])
   })
 
   it('sem IA conectada, leva a Conectar IA guardando o vídeo e as escolhas', async () => {
@@ -218,7 +221,7 @@ describe('Preparação', () => {
     expect(await screen.findByRole('heading', { name: legenda.titulo })).toBeTruthy()
     expect(document.querySelector('img')!.getAttribute('src')).toContain(`/vi/${ID}/`)
     expect(screen.getByText('Estudante · No final')).toBeTruthy()
-    expect(new Set(pedidos.map((p) => p.caminho))).toEqual(new Set(['/api/video']))
+    expect(new Set(semConexoes().map((p) => p.caminho))).toEqual(new Set(['/api/video']))
     clicar('Preparar a aula')
     expect(await screen.findByText('Assunto identificado: Saúde')).toBeTruthy()
     expect(guardados.ler(ID)).toMatchObject({ nivel: 'estudante', momento: 'no-final' })

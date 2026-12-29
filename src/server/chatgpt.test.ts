@@ -1,6 +1,6 @@
 // Sem rede: o `fetch` é falso e o emissor assina com um par de chaves daqui. O ouvinte é de verdade, em 127.0.0.1.
 import { generateKeyPairSync, createSign } from 'node:crypto'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { get } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -27,6 +27,8 @@ let alg = 'RS256'
 let renovacoes: () => Response
 let revogacao: () => Response
 let conectou: number
+/** Enquanto houver, a troca do código espera por isto. */
+let segurar: Promise<void> | null
 let nonce = ''
 
 const json = (dados: unknown, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'content-type': 'application/json' } })
@@ -42,6 +44,7 @@ const buscar = vi.fn(async (entrada: string | URL | Request, opcoes: RequestInit
   if (url === 'https://api.openai.com/v1/models')
     return json({ models: [{ slug: 'oculto', visibility: 'hide' }, { slug: 'gpt-da-conta', display_name: 'GPT', visibility: 'list' }] })
   if (corpo.get('grant_type') === 'refresh_token') return renovacoes()
+  await segurar
   const segundos = Math.floor(agora / 1000)
   return json({
     access_token: 'ACESSO-1', refresh_token: 'RENOVA-1', expires_in: 3600, scope: PLANO,
@@ -59,6 +62,7 @@ beforeEach(async () => {
   chave = par.privateKey
   alg = 'RS256'
   conectou = 0
+  segurar = null
   renovacoes = () => json({ access_token: 'ACESSO-2', refresh_token: 'RENOVA-2', expires_in: 3600, scope: PLANO })
   revogacao = () => json({})
   entrada = criarEntradaChatGPT({ pasta, buscar, agora: () => agora, aoConectar: async () => void (conectou += 1) })
@@ -256,5 +260,100 @@ describe('os tokens', () => {
     await entrada.tokenValido()
     expect(JSON.stringify([entrada.situacao(), entrada.motivo(), ...logs.flatMap((l) => l.mock.calls)])).not.toMatch(/ACESSO|RENOVA/)
     logs.forEach((l) => l.mockRestore())
+  })
+})
+
+/** Uma entrada que fica presa na troca do código até `soltar`. */
+async function presa() {
+  let soltar!: () => void
+  segurar = new Promise<void>((r) => (soltar = r))
+  const url = await comecar()
+  const volta = voltar(url).catch(() => null)
+  await vi.waitFor(() => expect(trocas()).toHaveLength(1))
+  return { soltar: () => (segurar = null, soltar()), volta }
+}
+
+describe('uma tentativa de cada vez', () => {
+  it('cancelada no meio da troca, não grava nem conecta', async () => {
+    const { soltar, volta } = await presa()
+    await entrada.cancelar()
+    soltar()
+    await volta
+    expect((await guardado()).tokens).toBeUndefined()
+    expect(conectou).toBe(0)
+    expect(entrada.situacao()).toBe('parado')
+    expect(entrada.motivo()).toBeNull()
+  })
+
+  it('"sair" espera a que está em andamento, e nada fica depois', async () => {
+    const { soltar, volta } = await presa()
+    let saiu = false
+    const saida = entrada.sair().then(() => (saiu = true))
+    await new Promise((r) => setTimeout(r, 30))
+    expect(saiu).toBe(false)
+    soltar()
+    await Promise.all([volta, saida])
+    expect((await guardado()).tokens).toBeUndefined()
+    expect(conectou).toBe(0)
+  })
+
+  it('a antiga não mexe na situação da nova', async () => {
+    const { soltar, volta } = await presa()
+    const nova = comecar()
+    soltar()
+    await Promise.all([volta, nova])
+    expect(entrada.situacao()).toBe('esperando')
+    expect((await guardado()).tokens).toBeUndefined()
+    expect(conectou).toBe(0)
+  })
+})
+
+describe('recusa de verdade e arquivo estragado', () => {
+  it('a renovação forçada troca o token mesmo sem estar vencendo', async () => {
+    await entrar()
+    expect(await entrada.tokenValido(true)).toBe('ACESSO-2')
+  })
+
+  it('recusado com o token novo: deixa de estar conectado até outra entrada', async () => {
+    await entrar()
+    entrada.recusar()
+    expect(await entrada.conectada()).toBe(false)
+    expect(await entrada.tokenValido()).toBeNull()
+    expect((await guardado()).tokens).toBeTruthy()
+    await entrar()
+    expect(await entrada.conectada()).toBe(true)
+  })
+
+  it('arquivo ilegível é posto de lado, avisado e nunca apagado', async () => {
+    await writeFile(join(pasta, 'chatgpt.json'), '{estragado')
+    expect(await entrada.conectada()).toBe(false)
+    const [outro] = (await readdir(pasta)).filter((n) => n.startsWith('chatgpt-ilegivel-'))
+    expect(await readFile(join(pasta, outro!), 'utf8')).toBe('{estragado')
+    expect(entrada.aviso()).toContain(outro)
+    await entrar()
+    expect(await readFile(join(pasta, outro!), 'utf8')).toBe('{estragado')
+  })
+})
+
+describe('usar outra conta', () => {
+  it('registra outra sem mexer na atual até a entrada dar certo, e guarda o registro antigo', async () => {
+    await entrar()
+    const url = new URL((await entrada.comecar({ outraConta: true })).url)
+    nonce = url.searchParams.get('nonce')!
+    expect(url.searchParams.get('client_id')).toBe('dynamic_agent_client')
+    expect((await guardado()).clientId).toBe('oaiapp_1')
+    expect((await guardado()).tokens.acesso).toBe('ACESSO-1')
+    declaracoes = { aud: 'oaiapp_2', sub: 'outra-pessoa' }
+    await voltar(url, { client_id: 'oaiapp_2' })
+    expect(entrada.situacao()).toBe('conectado')
+    expect(await guardado()).toMatchObject({ clientId: 'oaiapp_2', sub: 'outra-pessoa', anteriores: [{ clientId: 'oaiapp_1', sub: 'pessoa' }] })
+  })
+
+  it('cancelada, a conta atual continua como estava', async () => {
+    await entrar()
+    await entrada.comecar({ outraConta: true })
+    await entrada.cancelar()
+    expect((await guardado()).clientId).toBe('oaiapp_1')
+    expect(await entrada.tokenValido()).toBe('ACESSO-1')
   })
 })

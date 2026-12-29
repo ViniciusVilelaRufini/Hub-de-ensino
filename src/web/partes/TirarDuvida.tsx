@@ -1,4 +1,5 @@
 // "Tirar dúvida" ao lado da aula: primeiro a própria aula, de graça; depois o hub e a IA.
+import { useAvisos } from '../avisos'
 import { avisoInteiro, pedeMetodo } from '../../shared/emergencia'
 import { useState, type FormEvent } from 'react'
 import type { Aula, Legenda, Nivel } from '../../shared/tipos'
@@ -6,7 +7,7 @@ import { pedidoSobreOVideo } from '../../shared/pedidoSobreOVideo'
 import { buscarNasAulas, type Achado } from '../buscaNasAulas'
 import { OutroJeitoDaCena, ResumoDoVideo, RespostaDaAula } from './RespostaDaAula'
 import { LinhaDeAjuda } from './LinhaDeAjuda'
-import { Andamento, AVISO_DA_PERGUNTA, AvisoDeEmergencia, usePergunta } from './Resposta'
+import { Andamento, AvisoDeEmergencia, usePergunta } from './Resposta'
 
 export type VideoDaDuvida = {
   /** Pausa e diz se estava tocando. */
@@ -35,6 +36,7 @@ export function TirarDuvida({
   nivel: Nivel
   video: VideoDaDuvida
 }) {
+  const avisos = useAvisos()
   const [texto, setTexto] = useState('')
   const [enviada, setEnviada] = useState('')
   const [naAula, setNaAula] = useState<Achado[]>([])
@@ -91,7 +93,7 @@ export function TirarDuvida({
         <button type="submit" className="principal">
           Tirar dúvida
         </button>
-        <p className="aviso-da-cobranca">{AVISO_DA_PERGUNTA}</p>
+        <p className="aviso-da-cobranca">{avisos.pergunta}</p>
       </form>
       <LinhaDeAjuda />
       {pausado && (

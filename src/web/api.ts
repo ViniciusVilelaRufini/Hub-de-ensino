@@ -98,7 +98,7 @@ export async function mudarConexao(
   return dados
 }
 
-export type EstadoDoChatGPT = { situacao: string; motivo: string | null; conectada: boolean }
+export type EstadoDoChatGPT = { situacao: string; motivo: string | null; conectada: boolean; aviso?: string }
 
 export async function lerChatGPT(): Promise<EstadoDoChatGPT> {
   const dados = await json(await pedir('/api/chatgpt'))
@@ -106,8 +106,8 @@ export async function lerChatGPT(): Promise<EstadoDoChatGPT> {
   return dados
 }
 
-export async function comecarChatGPT(): Promise<string> {
-  const dados = await json(await pedir('/api/chatgpt/comecar', {}))
+export async function comecarChatGPT(outraConta = false): Promise<string> {
+  const dados = await json(await pedir('/api/chatgpt/comecar', outraConta ? { outraConta } : {}))
   if (typeof dados?.url !== 'string') throw new SemServidor()
   return dados.url
 }

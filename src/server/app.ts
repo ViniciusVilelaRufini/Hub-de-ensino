@@ -400,10 +400,11 @@ export function criarApp(dep: Dependencias = {}) {
 
   const situacaoDoChatGPT = async () => {
     const c = conexoes.chatgpt!
-    return { situacao: c.situacao(), motivo: c.motivo(), conectada: await c.conectada() }
+    const conectada = await c.conectada()
+    return { situacao: c.situacao(), motivo: c.motivo(), conectada, aviso: c.aviso() ?? undefined }
   }
 
-  app.get('/api/chatgpt', async (_req, res) => {
+  app.get('/api/chatgpt', soDaquiNoGet, async (_req, res) => {
     if (!conexoes.chatgpt) return recusar(res, 404, 'nao-encontrado')
     res.json(await situacaoDoChatGPT())
   })
@@ -411,7 +412,7 @@ export function criarApp(dep: Dependencias = {}) {
   /** Abre o ouvinte local e devolve o endereço da entrada, que só a pessoa visita. */
   app.post('/api/chatgpt/:acao', soDoSite, async (req, res) => {
     const c = conexoes.chatgpt
-    if (c && req.params.acao === 'comecar') return void res.json(await c.comecar())
+    if (c && req.params.acao === 'comecar') return void res.json(await c.comecar({ outraConta: campos(req).outraConta === true }))
     if (c && req.params.acao === 'cancelar') {
       await c.cancelar()
       return void res.json(await situacaoDoChatGPT())
@@ -427,7 +428,10 @@ export function criarApp(dep: Dependencias = {}) {
     const p = provedor.data
     try {
       if (acao === 'testar') return void res.json(await conexoes.testar(p))
-      if (acao === 'chave' && typeof chave === 'string') await conexoes.salvarChave(p, chave)
+      if (acao === 'chave' && typeof chave === 'string') {
+        const saida = await conexoes.salvarChave(p, chave)
+        if (saida) return void res.json({ ok: true, valor: await conexoes.listar(), aviso: saida.aviso })
+      }
       else if (acao === 'login' && p === 'claude') await conexoes.usarLogin(p)
       else if (acao === 'ativar') await conexoes.ativar(p)
       else if (acao === 'remover') {

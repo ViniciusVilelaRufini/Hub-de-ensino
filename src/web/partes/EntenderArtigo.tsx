@@ -1,4 +1,5 @@
 // "Entender este artigo": um clique, um pedido pago. A IA lê só o resumo.
+import { useAvisos } from '../avisos'
 import { PlanoChatGPT } from './PlanoChatGPT'
 import { useEffect, useRef, useState } from 'react'
 import { cancelarPedido, entenderArtigo, type FimDoArtigo } from '../api'
@@ -6,11 +7,11 @@ import { SEM_SERVIDOR } from '../telas/mensagens'
 import { Custo, FALHAS } from './Resposta'
 import { rodape } from './rodape'
 
-export const AVISO_DO_ARTIGO = 'Entender este artigo usa a sua conta de IA e é cobrado nela. A IA lê só o resumo.'
 
 type Fase = 'nada' | 'enviando' | FimDoArtigo | 'servidor'
 
 export function EntenderArtigo({ url, semRevisao }: { url: string; semRevisao: boolean }) {
+  const avisos = useAvisos()
   const [fase, setFase] = useState<Fase>('nada')
   const emCurso = useRef<AbortController | null>(null)
   useEffect(() => () => emCurso.current?.abort(), [])
@@ -51,7 +52,7 @@ export function EntenderArtigo({ url, semRevisao }: { url: string; semRevisao: b
             <button type="button" className="botao-leve" onClick={pedir}>
               Entender este artigo
             </button>
-            <p className="aviso-da-cobranca">{AVISO_DO_ARTIGO}</p>
+            <p className="aviso-da-cobranca">{avisos.artigo}</p>
           </>
         )
       )}
@@ -60,7 +61,7 @@ export function EntenderArtigo({ url, semRevisao }: { url: string; semRevisao: b
       {fim && !fim.ok && (
         <>
           <p role="alert">
-            {fim.erro === 'artigo-desconhecido' ? 'Pesquise de novo para entender este artigo.' : FALHAS[fim.erro]}
+            {fim.erro === 'artigo-desconhecido' ? 'Pesquise de novo para entender este artigo.' : fim.erro === 'limite' ? avisos.limite : FALHAS[fim.erro]}
             {(fim.erro === 'sem-conexao' || fim.erro === 'sem-acesso') && (
               <>
                 {' '}

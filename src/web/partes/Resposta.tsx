@@ -1,4 +1,5 @@
 // Uma dúvida respondida: o pedido (um por vez, que dá para cancelar) e o que aparece.
+import { useAvisos } from '../avisos'
 import { PlanoChatGPT } from './PlanoChatGPT'
 import { useEffect, useRef, useState } from 'react'
 import { AVISOS, avisoInteiro, emergenciaNa, pedeMetodo } from '../../shared/emergencia'
@@ -10,19 +11,19 @@ import { DadosDoArtigo } from './Fontes'
 import { rodape } from './rodape'
 import { emMinutos } from './tempo'
 
-export const AVISO_DA_PERGUNTA =
-  'Responder com a IA usa a sua conta de IA e é cobrado nela. O que já está guardado no hub sai de graça.'
-
 const SEM_METODOS = 'O hub não responde a isso. Você não está sozinho: ligue 188 (CVV), a qualquer hora.'
 
 export const FALHAS: Record<ErroAula, string> = {
   'sem-conexao': 'Nenhuma IA conectada.',
   'sem-acesso': 'A IA recusou o acesso. Confira a conexão em Conectar IA.',
   'sem-credito': 'A sua conta de IA está sem crédito. Adicione crédito no site do provedor e tente de novo.',
+  // No plano, `useAvisos().limite`.
   limite: 'A IA está com pedidos demais agora. Tente de novo em alguns minutos.',
   recusada: 'A IA não quis responder a essa pergunta.',
   indisponivel: 'A IA não respondeu. Tente de novo.',
   'resposta-invalida': 'A resposta da IA veio incompleta. Tente de novo.',
+  restrito: 'O ChatGPT não permitiu o uso do plano daqui: pode ser a região ou uma regra da conta. Você ainda pode usar uma chave de API.',
+  'plano-indisponivel': 'O uso do plano não está disponível para esta conta do ChatGPT. Você ainda pode usar uma chave de API.',
 }
 
 type Fase =
@@ -129,6 +130,7 @@ function Resposta({
   irPara?(segundos: number): void
 }) {
   const { fontes, origem, materia } = resposta
+  const avisos = useAvisos()
   const diagrama = resposta.diagrama[nivel]
   return (
     <article className="resposta">
@@ -177,7 +179,7 @@ function Resposta({
         <>
           <p className="custo-da-resposta">Guardada no seu hub: sem custo.</p>
           <button type="button" className="botao-leve" onClick={aoPedirDeNovo}>
-            Pesquisar de novo com a IA (é cobrado)
+            {avisos.refazer}
           </button>
         </>
       )}
@@ -200,6 +202,7 @@ export function Andamento({
   irPara?(segundos: number): void
 }) {
   const { fase, enviar, limpar } = pergunta
+  const avisos = useAvisos()
   if (fase.fase === 'nada') return null
   if (fase.fase === 'enviando')
     return (
@@ -223,7 +226,9 @@ export function Andamento({
               : fase.erro === 'recusada' && marcada
                 ? // A IA não quis responder a uma pergunta delicada: ficam os telefones.
                   AVISOS[marcada === 'tema' ? 'cvv' : marcada]
-                : FALHAS[fase.erro]}
+                : fase.erro === 'limite'
+                  ? avisos.limite
+                  : FALHAS[fase.erro]}
           {(fase.erro === 'sem-conexao' || fase.erro === 'sem-acesso') && (
             <>
               {' '}

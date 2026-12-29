@@ -1,6 +1,7 @@
 // As conexões com a IA, guardadas num arquivo no perfil da pessoa, fora do projeto.
 // A chave fica só no servidor: nada daqui a devolve, e nenhuma mensagem de erro a repete.
 import { randomUUID } from 'node:crypto'
+import OpenAI from 'openai'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -11,21 +12,21 @@ import { criarEntradaChatGPT, type EntradaChatGPT } from './chatgpt'
 import { FalhaIA, type ChamarIA } from './gerar'
 import type { PerguntarIA } from './responder'
 import { chamarClaude, curtoClaude, explicarClaude, perguntarClaude, testarClaude } from './provedores/claude'
-import { MODELO_CLAUDE, MODELO_OPENAI } from './provedores/modelos'
-import { chamarOpenAI, curtoOpenAI, explicarOpenAI, perguntarOpenAI, testarOpenAI, clienteDoPlano } from './provedores/openai'
+import { MODELO_CLAUDE, MODELO_CURTO_OPENAI, MODELO_OPENAI } from './provedores/modelos'
+import { chamarOpenAI, curtoOpenAI, explicarOpenAI, perguntarOpenAI, testarOpenAI, clienteDoPlano, comTokenDoPlano } from './provedores/openai'
 
 /** A chamada da conexão ativa, com o modelo que ela usa (para estimar o custo). */
 export type Chamador = ChamarIA & { modelo: string; provedor: Provedor; perguntar: PerguntarIA; explicar: ExplicarIA }
 
 export type Conexoes = {
   listar(): Promise<Conexao[]>
-  salvarChave(p: Provedor, chave: string): Promise<void>
+  salvarChave(p: Provedor, chave: string): Promise<void | { aviso: string }>
   usarLogin(p: Provedor): Promise<void>
   ativar(p: Provedor): Promise<void>
   /** `aviso`: algo que a pessoa precisa saber depois de remover. */
   remover(p: Provedor): Promise<void | { aviso: string }>
   /** A entrada com ChatGPT, para as rotas. */
-  chatgpt?: Pick<EntradaChatGPT, 'comecar' | 'situacao' | 'motivo' | 'cancelar' | 'conectada'>
+  chatgpt?: Pick<EntradaChatGPT, 'comecar' | 'situacao' | 'motivo' | 'cancelar' | 'conectada' | 'aviso'>
   testar(p: Provedor): Promise<Resultado<null, ErroIA>>
   chamarAtiva(): Promise<Chamador | null>
   chaveYoutube(): Promise<string | null>
@@ -152,10 +153,11 @@ export function criarConexoes(
     async salvarChave(p, bruta) {
       const chave = conferirChave(p, bruta)
       // A chave toma o lugar do login: os tokens saem deste computador.
-      if (p === 'openai' && (await ler()).openai?.modo === 'login') await chatgpt.sair()
+      const saida = p === 'openai' && (await ler()).openai?.modo === 'login' ? await chatgpt.sair() : null
       await mudar((dados) => {
         dados[p] = { modo: 'chave', chave }
       })
+      if (saida && !saida.confirmada) return { aviso: AVISO_DA_SAIDA }
     },
 
     async usarLogin(p) {
@@ -222,10 +224,17 @@ export function criarConexoes(
       // Login vencido: a tela pede para conectar de novo.
       if (!token) return null
       // Se a lista falhar, o pedido à IA mostra o motivo.
-      const slug = (await chatgpt.modelos().catch(() => []))[0] ?? MODELO_OPENAI
-      const criar = clienteDoPlano(slug)
+      const lista = await chatgpt.modelos().catch(() => [])
+      const slug = lista[0] ?? MODELO_OPENAI
+      // Os documentos não dizem o tamanho: vale o nome; sem um pequeno, o primeiro.
+      const pequeno = lista.find((m) => m === MODELO_CURTO_OPENAI) ?? lista.find((m) => /-(nano|mini|luna)\b/.test(m)) ?? slug
+      // O token é conferido a cada pedido: uma aula faz vários, ao longo de minutos.
+      const transporte = comTokenDoPlano({ token: (renovar) => chatgpt.tokenValido(renovar), recusar: () => chatgpt.recusar() })
+      const doPlano = (modelo: string) => clienteDoPlano(modelo, (opcoes) => new OpenAI({ ...opcoes, fetch: transporte }))
+      const criar = doPlano(slug)
       // `plano:` não tem preço: o uso é do plano, sem valor em dólares.
-      return Object.assign(chamarOpenAI(token, { limiteDeSaida: null }, criar), { modelo: `plano:${slug}`, provedor: 'openai' as const, curto: curtoOpenAI(token, criar), perguntar: perguntarOpenAI(token, criar), explicar: explicarOpenAI(token, criar) })
+      const curto = Object.assign(curtoOpenAI(token, doPlano(pequeno)), { modelo: `plano:${pequeno}` })
+      return Object.assign(chamarOpenAI(token, { limiteDeSaida: null }, criar), { modelo: `plano:${slug}`, provedor: 'openai' as const, curto, perguntar: perguntarOpenAI(token, criar), explicar: explicarOpenAI(token, criar) })
     },
   }
 }

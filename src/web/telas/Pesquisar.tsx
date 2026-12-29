@@ -1,5 +1,6 @@
 // Pesquisar um assunto: primeiro o que já está no hub, depois vídeos e artigos. Cada parte carrega e falha
 // sozinha. O que vem do YouTube é texto de fora: aparece só como texto.
+import { useAvisos } from '../avisos'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { avisoInteiro, pedeMetodo } from '../../shared/emergencia'
 import { lerEntrada } from '../../shared/entrada'
@@ -10,7 +11,7 @@ import { Cabecalho } from '../partes/Cabecalho'
 import { Escolha } from '../partes/Escolha'
 import { LinhaDeAjuda } from '../partes/LinhaDeAjuda'
 import { NoSeuHub } from '../partes/NoSeuHub'
-import { Andamento, AVISO_DA_PERGUNTA, AvisoDeEmergencia, usePergunta } from '../partes/Resposta'
+import { Andamento, AvisoDeEmergencia, usePergunta } from '../partes/Resposta'
 import { Secao, useParte } from '../partes/Parte'
 import { emMinutos } from '../partes/tempo'
 import type { Guardado } from '../guardados'
@@ -39,6 +40,7 @@ const FALHA_DOS_VIDEOS: Record<ErroDeVideo | 'indisponivel', ReactNode> = {
 
 /** A resposta escrita, com fontes. Só com o clique: pode ser cobrada. */
 function ComFontes({ q, inicial, conectar }: { q: string; inicial: Nivel; conectar: string }) {
+  const avisos = useAvisos()
   const pergunta = usePergunta(null)
   const [nivel, setNivel] = useState<Nivel>(inicial)
   return (
@@ -48,7 +50,7 @@ function ComFontes({ q, inicial, conectar }: { q: string; inicial: Nivel; conect
         <button type="button" className="principal" disabled={pergunta.fase.fase === 'enviando'} onClick={() => pergunta.enviar(q)}>
           Responder com a IA
         </button>
-        <p className="aviso-da-cobranca">{AVISO_DA_PERGUNTA}</p>
+        <p className="aviso-da-cobranca">{avisos.pergunta}</p>
         {pergunta.fase.fase === 'pronta' && (
           <Escolha<Nivel>
             rotulo="Nível"

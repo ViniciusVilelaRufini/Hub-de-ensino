@@ -17,7 +17,7 @@ beforeEach(async () => {
   token = 'ACESSO'
   entrada = {
     comecar: vi.fn(), situacao: () => 'parado', motivo: () => null, cancelar: vi.fn(), conectada: async () => !!token,
-    tokenValido: async () => token, modelos: vi.fn(async () => (token ? ['gpt-da-conta'] : [])), sair: vi.fn(async () => ({ confirmada: false })),
+    tokenValido: async () => token, recusar: vi.fn(), aviso: () => null, modelos: vi.fn(async () => (token ? ['gpt-da-conta'] : [])), sair: vi.fn(async () => ({ confirmada: false })),
   }
 })
 afterEach(() => rm(pasta, { recursive: true, force: true }))
@@ -56,5 +56,24 @@ describe('a conexão pelo ChatGPT', () => {
     await aoConectar()
     await c.salvarChave('openai', 'sk-proj-outra-chave-de-teste-9999')
     expect(entrada.sair).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('itens da conexão pelo plano', () => {
+  it('trocar o login por uma chave avisa se a saída não foi confirmada', async () => {
+    const c = criar()
+    await aoConectar()
+    expect(await c.salvarChave('openai', 'sk-proj-outra-chave-de-teste-9999')).toEqual({ aviso: expect.stringContaining('ChatGPT') })
+  })
+
+  it.each([
+    [['gpt-grande', 'gpt-6-luna'], 'plano:gpt-6-luna'],
+    [['gpt-grande', 'gpt-x-mini'], 'plano:gpt-x-mini'],
+    [['gpt-grande', 'gpt-outro'], 'plano:gpt-grande'],
+  ])('com os modelos %j, a tarefa curta usa %s e não tem preço em dólares', async (lista, curto) => {
+    entrada.modelos = async () => lista
+    const c = criar()
+    await aoConectar()
+    expect((await c.chamarAtiva())?.curto?.modelo).toBe(curto)
   })
 })

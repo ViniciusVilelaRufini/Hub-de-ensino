@@ -22,6 +22,34 @@ type CriarCliente = (opcoes: ClientOptions) => Pick<OpenAI, 'responses' | 'model
 const criarCliente: CriarCliente = (opcoes) => new OpenAI(opcoes)
 
 /**
+ * O transporte do plano: o token é o do momento de cada pedido; um 401 força uma renovação e repete
+ * uma vez; um segundo 401 é recusa de verdade. Num 429 o SDK não insiste.
+ */
+export function comTokenDoPlano(
+  plano: { token(renovar?: boolean): Promise<string | null>; recusar(): void },
+  buscar: typeof fetch = fetch,
+): typeof fetch {
+  return async (url, opcoes) => {
+    const pedir = (token: string | null) => {
+      const headers = new Headers(opcoes?.headers)
+      if (token) headers.set('authorization', `Bearer ${token}`)
+      return buscar(url, { ...opcoes, headers })
+    }
+    const token = await plano.token()
+    let r = await pedir(token)
+    if (r.status === 401) {
+      const novo = await plano.token(true)
+      if (novo && novo !== token) r = await pedir(novo)
+      if (r.status === 401) plano.recusar()
+    }
+    if (r.status !== 429) return r
+    const headers = new Headers(r.headers)
+    headers.set('x-should-retry', 'false')
+    return new Response(r.body, { status: r.status, statusText: r.statusText, headers })
+  }
+}
+
+/**
  * Pelo plano ChatGPT a Responses API só aceita `store: false`, `stream: true` e `input` em lista, e
  * recusa vários campos. O modelo é um dos da conta. Quem chamou sem `stream` recebe a resposta final.
  */
@@ -30,16 +58,26 @@ export function clienteDoPlano(modelo: string, criar: CriarCliente = criarClient
     const cliente = criar(opcoes)
     const create = async (pedido: Record<string, unknown>, extras?: object) => {
       const { max_output_tokens: _a, max_tool_calls: _b, stream, input, ...resto } = pedido
-      const eventos = (await cliente.responses.create(
-        {
-          ...resto,
-          model: modelo,
-          input: typeof input === 'string' ? [{ role: 'user', content: input }] : input,
-          store: false,
-          stream: true,
-        } as never,
-        extras,
-      )) as unknown as AsyncIterable<OpenAI.Responses.ResponseStreamEvent>
+      let eventos: AsyncIterable<OpenAI.Responses.ResponseStreamEvent>
+      try {
+        eventos = (await cliente.responses.create(
+          {
+            ...resto,
+            model: modelo,
+            input: typeof input === 'string' ? [{ role: 'user', content: input }] : input,
+            store: false,
+            stream: true,
+          } as never,
+          extras,
+        )) as unknown as AsyncIterable<OpenAI.Responses.ResponseStreamEvent>
+      } catch (erro) {
+        // No plano, um 403 sem código é a admissão recusando (região ou regra da conta).
+        if (erro instanceof OpenAI.APIError && erro.status === 403) {
+          registrar(erro)
+          throw new FalhaIA(erro.code === 'subscription_sharing_user_not_eligible' ? 'plano-indisponivel' : 'restrito')
+        }
+        throw erro
+      }
       if (stream) return eventos
       for await (const e of eventos) {
         if (e.type === 'response.completed' || e.type === 'response.incomplete' || e.type === 'response.failed') {
@@ -276,7 +314,7 @@ const usoDe = (uso?: { input_tokens: number; output_tokens: number } | null): Us
 function tipoDoCodigo(codigo: string | null | undefined): ErroIA {
   if (codigo === 'insufficient_quota') return 'sem-credito'
   if (codigo === 'rate_limit_exceeded' || codigo === 'subscription_sharing_usage_limit_exceeded') return 'limite'
-  if (codigo === 'subscription_sharing_user_not_eligible') return 'sem-acesso'
+  if (codigo === 'subscription_sharing_user_not_eligible') return 'plano-indisponivel'
   return 'indisponivel'
 }
 

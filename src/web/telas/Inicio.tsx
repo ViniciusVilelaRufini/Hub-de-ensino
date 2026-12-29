@@ -13,7 +13,8 @@ import { apagarVideo } from '../refazer'
 import { revisaoDeHoje } from '../revisaoDeHoje'
 import { navegar } from '../rota'
 import { comecar } from './comecar'
-import { AVISO_DA_CONTA, RODAPE_GERAL, SEM_SERVIDOR } from './mensagens'
+import { RODAPE_GERAL, SEM_SERVIDOR } from './mensagens'
+import { useAvisos } from '../avisos'
 import { enderecoDaPesquisa } from './Pesquisar'
 
 const ERROS: Record<string, ReactNode> = {
@@ -67,6 +68,7 @@ function Grupo<T extends string>(props: { titulo: string; nome: string; opcoes: 
 }
 
 export function Inicio({ busca }: { busca: string }) {
+  const avisos = useAvisos()
   const [vindo] = useState(() => new URLSearchParams(busca))
   const [link, setLink] = useState(vindo.get('link') ?? '')
   const [erro, setErro] = useState(vindo.get('erro'))
@@ -164,7 +166,7 @@ export function Inicio({ busca }: { busca: string }) {
               ]}
             />
             <p className="nota-da-conta">
-              {AVISO_DA_CONTA} <a href="/demonstracao">Ver uma demonstração</a>
+              {avisos.aula} <a href="/demonstracao">Ver uma demonstração</a>
             </p>
           </div>
         </form>

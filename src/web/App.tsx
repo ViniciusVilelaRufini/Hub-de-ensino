@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { videoPronto } from '../shared/aulaPronta'
+import { lerConexoes } from './api'
 import { guardados } from './guardados'
 import { AvisoDeGeracao } from './partes/AvisoDeGeracao'
 import { aulaEmMemoria, cancelar, esquecerTranscricoes, lerPreparo } from './preparo'
@@ -37,6 +38,16 @@ export function App() {
   useEffect(() => {
     if (revisaoAntiga) navegar(`/revisao/${revisaoAntiga}`, { substituir: true })
   }, [revisaoAntiga])
+
+  // Quem paga cada pedido é o que o servidor diz: outra aba pode ter trocado a conexão.
+  const pedeIA = rota === '/' || rota === '/pesquisar' || rota === '/conectar' || !!video || !!emPreparo
+  useEffect(() => {
+    if (!pedeIA) return
+    const conferir = () => void lerConexoes().catch(() => {})
+    conferir()
+    window.addEventListener('focus', conferir)
+    return () => window.removeEventListener('focus', conferir)
+  }, [rota, pedeIA])
 
   const anterior = useRef(rota)
   useEffect(() => {
