@@ -10,7 +10,8 @@
 .revisao-abertura .acoes-da-abertura { gap: 10px; }
 .revisao-abertura .acoes-da-abertura > * { padding-inline: 16px; font-size: 15px; }
 .revisao-abertura > div > p.surge { font-size: 19px; }
-@media (min-width: 1100px) {
+/* Antes disto, a coluna estreita não teria lugar para os três botões. */
+@media (min-width: 1280px) {
   .revisao-abertura { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
 }
 .cartao-do-mapa { min-width: 0; padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 18px; background: var(--cartao); border: 1.5px solid var(--contorno); border-radius: 10px; box-shadow: 6px 6px 0 var(--azul-claro); }
