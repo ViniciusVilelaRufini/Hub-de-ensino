@@ -136,7 +136,8 @@ export const cancelarAula = (pedido: string) => void pedir('/api/aula/cancelar',
 /** Sem gastar: esta aula já está guardada no hub, ou sendo preparada? */
 export async function consultarAula(videoId: string, legenda: Legenda | undefined, sinal: AbortSignal): Promise<'guardada' | 'andando' | 'nova'> {
   const dados = await json(await pedir('/api/aula/guardada', { videoId, legenda }, sinal))
-  return dados?.estado === 'guardada' || dados?.estado === 'andando' ? dados.estado : 'nova'
+  if (!['guardada', 'andando', 'nova'].includes(dados?.estado)) throw new SemServidor()
+  return dados.estado
 }
 
 export async function lerRespostas(): Promise<RespostaSalva[]> {

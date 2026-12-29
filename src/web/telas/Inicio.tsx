@@ -52,8 +52,29 @@ const ERRO_DESCONHECIDO = 'Não deu para ler este vídeo. Tente de novo ou escol
 /** A fileira na tela mais larga; nas menores o CSS mostra menos. Os outros ficam na Biblioteca. */
 const NA_FILEIRA = 4
 
-const deGraca = (videoId: string, sinal: AbortSignal) =>
-  consultarAula(videoId, transcricaoColada(videoId), sinal).then((estado) => estado !== 'nova', () => false)
+const consultar = (videoId: string, sinal: AbortSignal) => consultarAula(videoId, transcricaoColada(videoId), sinal)
+
+/** Quanto a conferência do Começar pode demorar antes de contar como servidor fora do ar. */
+const PRAZO_MS = 5000
+
+/** A aula continua de graça? Sem resposta não se sabe: é falha do servidor, não uma cobrança. */
+async function conferirAgora(videoId: string): Promise<'de-graca' | 'agora-custa' | 'servidor'> {
+  const pedido = new AbortController()
+  let prazo: ReturnType<typeof setTimeout> | undefined
+  const demorou = new Promise<never>((_, falhou) => {
+    prazo = setTimeout(() => {
+      falhou(new Error('demorou'))
+      pedido.abort()
+    }, PRAZO_MS)
+  })
+  try {
+    return (await Promise.race([consultar(videoId, pedido.signal), demorou])) === 'nova' ? 'agora-custa' : 'de-graca'
+  } catch {
+    return 'servidor'
+  } finally {
+    clearTimeout(prazo)
+  }
+}
 
 /**
  * O vídeo novo é cobrado, a menos que o hub já tenha a aula dele ou a esteja preparando. Na dúvida, é.
@@ -67,7 +88,8 @@ function useVaiCustar(videoId: string | null, falhas: number, olhada: number): b
   useEffect(() => {
     if (videoId === null) return
     const pedido = new AbortController()
-    void deGraca(videoId, pedido.signal).then((sim) => !pedido.signal.aborted && setSemCusto(sim ? chave : null))
+    const chegou = (semCusto: boolean) => !pedido.signal.aborted && setSemCusto(semCusto ? chave : null)
+    consultar(videoId, pedido.signal).then((estado) => chegou(estado !== 'nova'), () => chegou(false))
     return () => pedido.abort()
   }, [videoId, chave, olhada])
   return videoId !== null && semCusto !== chave
@@ -124,13 +146,13 @@ export function Inicio({ busca }: { busca: string }) {
     const temAula = videoId === videoPronto.id || (aulaEmMemoria(videoId) ?? guardados.ler(videoId)) !== null
     if (!vaiCustar && !temAula) {
       const antes = window.location.href
-      const livre = await deGraca(videoId, new AbortController().signal)
+      const resposta = await conferirAgora(videoId)
       if (window.location.href !== antes) return setConferindo(false)
-      if (!livre) {
+      if (resposta !== 'de-graca') {
         setConferindo(false)
         setVideos(guardados.listar())
         setFalhas((n) => n + 1)
-        return setErro('agora-custa')
+        return setErro(resposta)
       }
     }
     const falha = await comecar(entrada.videoId, { nivel, momento, t: extrairTempo(link) })

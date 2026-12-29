@@ -259,6 +259,42 @@ describe('Início', () => {
       await waitFor(() => expect(chamadas('/api/aula')).toHaveLength(1))
     })
 
+    it.each([
+      ['fora do ar', () => Promise.reject(new TypeError('fetch failed'))],
+      ['com defeito', () => json({ erro: 'falha' })],
+    ])('servidor %s na conferência: diz isso, e não que a aula passou a custar; nada é pedido', async (_, resposta) => {
+      responder('guardada')
+      abrir(`/?link=${encodeURIComponent(URL_VIDEO)}`)
+      await waitFor(() => expect(custo()).toBeNull())
+      rotas['/api/aula/guardada'] = resposta
+      await act(async () => clicar('Começar'))
+      expect(screen.getByText(/falar com o servidor do hub/)).toBeTruthy()
+      expect(screen.queryByText(/deixou de ser de graça/)).toBeNull()
+      // Sem saber, o custo volta a aparecer.
+      expect(custo()).toBeTruthy()
+      expect(botao('Começar').hasAttribute('disabled')).toBe(false)
+      expect(chamadas('/api/aula')).toEqual([])
+    })
+
+    it('servidor que não responde: em 5 s, Começar volta e diz o que houve, sem pedir nada', async () => {
+      responder('guardada')
+      abrir(`/?link=${encodeURIComponent(URL_VIDEO)}`)
+      await waitFor(() => expect(custo()).toBeNull())
+      vi.useFakeTimers()
+      try {
+        rotas['/api/aula/guardada'] = () => new Promise(() => {})
+        clicar('Começar')
+        await act(async () => void (await vi.advanceTimersByTimeAsync(4900)))
+        expect(botao('Começar').hasAttribute('disabled')).toBe(true)
+        await act(async () => void (await vi.advanceTimersByTimeAsync(200)))
+        expect(botao('Começar').hasAttribute('disabled')).toBe(false)
+        expect(screen.getByText(/falar com o servidor do hub/)).toBeTruthy()
+        expect(chamadas('/api/aula')).toEqual([])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('aula apagada em outra aba também não é cobrada sem aviso', async () => {
       guardados.salvar(registro())
       abrir(`/?link=${encodeURIComponent(URL_VIDEO)}`)
