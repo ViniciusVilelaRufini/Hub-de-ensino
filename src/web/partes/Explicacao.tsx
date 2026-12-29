@@ -9,7 +9,9 @@ import { marcarTermos } from './marcarTermos'
  * chegada. O tempo segue o tamanho do texto: um curto não se arrasta.
  */
 function Trocar({ movimento, letras, children }: { movimento: Movimento; letras: number; children: ReactNode }) {
-  const [entrando] = useState(movimento.tocando && !movimento.pular)
+  const [entrando, setEntrando] = useState(movimento.tocando && !movimento.pular)
+  // Um salto mostra tudo na hora, mesmo dentro da mesma cena.
+  if (entrando && movimento.pular) setEntrando(false)
   const tempo = { '--chegada': `${Math.min(700, 300 + letras * 2)}ms` } as CSSProperties
   return (
     <div className={`trocar${entrando ? ' entrando' : ''}`} style={entrando ? tempo : undefined}>

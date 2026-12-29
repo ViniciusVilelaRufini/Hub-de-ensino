@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { Aula, Nivel } from '../../shared/tipos'
 import { cenasDoNivel, cenaVisivel, situacaoEm } from '../sincronia'
+import { NOS_PAINEIS } from './construcao'
 import { emMinutos } from './tempo'
 
 export function usePaineis(aula: Aula, t: number, nivel: Nivel, tocando: boolean) {
@@ -45,7 +46,7 @@ export function usePaineis(aula: Aula, t: number, nivel: Nivel, tocando: boolean
     presa,
     aviso,
     // O desenho espera o texto chegar; o mapa, o desenho.
-    movimento: { tocando, pular, salto: saltos, atraso: 500 },
+    movimento: { tocando, pular, salto: saltos, ...NOS_PAINEIS },
     outroJeito: cena !== null && outroDe === cena.id,
     saltar,
     fixar: () => setFixada(cena?.id ?? null),

@@ -169,6 +169,41 @@ describe('atraso antes da primeira etapa', () => {
     expect(result.current).toMatchObject({ etapa: 5, direto: true })
   })
 
+  it('pausar guarda o que faltava do atraso, e o que faltava de cada etapa', () => {
+    const { result, rerender } = montar(5, comAtraso(tocando))
+    const pausar = () => {
+      rerender({ chave: 'a', etapas: 5, movimento: comAtraso(pausado) })
+      passar(3000)
+      rerender({ chave: 'a', etapas: 5, movimento: comAtraso(tocando) })
+    }
+    passar(400)
+    pausar()
+    // 400 de 500 ms já tinham passado: faltam 100 e a etapa, de 580.
+    passar(400)
+    pausar()
+    expect(result.current.etapa).toBe(0)
+    passar(300)
+    expect(result.current.etapa).toBe(1)
+  })
+
+  it('`ate` diz quando a última etapa entra', () => {
+    const { result } = montar(20, { ...comAtraso(tocando), ate: 2480 })
+    passar(2350)
+    expect(result.current.etapa).toBeLessThan(20)
+    passar(150)
+    expect(result.current.etapa).toBe(20)
+  })
+
+  it('um salto na mesma cena para o que ainda se move, mesmo com tudo já no lugar', () => {
+    const { result, rerender } = montar(1)
+    passar(650)
+    expect(result.current).toMatchObject({ etapa: 1, direto: false })
+    rerender({ chave: 'a', etapas: 1, movimento: { tocando: true, pular: true, salto: 1 } })
+    expect(result.current).toMatchObject({ etapa: 1, direto: true })
+    act(() => result.current.repetir())
+    expect(result.current.direto).toBe(false)
+  })
+
   it('"Ver de novo" não espera', () => {
     const { result } = montar(1, comAtraso({ tocando: true, pular: true }))
     act(() => result.current.repetir())

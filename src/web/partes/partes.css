@@ -1,6 +1,7 @@
 /* Explicação e mapa mental. */
 /* O texto todo está lá desde o começo, a 45%; a máscara desce e o acende. Ela só existe durante a
-   animação, para não cortar depois o contorno do foco. */
+   animação, para não cortar depois o contorno do foco. Pausar o vídeo não a congela, nem ao
+   marca-texto: quem pausou quer ler, então os dois terminam. */
 @keyframes acender {
   from { mask: linear-gradient(var(--tinta) 50%, color-mix(in srgb, var(--tinta) 45%, transparent) 60%) 0 100% / 100% 250% no-repeat; }
   to { mask: linear-gradient(var(--tinta) 50%, color-mix(in srgb, var(--tinta) 45%, transparent) 60%) 0 0 / 100% 250% no-repeat; }
@@ -57,6 +58,7 @@
   .mapa-ramos ul { flex-basis: 100%; }
 }
 
+.mapa.direto .brota { animation: none; }
 .mapa.direto :is(.mapa-ramo, .mapa-item), .mapa.direto .mapa-ramos::after { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .trocar.entrando, .entrando .termo, .significado, .mapa .brota { animation: none; }

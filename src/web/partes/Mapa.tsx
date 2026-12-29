@@ -1,12 +1,20 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { Aula, Nivel } from '../../shared/tipos'
-import { useConstrucao, useMovimentoReduzido, type Movimento } from './construcao'
+import { passoDe, useConstrucao, useMovimentoReduzido, type Movimento } from './construcao'
+import { etapasDoDesenho } from './etapasDoDesenho'
 import { ramosVisiveis } from './mapaVisivel'
 import { useMarcador } from './useMarcador'
 
-/** Quando o destaque sai, em ms: com desenho na cena, só no fim dele; sem, logo depois do texto. */
-const DEPOIS_DO_DESENHO = 2400
-const DEPOIS_DO_TEXTO = 200
+/** O tempo da última peça do desenho assentar, e o do destaque caminhar: os mesmos do CSS. */
+const ASSENTAR = 450
+const CAMINHAR = 450
+/** Sem desenho na cena, o destaque sai logo depois do texto. */
+const DEPOIS_DO_TEXTO = 800
+
+/** Quando o destaque sai: um de cada vez, então só com a última peça do desenho parada. */
+function saidaDoDestaque(etapas: number, movimento: Movimento): number {
+  return etapas === 0 ? DEPOIS_DO_TEXTO : (movimento.atraso ?? 0) + etapas * passoDe(etapas, movimento) + ASSENTAR
+}
 
 type PropsDoNo = {
   animar: boolean
@@ -58,15 +66,16 @@ export function Mapa({
   /** Um item só é o atual, mesmo que a cena tenha vários: os outros ficam marcados de leve. */
   const atual = cenaAtualId === null ? null : (itens.find((i) => i.cenaId === cenaAtualId)?.chave ?? null)
 
-  const temDesenho = aula.cenas.some((c) => c.id === cenaAtualId && c.diagrama[nivel])
+  const etapasAntes = etapasDoDesenho(aula.cenas.find((c) => c.id === cenaAtualId)?.diagrama[nivel])
+  const saida = saidaDoDestaque(etapasAntes, movimento)
   // Duas etapas a cada cena: o destaque caminha, e depois o que é novo brota.
   const { etapa, direto } = useConstrucao(`${cenaAtualId} ${nivel}`, 2, {
     ...movimento,
-    atraso: movimento.atraso === undefined ? 0 : temDesenho ? DEPOIS_DO_DESENHO : DEPOIS_DO_TEXTO,
+    ...(movimento.atraso === undefined ? {} : { atraso: saida - CAMINHAR, ate: saida + CAMINHAR }),
   })
   const espera = cenaAtualId !== null && etapa < 2
   // Depois do desenho sobra pouco: quem chega por último não passa dos 4 s da cena.
-  const noTempo = (ms: number) => Math.min(ms, cenaAtualId === null ? 1600 : 200)
+  const noTempo = (ms: number) => Math.min(ms, cenaAtualId === null ? 1600 : 150)
   const [onde, setOnde] = useState({ item: atual, cena: cenaAtualId })
   if (etapa >= 1 && (onde.item !== atual || onde.cena !== cenaAtualId)) setOnde({ item: atual, cena: cenaAtualId })
 
