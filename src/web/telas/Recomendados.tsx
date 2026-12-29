@@ -21,6 +21,8 @@ type Assunto = { chave: string; nome: string; estudado: Guardado }
 function assuntosDe(estudados: Guardado[]): Assunto[] {
   const vistos = new Map<string, Assunto>()
   for (const estudado of estudados) {
+    // Aula em que não se achou assunto (um clipe, por exemplo) não recomenda nada.
+    if (estudado.aula.cenas.length === 0) continue
     const nome = (estudado.aula.mapa.raiz.trim() || estudado.legenda.titulo.trim()).slice(0, 300)
     const chave = radicais(nome) || nome.toLowerCase()
     if (!chave || vistos.has(chave) || avisoInteiro(nome) || pedeMetodo(nome)) continue

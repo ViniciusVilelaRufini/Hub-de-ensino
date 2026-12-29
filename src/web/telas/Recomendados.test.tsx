@@ -70,6 +70,13 @@ describe('Recomendados', () => {
     expect(document.title).toBe('Recomendados · Hub de ensino')
   })
 
+  it('aula sem cenas não vira assunto nem gasta busca', async () => {
+    estudar('a', 'Clipe de música', { aula: { ...aulaParabola, cenas: [], mapa: { ...aulaParabola.mapa, raiz: 'Clipe de música' } } })
+    await abrir()
+    expect(blocos()).not.toContain('Clipe de música')
+    expect(buscas).toEqual([])
+  })
+
   it('sem vídeo estudado explica, leva ao Início e não busca', async () => {
     await abrir()
     expect(screen.getByText(/Estude um vídeo/)).toBeTruthy()

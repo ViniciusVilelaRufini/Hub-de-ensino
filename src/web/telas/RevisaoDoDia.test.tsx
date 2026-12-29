@@ -75,6 +75,18 @@ describe('Revisão do dia', () => {
     expect(pedir).not.toHaveBeenCalled()
   })
 
+  it('no seletor de tema, espaço, 1 e 2 são dele e não mexem no cartão', () => {
+    estudado()
+    incluir()
+    abrir()
+    const tema = screen.getByRole('combobox', { name: 'Tema' })
+    expect(fireEvent.keyDown(tema, { key: ' ', code: 'Space' })).toBe(true)
+    expect(botao(/Virar o cartão/)).toBeTruthy()
+    fireEvent.click(botao(/Virar o cartão/))
+    fireEvent.keyDown(tema, { key: '1', code: 'Digit1' })
+    expect(botao(/Lembrei/)).toBeTruthy()
+  })
+
   it('tudo pelo teclado, com os atalhos escritos na tela; ao terminar, o total revisado', () => {
     estudado()
     incluir()

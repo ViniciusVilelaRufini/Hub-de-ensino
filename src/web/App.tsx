@@ -3,6 +3,7 @@ import { videoPronto } from '../shared/aulaPronta'
 import { lerConexoes } from './api'
 import { guardados } from './guardados'
 import { AULA_NOVA, AvisoDeGeracao } from './partes/AvisoDeGeracao'
+import { SeletorDeTema } from './partes/SeletorDeTema'
 import { aulaEmMemoria, cancelar, esquecerTranscricoes, lerPreparo } from './preparo'
 import { interceptarLinks, navegar, useEndereco } from './rota'
 import { Assistir } from './telas/Assistir'
@@ -124,6 +125,7 @@ export function App() {
       <main className="nao-encontrada">
         <h1>Página não encontrada</h1>
         <a href="/">Ir para o início</a>
+        <SeletorDeTema />
       </main>
     )
   }

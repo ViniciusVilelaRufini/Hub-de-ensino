@@ -125,7 +125,7 @@ describe('o controle está em todas as telas', () => {
     window.history.replaceState(null, '', endereco)
     render(<App />)
     const controle = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tema' })
-    expect([...controle.options].map((o) => o.text)).toEqual(['Sistema', 'Claro', 'Escuro'])
+    expect([...controle.options].map((o) => o.text)).toEqual(['Tema: sistema', 'Tema: claro', 'Tema: escuro'])
     await act(async () => void fireEvent.change(controle, { target: { value: 'escuro' } }))
     expect(localStorage.getItem('hub:tema')).toBe('escuro')
     expect(html().dataset.tema).toBe('escuro')

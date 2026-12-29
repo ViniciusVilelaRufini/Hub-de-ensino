@@ -5,7 +5,7 @@ As que mudam algo para quem usa vêm primeiro. O custo é o que acontece se a de
 ## Que afetam o uso
 
 - **Entrar com ChatGPT** foi incluído porque os documentos oficiais permitem em aplicativos locais. Nunca foi testado com conta real.
-- **Botão do ChatGPT só com texto** até haver autorização para baixar o logo oficial. Sem escolha de modelo e sem lista de contas já usadas.
+- **Botão do ChatGPT** usa o logo oficial, baixado do site da OpenAI com autorização. Sem escolha de modelo e sem lista de contas já usadas.
 - **Linha fixa com 192 e 188** nas telas de pergunta e pesquisa, porque reconhecer frases nunca pega tudo. Custo: uma linha a mais na tela.
 - **Temas reaproveitados** só dentro da mesma área e com um resumo curto; gráfico, conta e trecho nunca são reaproveitados. Custo: um pouco mais de gasto por aula.
 - **DOAJ** entrou como segunda base de artigos, porque o OpenAlex sem chave recusa pedidos com frequência.
@@ -29,4 +29,11 @@ As que mudam algo para quem usa vêm primeiro. O custo é o que acontece se a de
 - Ler a legenda não tem tempo limite; dá para cancelar.
 - Uma linha solta como "3:16 ..." em uma transcrição colada liga o modo com tempos.
 - O detector ainda mostra avisos desnecessários em algumas frases, como "vou me jogar na piscina".
-- Nunca testado com IA real: perguntas pagas, "Entender este artigo", OpenAI e o plano do ChatGPT.
+- Nunca testado com IA real: "Entender este artigo", OpenAI e o plano do ChatGPT.
+
+## Acrescentado em 29/12/2026
+
+- **Modo escuro** começa em "Tema: sistema". No tema claro, algumas bordas suaves do desenho original têm contraste baixo; ficaram como estavam.
+- **Recomendados** usa o assunto central do mapa de cada aula e a busca gratuita do YouTube, sem IA. Busca três assuntos por vez, porque o limite é de 100 buscas por dia. Reiniciar o hub esquece as buscas guardadas.
+- **"Além do vídeo:"** marca, nas respostas, o que a IA acrescentou por conta própria. Essa parte pode vir sem fonte.
+- **Perguntas pagas à IA** foram testadas com o Claude: três, por US$ 0,29. Continuam sem teste real: "Entender este artigo", OpenAI, o plano do ChatGPT e a busca do YouTube com chave.

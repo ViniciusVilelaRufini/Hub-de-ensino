@@ -44,6 +44,7 @@ export function Assistir({ videoId, busca, Player: Tocador = Player }: { videoId
     <main className="nao-encontrada">
       <h1>Este vídeo ainda não tem aula</h1>
       <a href="/">Voltar ao início</a>
+      <SeletorDeTema />
     </main>
   )
 }

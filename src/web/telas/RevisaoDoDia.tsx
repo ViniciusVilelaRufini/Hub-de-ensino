@@ -55,6 +55,8 @@ export function RevisaoDoDia() {
   const teclas = useRef((_: KeyboardEvent) => {})
   teclas.current = (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !atual) return
+    // Na lista do tema, as teclas são dela.
+    if (e.target instanceof Element && e.target.closest('select')) return
     if (e.key === '1') responderAtual(true)
     else if (e.key === '2') responderAtual(false)
     else if (e.code === 'Space') {

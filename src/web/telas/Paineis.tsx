@@ -62,6 +62,7 @@ export function JanelaDosPaineis({ videoId }: { videoId: string }) {
       <main className="nao-encontrada">
         <h1>Este vídeo ainda não tem aula</h1>
         <a href="/">Voltar ao início</a>
+        <SeletorDeTema />
       </main>
     )
 

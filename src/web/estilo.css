@@ -24,6 +24,7 @@
   /* Bordas dos cartões e dos controles. */
   --contorno: var(--tinta);
   --borda-de-controle: var(--linha);
+  --trilho: var(--linha);
   --borda-forte: #6a6e74;
   /* Ligações e partes que ainda esperam nos diagramas. */
   --traco: #8e9297;
@@ -69,6 +70,7 @@
   --cinza: #b9b5ad;
   --contorno: #8b877d;
   --borda-de-controle: #7c786f;
+  --trilho: #7c786f;
   --borda-forte: #8b877d;
   --traco: #8d9095;
   --campo: #171614;
@@ -228,8 +230,8 @@ button:disabled { cursor: default; opacity: 0.5; }
 .tocar svg { width: 20px; height: 20px; fill: currentColor; }
 .barra-de-tempo { flex: 1; min-width: 0; }
 .barra-de-tempo input { display: block; width: 100%; height: 24px; margin: 0; appearance: none; background: transparent; cursor: pointer; }
-.barra-de-tempo input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--azul) var(--progresso), var(--linha) var(--progresso)); }
-.barra-de-tempo input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--linha); }
+.barra-de-tempo input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--azul) var(--progresso), var(--trilho) var(--progresso)); }
+.barra-de-tempo input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--trilho); }
 .barra-de-tempo input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--azul); }
 .barra-de-tempo input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -5px; border: 2px solid var(--cartao); border-radius: 50%; background: var(--tinta); }
 .marcadores { position: relative; height: 30px; margin: 0 8px; }

@@ -67,6 +67,7 @@ const BORDAS: [string, string[]][] = [
 /** No claro, estas continuam como no design (abaixo de 3:1); no escuro, têm de passar. */
 const BORDAS_DO_ESCURO: [string, string[]][] = [
   ['borda-de-controle', ['fundo', 'cartao']],
+  ['trilho', ['cartao']],
   ['traco', ['fundo', 'cartao']],
   ['borda-forte', ['cartao']],
   ['borda-do-chatgpt', ['cartao', 'fundo']],
