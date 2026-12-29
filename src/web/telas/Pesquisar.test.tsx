@@ -51,7 +51,6 @@ function abrir(endereco: string) {
 }
 const onde = () => window.location.pathname + window.location.search
 const parte = (nome: string) => within(screen.getByRole('region', { name: nome }))
-const fora = () => screen.getByRole('link', { name: 'Buscar no YouTube' })
 
 describe('o campo do início', () => {
   const enviar = (texto: string) => {
@@ -99,13 +98,11 @@ describe('Pesquisar', () => {
     ['limite', /limite de buscas de hoje/],
     ['chave-recusada', /recusou a chave/],
     ['indisponivel', /Não deu para buscar/],
-  ])('%s: explica e oferece buscar no próprio YouTube; o hub continua', async (erro, texto) => {
+  ])('%s: explica, sem mandar ao YouTube; o hub continua', async (erro, texto) => {
     rotas['/api/pesquisa/videos'] = () => json({ ok: false, erro })
     abrir('/pesquisar?q=funções e gráficos')
     expect(await screen.findByText(texto)).toBeTruthy()
-    expect(fora().getAttribute('href')).toBe('https://www.youtube.com/results?search_query=fun%C3%A7%C3%B5es%20e%20gr%C3%A1ficos')
-    expect(fora().getAttribute('target')).toBe('_blank')
-    expect(fora().getAttribute('rel')).toBe('noopener noreferrer')
+    expect(document.querySelector('main a[href*="youtube.com"]')).toBeNull()
     expect(parte('No seu hub').getByText(tema.titulo)).toBeTruthy()
   })
 
@@ -118,7 +115,6 @@ describe('Pesquisar', () => {
     expect(parte('Vídeos').getByText('Buscando vídeos…')).toBeTruthy()
     await act(async () => soltar(json({ ok: true, valor: [] })))
     expect(await screen.findByText('Nenhum vídeo encontrado.')).toBeTruthy()
-    expect(fora()).toBeTruthy()
   })
 
   it('a falha dos artigos não afeta o hub nem os vídeos', async () => {

@@ -13,7 +13,7 @@ import { LinhaDeAjuda } from '../partes/LinhaDeAjuda'
 import { NoSeuHub } from '../partes/NoSeuHub'
 import { Andamento, AvisoDeEmergencia, usePergunta } from '../partes/Resposta'
 import { Secao, useParte } from '../partes/Parte'
-import { BuscarNoYouTube, CartaoDoAchado, FALHA_DOS_VIDEOS, type ErroDeVideo, type Video } from '../partes/VideoAchado'
+import { CartaoDoAchado, FALHA_DOS_VIDEOS, type ErroDeVideo, type Video } from '../partes/VideoAchado'
 import type { Guardado } from '../guardados'
 import { navegar } from '../rota'
 import { enderecoDePreparo } from './comecar'
@@ -66,7 +66,6 @@ function Videos({ q, vez, escolhas }: { q: string; vez: number; escolhas: Escolh
           ))}
         </ul>
       )}
-      <BuscarNoYouTube q={q} />
     </Secao>
   )
 }

@@ -1,4 +1,4 @@
-// Um vídeo do YouTube que ainda não foi estudado: o cartão, o link de busca e as falhas da busca.
+// Um vídeo do YouTube que ainda não foi estudado: o cartão e as falhas da busca.
 // Tudo que vem do YouTube é texto de fora: aparece só como texto.
 import type { ReactNode } from 'react'
 import type { Guardado } from '../guardados'
@@ -42,18 +42,5 @@ export function CartaoDoAchado({ video: v, nivel, momento }: { video: Video; niv
         </div>
       </div>
     </li>
-  )
-}
-
-export function BuscarNoYouTube({ q }: { q: string }) {
-  return (
-    <a
-      className="botao-leve buscar-fora"
-      href={`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      Buscar no YouTube
-    </a>
   )
 }

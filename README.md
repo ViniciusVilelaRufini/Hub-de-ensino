@@ -142,7 +142,7 @@ Se usou o login do Claude, rode `& "$env:USERPROFILE\bin\ant.exe" auth logout`.
 - A IA pode errar. Confira o que for importante nas fontes. Nada aqui substitui médico, advogado ou professor.
 - Se alguém estiver em perigo, ligue **192** (SAMU). Para conversar, **188** (CVV). O hub mostra esses números quando percebe certas palavras, mas ele pode não perceber.
 - Só funciona com vídeos do YouTube que permitem aparecer em outros sites.
-- Com uma IA de verdade, até agora só a preparação de aulas foi comprovada. As perguntas pagas e o **Entender este artigo** ainda não foram.
+- Com o Claude, a preparação de aulas e as perguntas pagas já foram testadas de verdade. O **Entender este artigo** ainda não.
 - A entrada com o plano do ChatGPT e o uso com a OpenAI ainda não foram testados com uma conta de verdade.
 - "Usar outra conta" no ChatGPT sempre começa uma entrada nova; não há lista das contas já usadas.
 - Não dá para escolher o modelo de IA.

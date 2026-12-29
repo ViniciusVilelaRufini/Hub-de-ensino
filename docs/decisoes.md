@@ -36,4 +36,4 @@ As que mudam algo para quem usa vêm primeiro. O custo é o que acontece se a de
 - **Modo escuro** começa em "Tema: sistema". No tema claro, algumas bordas suaves do desenho original têm contraste baixo; ficaram como estavam.
 - **Recomendados** usa o assunto central do mapa de cada aula e a busca gratuita do YouTube, sem IA. Busca três assuntos por vez, porque o limite é de 100 buscas por dia. Reiniciar o hub esquece as buscas guardadas.
 - **"Além do vídeo:"** marca, nas respostas, o que a IA acrescentou por conta própria. Essa parte pode vir sem fonte.
-- **Perguntas pagas à IA** foram testadas com o Claude: três, por US$ 0,29. Continuam sem teste real: "Entender este artigo", OpenAI, o plano do ChatGPT e a busca do YouTube com chave.
+- **Perguntas pagas à IA** foram testadas com o Claude: três, por US$ 0,29. Continuam sem teste real: "Entender este artigo", OpenAI e o plano do ChatGPT. A busca do YouTube com chave já funcionou de verdade.
