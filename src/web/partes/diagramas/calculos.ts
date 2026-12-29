@@ -25,7 +25,9 @@ function todasAsRaizes(d: DiagramaFuncao): number[] {
   if (forma === 'linear') return reta(a, b)
   if (forma === 'quadratica') {
     if (a === 0) return reta(b, c)
-    const delta = b * b - 4 * a * c
+    // Quando a curva só encosta no eixo, a conta em binário pode dar um pouco abaixo de zero.
+    const [b2, q] = [b * b, 4 * a * c]
+    const delta = Math.abs(b2 - q) <= 1e-9 * Math.max(b2, Math.abs(q)) ? 0 : b2 - q
     if (delta < 0) return []
     return [(-b - Math.sqrt(delta)) / (2 * a), (-b + Math.sqrt(delta)) / (2 * a)]
   }
@@ -99,18 +101,32 @@ export function raizes(d: DiagramaFuncao): number[] {
 }
 
 export function numero(n: number, casas = 2): string {
-  return n.toLocaleString('pt-BR', { maximumFractionDigits: casas }).replace('-', '−')
+  return n.toLocaleString('pt-BR', { maximumFractionDigits: casas }).replace(/^-(?=0$)/, '').replace('-', '−')
 }
 
-export function formula({ forma, a, b, c }: DiagramaFuncao): string {
-  const vezes = (k: number, resto: string) =>
-    k === 0 ? '' : `${k === 1 ? '' : k === -1 ? '−' : numero(k)}${resto}`
-  const x = (k: number) => `${k === 1 ? '' : k === -1 ? '−' : numero(k)}x`
+/** Quantas casas mostram um passo por inteiro: 0,002 pede três. */
+export const casasDoPasso = (passo: number) => (passo > 0 && Number.isFinite(passo) ? Math.min(12, Math.max(2, Math.ceil(-Math.log10(passo) - 1e-9))) : 2)
+
+export type Casas = Record<'a' | 'b' | 'c', number>
+/** As casas de cada número da fórmula: as do passo do controle, ou mais se o da aula for menor ainda. */
+export function casasDaFormula(d: DiagramaFuncao): Casas {
+  const casas: Casas = { a: 2, b: 2, c: 2 }
+  for (const { letra, passo } of controlesDaFuncao(d)) {
+    const n = Math.abs(d[letra])
+    casas[letra] = Math.max(casasDoPasso(passo), n > 0 && n < 0.1 ? casasDoPasso(n / 100) : 2)
+  }
+  return casas
+}
+
+export function formula({ forma, a, b, c }: DiagramaFuncao, casas: Casas = { a: 2, b: 2, c: 2 }): string {
+  const vezes = (k: number, resto: string, quantas = casas.a) =>
+    k === 0 ? '' : `${k === 1 ? '' : k === -1 ? '−' : numero(k, quantas)}${resto}`
+  const x = (k: number) => `${k === 1 ? '' : k === -1 ? '−' : numero(k, casas.b)}x`
   const termos = {
-    linear: [vezes(a, 'x'), b ? numero(b) : ''],
-    quadratica: [vezes(a, 'x²'), vezes(b, 'x'), c ? numero(c) : ''],
-    seno: [vezes(a, a === 1 || a === -1 ? `sen(${x(b)})` : `·sen(${x(b)})`), c ? numero(c) : ''],
-    exponencial: [vezes(a, a === 1 || a === -1 ? `e^(${x(b)})` : `·e^(${x(b)})`), c ? numero(c) : ''],
+    linear: [vezes(a, 'x'), b ? numero(b, casas.b) : ''],
+    quadratica: [vezes(a, 'x²'), vezes(b, 'x', casas.b), c ? numero(c, casas.c) : ''],
+    seno: [vezes(a, a === 1 || a === -1 ? `sen(${x(b)})` : `·sen(${x(b)})`), c ? numero(c, casas.c) : ''],
+    exponencial: [vezes(a, a === 1 || a === -1 ? `e^(${x(b)})` : `·e^(${x(b)})`), c ? numero(c, casas.c) : ''],
   }[forma]
   const soma = termos
     .filter(Boolean)

@@ -1,5 +1,5 @@
 // Praticar: exercícios curtos com o material da aula, um por vez, com resposta na hora. Sem IA.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useMovimentoReduzido } from '../construcao'
 import { Agrupar } from './Agrupar'
 import { Ligar } from './Ligar'
@@ -8,13 +8,21 @@ import type { Conferido, Veredito } from './mexer'
 import type { Exercicio } from './montar'
 
 const titulo = (e: Exercicio) =>
-  e.tipo === 'agrupar' ? 'Separe em grupos' : e.tipo === 'ligar' ? 'Ligue a palavra ao significado' : e.ciclo ? 'Ponha o ciclo em ordem' : 'Ponha em ordem'
+  e.tipo === 'agrupar' ? 'Separe em grupos' : e.tipo === 'ligar' ? 'Ligue a palavra ao significado' : e.ciclo ? 'Ponha o ciclo em ordem' : e.quando ? 'Ponha em ordem' : 'Ponha na ordem da aula'
 const dica = (e: Exercicio) =>
-  e.tipo === 'agrupar'
-    ? 'Arraste cada peça, ou toque nela e depois no grupo.'
-    : e.tipo === 'ligar'
-      ? 'Puxe um traço de um lado ao outro, ou toque nos dois.'
-      : `Arraste cada peça, ou toque nela e depois no lugar.${e.ciclo ? ' Pode começar por qualquer etapa.' : ''}`
+  e.tipo === 'agrupar' ? (
+    'Arraste cada peça, ou toque nela e depois no grupo.'
+  ) : e.tipo === 'ligar' ? (
+    'Puxe um traço de um lado ao outro, ou toque nos dois.'
+  ) : (
+    <>
+      Arraste cada peça<span className="so-no-toque"> pelos três riscos</span>, ou toque nela e depois no lugar.
+      {e.ciclo && ' Pode começar por qualquer etapa.'}
+    </>
+  )
+
+/** Quem clica duas vezes em Conferir ainda não viu a resposta. */
+const RESPIRO_MS = 400
 
 /** O traço de progresso: a parte feita é riscada por cima da pontilhada. */
 function Progresso({ feitos, total, nome }: { feitos: number; total: number; nome: string }) {
@@ -97,6 +105,9 @@ export function Praticar({ exercicios, aoResponder, aoVerCena, children }: Props
   const [conferido, setConferido] = useState<Conferido>(null)
   const [acertos, setAcertos] = useState({ primeira: 0, segunda: 0 })
   const cabeca = useRef<HTMLHeadingElement>(null)
+  // Os dois níveis podem estar na página, um deles escondido.
+  const idDoTitulo = useId()
+  const respirando = useRef(false)
   useEffect(() => {
     cabeca.current?.focus({ preventScroll: true })
     // Depois de um exercício comprido, o seguinte começa do alto.
@@ -116,12 +127,15 @@ export function Praticar({ exercicios, aoResponder, aoVerCena, children }: Props
     if (!veredito || conferido) return
     const { certo } = veredito
     setConferido(certo ? 'certo' : 'errado')
+    respirando.current = true
+    setTimeout(() => (respirando.current = false), RESPIRO_MS)
     aoResponder(exercicio.id, certo)
     if (certo) setAcertos((a) => (denovo ? { ...a, segunda: a.segunda + 1 } : { ...a, primeira: a.primeira + 1 }))
     // Quem errou vê de novo no fim, uma vez.
     else if (!denovo) setFila([...fila, { exercicio, denovo: true }])
   }
-  const continuar = () => {
+  const continuar = (e: MouseEvent) => {
+    if (e.detail > 1 || respirando.current) return
     setVez(vez + 1)
     setConferido(null)
     setVeredito(null)
@@ -135,14 +149,14 @@ export function Praticar({ exercicios, aoResponder, aoVerCena, children }: Props
   const comum = { conferido, aoMudar: setVeredito }
 
   return (
-    <section className="praticar" aria-labelledby="titulo-do-exercicio">
+    <section className="praticar" aria-labelledby={idDoTitulo}>
       <div className="praticar-topo">
         <p>{conta}</p>
         <Progresso feitos={feitos} total={total} nome="Exercícios feitos" />
       </div>
       <div className="exercicio" key={vez}>
         <header>
-          <h2 id="titulo-do-exercicio" ref={cabeca} tabIndex={-1}>
+          <h2 id={idDoTitulo} ref={cabeca} tabIndex={-1}>
             {titulo(exercicio)}
           </h2>
           <p className="exercicio-assunto">{exercicio.assunto}</p>
@@ -187,7 +201,7 @@ export function Praticar({ exercicios, aoResponder, aoVerCena, children }: Props
             </button>
           )}
           {/* O mesmo botão nas duas horas: o foco não se perde, e Enter segue adiante. */}
-          <button type="button" className="principal" disabled={!veredito} onClick={conferido ? continuar : conferir}>
+          <button type="button" className="principal" disabled={!veredito} onClick={conferido ? continuar : conferir} onKeyDown={(e) => e.repeat && e.preventDefault()}>
             {conferido ? 'Continuar' : 'Conferir'}
           </button>
         </div>

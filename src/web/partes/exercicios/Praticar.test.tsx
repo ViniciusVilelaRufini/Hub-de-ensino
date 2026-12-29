@@ -32,6 +32,12 @@ function abrir(...exercicios: Exercicio[]) {
 type Usuario = ReturnType<typeof userEvent.setup>
 const botao = (nome: string | RegExp) => screen.getByRole('button', { name: nome })
 const conferir = () => botao('Conferir') as HTMLButtonElement
+/** Continuar só vale um pouco depois de conferir. */
+const respirar = () => act(() => new Promise<void>((pronto) => setTimeout(pronto, 430)))
+const seguir = async () => {
+  await respirar()
+  fireEvent.click(botao('Continuar'), { detail: 1 })
+}
 const focar = (nome: string | RegExp) => act(() => botao(nome).focus())
 const ordem = () => within(screen.getByRole('list', { name: 'Sua ordem' })).getAllByRole('button').map((b) => b.querySelector('.peca-texto')!.textContent)
 
@@ -66,6 +72,7 @@ describe('resolver só com o teclado', () => {
     expect(screen.getByRole('status').textContent).toContain('Isso mesmo')
     expect(aoResponder).toHaveBeenCalledExactlyOnceWith('o', true)
     // O foco fica no mesmo botão, que agora continua.
+    await respirar()
     await usuario.keyboard('{Enter}')
     expect(screen.getByRole('heading', { name: 'Você acertou 1 de 1' })).toBe(document.activeElement)
   })
@@ -167,13 +174,13 @@ describe('retorno', () => {
       await usuario.click(botao(/^comer/))
       await usuario.click(botao(/^misturar/))
       await usuario.click(conferir())
-      await usuario.click(botao('Continuar'))
+      await seguir()
     }
     await errar()
     await usuario.click(botao(/^sobe/))
     await usuario.click(botao(/^chove/))
     await usuario.click(conferir())
-    await usuario.click(botao('Continuar'))
+    await seguir()
     expect(screen.getByText('De novo: 1 de 1')).toBeTruthy()
     await errar()
     expect(screen.getByRole('heading', { name: 'Você acertou 1 de 2' })).toBeTruthy()
@@ -208,7 +215,7 @@ describe('o fim', () => {
     const { usuario, container } = abrir(ORDENAR)
     await resolverOrdem(usuario)
     await usuario.click(conferir())
-    await usuario.click(botao('Continuar'))
+    await seguir()
     expect(container.querySelector('.festa.andando')).toBeTruthy()
     await usuario.keyboard('a')
     expect(container.querySelector('.festa.andando')).toBeNull()
@@ -218,30 +225,31 @@ describe('o fim', () => {
     const { usuario, container } = abrir(ORDENAR)
     await resolverOrdem(usuario)
     await usuario.click(conferir())
-    await usuario.click(botao('Continuar'))
+    await seguir()
     expect(container.querySelector('.festa.andando')).toBeNull()
   })
 })
+
+// O jsdom não tem PointerEvent completo; o MouseEvent leva as coordenadas.
+const enviar = (alvo: Element, tipo: string, x: number, y: number, { dedo = 1, pointerType = 'mouse' } = {}) => {
+  const e = new MouseEvent(tipo, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 })
+  for (const [nome, value] of Object.entries({ pointerId: dedo, isPrimary: dedo === 1, pointerType })) Object.defineProperty(e, nome, { value })
+  fireEvent(alvo, e)
+}
 
 describe('arrastar', () => {
   /** O jsdom não mede nada: cada peça da lista tem 50 px, uma embaixo da outra. */
   beforeEach(() => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const { lugar, lado } = (this as HTMLElement).dataset
+      // Os grupos ficam lado a lado, a partir de x = 0, 300, 600; os significados, em x = 400.
+      if (lugar !== undefined) return new DOMRect(Number(lugar) * 300, 0, 290, 900)
       const linha = this.closest('li')
       const i = linha ? [...linha.parentElement!.children].indexOf(linha) : 0
-      return new DOMRect(0, 200 + i * 60, 300, 50)
+      return new DOMRect(lado === 'significado' ? 400 : 0, 200 + i * 60, 200, 50)
     })
   })
   afterEach(() => vi.restoreAllMocks())
-  const ponteiro = { pointerId: 1, isPrimary: true, button: 0 }
-  // O jsdom não tem PointerEvent completo; o MouseEvent leva as coordenadas.
-  const enviar = (alvo: Element, tipo: string, x: number, y: number) => {
-    const e = new MouseEvent(tipo, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 })
-    Object.assign(e, { pointerId: ponteiro.pointerId })
-    Object.defineProperty(e, 'isPrimary', { value: true })
-    fireEvent(alvo, e)
-  }
-
   it('a peça vai para onde foi solta, e o clique que vem depois não a levanta', () => {
     abrir(ORDENAR)
     const comer = botao(/^comer/)
@@ -262,5 +270,126 @@ describe('arrastar', () => {
     enviar(comer, 'pointercancel', 50, 345)
     expect(ordem()).toEqual(['comer', 'misturar', 'assar'])
     expect(conferir().disabled).toBe(true)
+  })
+
+  it('um segundo dedo não solta nem move a peça do primeiro', () => {
+    abrir(AGRUPAR)
+    enviar(botao(/^pacu/), 'pointerdown', 50, 225)
+    enviar(botao(/^pacu/), 'pointermove', 350, 225)
+    enviar(botao(/^pato/), 'pointerdown', 650, 300, { dedo: 2 })
+    enviar(botao(/^pato/), 'pointermove', 660, 340, { dedo: 2 })
+    enviar(botao(/^pacu/), 'pointermove', 650, 300, { dedo: 2 })
+    enviar(botao(/^pato/), 'pointerup', 650, 300, { dedo: 2 })
+    enviar(botao(/^pacu/), 'pointercancel', 650, 300, { dedo: 2 })
+    expect(botao(/^pacu/).className).toContain('na-mao')
+    enviar(botao(/^pacu/), 'pointerup', 650, 225)
+    expect(within(screen.getByRole('group', { name: 'Peixes' })).getByText('pacu')).toBeTruthy()
+    expect(within(screen.getByRole('group', { name: 'Peças soltas' })).getByText('pato')).toBeTruthy()
+  })
+
+  it.each(['pointercancel', 'lostpointercapture'])('%s não deixa marcas, e o toque seguinte não liga nada', (fim) => {
+    const { container, unmount } = abrir(AGRUPAR)
+    enviar(botao(/^pacu/), 'pointerdown', 50, 225)
+    enviar(botao(/^pacu/), 'pointermove', 350, 225)
+    expect(container.querySelector('.por-cima')).toBeTruthy()
+    enviar(botao(/^pacu/), fim, 350, 225)
+    expect(container.querySelector('.por-cima, .na-mao, .vaga')).toBeNull()
+    unmount()
+
+    const outra = abrir(LIGAR)
+    enviar(botao('um'), 'pointerdown', 50, 225)
+    enviar(botao('um'), 'pointermove', 450, 225)
+    expect(outra.container.querySelector('.mira')).toBeTruthy()
+    enviar(botao('um'), fim, 450, 225)
+    expect(outra.container.querySelector('.levantada, .mira')).toBeNull()
+    fireEvent.click(botao('número 4'), { detail: 1 })
+    expect(outra.container.querySelector('.presa')).toBeNull()
+  })
+
+  it('no toque, a lista de ordenar se arrasta pelos riscos; no resto da peça o dedo rola a página', () => {
+    abrir(ORDENAR)
+    const comer = botao(/^comer/)
+    const dedo = { pointerType: 'touch' }
+    enviar(comer.querySelector('.peca-texto')!, 'pointerdown', 50, 225, dedo)
+    enviar(comer, 'pointermove', 50, 345, dedo)
+    expect(comer.className).not.toContain('na-mao')
+    enviar(comer, 'pointercancel', 50, 345, dedo)
+    enviar(comer.querySelector('.pega')!, 'pointerdown', 50, 225, dedo)
+    enviar(comer, 'pointermove', 50, 345, dedo)
+    enviar(comer, 'pointerup', 50, 345, dedo)
+    expect(ordem()).toEqual(['misturar', 'assar', 'comer'])
+  })
+
+  it('conferir com uma peça ainda na mão não muda a resposta depois', () => {
+    abrir(ORDENAR)
+    fireEvent.click(botao(/^comer/))
+    fireEvent.click(botao(/^assar/))
+    enviar(botao(/^misturar/), 'pointerdown', 50, 225)
+    enviar(botao(/^misturar/), 'pointermove', 50, 345)
+    fireEvent.click(conferir())
+    enviar(botao(/^misturar/), 'pointerup', 50, 345)
+    expect(ordem()).toEqual(['misturar', 'assar', 'comer'])
+  })
+})
+
+describe('Conferir e Continuar no mesmo botão', () => {
+  const pronto = () => {
+    vi.useFakeTimers()
+    abrir(ORDENAR, AGRUPAR)
+    fireEvent.click(botao(/^comer/))
+    fireEvent.click(botao(/^misturar/))
+  }
+  const noPrimeiro = () => screen.queryByText('Exercício 1 de 2') !== null
+
+  it('o clique duplo confere e não pula a resposta', () => {
+    pronto()
+    fireEvent.click(conferir(), { detail: 1 })
+    act(() => void vi.advanceTimersByTime(450))
+    fireEvent.click(botao('Continuar'), { detail: 2 })
+    expect(noPrimeiro()).toBe(true)
+    fireEvent.click(botao('Continuar'), { detail: 1 })
+    expect(noPrimeiro()).toBe(false)
+  })
+
+  it('logo depois de conferir, Continuar espera; depois, vale', () => {
+    pronto()
+    fireEvent.click(conferir())
+    fireEvent.click(botao('Continuar'))
+    act(() => void vi.advanceTimersByTime(300))
+    fireEvent.click(botao('Continuar'))
+    expect(noPrimeiro()).toBe(true)
+    act(() => void vi.advanceTimersByTime(150))
+    fireEvent.click(botao('Continuar'))
+    expect(noPrimeiro()).toBe(false)
+  })
+
+  it('segurar Enter não continua', () => {
+    pronto()
+    fireEvent.click(conferir())
+    act(() => void vi.advanceTimersByTime(1000))
+    expect(fireEvent.keyDown(botao('Continuar'), { key: 'Enter', repeat: true })).toBe(false)
+    expect(fireEvent.keyDown(botao('Continuar'), { key: 'Enter' })).toBe(true)
+  })
+})
+
+describe('textos', () => {
+  it('depois de corrigido, ligar diz o par certo e que era outro', () => {
+    abrir(LIGAR)
+    for (const [t, s] of [['um', 'número 2'], ['dois', 'número 1'], ['três', 'número 3'], ['quatro', 'número 4']] as const) {
+      fireEvent.click(botao(new RegExp(`^${t}`)), { detail: 1 })
+      fireEvent.click(botao(new RegExp(`^${s}`)), { detail: 1 })
+    }
+    fireEvent.click(conferir())
+    expect(botao(/^um,/).getAttribute('aria-label')).toMatch(/ligada a número 1.*era outro par/)
+    expect(botao(/^número 1,/).getAttribute('aria-label')).toMatch(/ligada a um\b/)
+    expect(botao(/^três,/).getAttribute('aria-label')).toBe('três, ligada a número 3')
+  })
+
+  it('nos passos, a ordem pedida é a da aula; com datas ou em ciclo, não precisa dizer', () => {
+    abrir(ORDENAR)
+    expect(screen.getByRole('heading', { name: 'Ponha na ordem da aula' })).toBeTruthy()
+    cleanup()
+    abrir({ ...ORDENAR, quando: ['1', '2', '3'] } as Exercicio)
+    expect(screen.getByRole('heading', { name: 'Ponha em ordem' })).toBeTruthy()
   })
 })

@@ -38,8 +38,10 @@ export function Ligar({ exercicio, conferido, aoMudar }: PropsDeExercicio<De<'li
     )
   }, [ligacoes])
 
+  /** O que está ligado na tela: depois da correção, os pares certos. */
+  const nasLinhas = corrigido ? Object.fromEntries(pares.map((p) => [p.termo, p.significado])) : ligacoes
   const parDe = ({ lado, texto }: Ponta) =>
-    lado === 'termo' ? ligacoes[texto] : Object.keys(ligacoes).find((termo) => ligacoes[termo] === texto)
+    lado === 'termo' ? nasLinhas[texto] : Object.keys(nasLinhas).find((termo) => nasLinhas[termo] === texto)
   const botoes = (lado: Lado) => [...quadro.current!.querySelectorAll<HTMLElement>(`[data-lado="${lado}"]`)]
   const focar = (p: Ponta) => botoes(p.lado).find((b) => b.dataset.id === chave(p))?.focus()
 
@@ -74,6 +76,10 @@ export function Ligar({ exercicio, conferido, aoMudar }: PropsDeExercicio<De<'li
       setLevantada(null)
       setAlvo(null)
     },
+    cancelou: () => {
+      setLevantada(null)
+      setAlvo(null)
+    },
   })
 
   const tocar = (ponta: Ponta, noTeclado: boolean) => {
@@ -95,7 +101,6 @@ export function Ligar({ exercicio, conferido, aoMudar }: PropsDeExercicio<De<'li
     focar({ lado, texto: opcoes.find((texto) => !parDe({ lado, texto })) ?? opcoes[0]! })
   }
 
-  const nasLinhas = corrigido ? Object.fromEntries(pares.map((p) => [p.termo, p.significado])) : ligacoes
   const ponto = (caixa: DOMRect, p: Ponta) => {
     const r = botoes(p.lado).find((b) => b.dataset.id === chave(p))!.getBoundingClientRect()
     return [(p.lado === 'termo' ? r.right : r.left) - caixa.left, r.top - caixa.top + r.height / 2] as const
@@ -134,8 +139,8 @@ export function Ligar({ exercicio, conferido, aoMudar }: PropsDeExercicio<De<'li
           data-id={chave(ponta)}
           data-lado={lado}
           data-texto={texto}
-          className={`peca ponta ponta-${lado}${daqui ? ' levantada' : ''}${mira ? ' mira' : ''}${par || corrigido ? ' presa' : ''}${estaFora ? ' fora' : ''}${estaFora && !corrigido ? ' balanca' : ''}`}
-          aria-label={par ? `${texto}, ligada a ${par}` : texto}
+          className={`peca ponta ponta-${lado}${daqui ? ' levantada' : ''}${mira ? ' mira' : ''}${par ? ' presa' : ''}${estaFora ? ' fora' : ''}${estaFora && !corrigido ? ' balanca' : ''}`}
+          aria-label={par ? `${texto}, ligada a ${par}${estaFora && corrigido ? ' (era outro par)' : ''}` : texto}
           aria-pressed={daqui}
           aria-disabled={!livre || undefined}
           onClick={(e) => tocar(ponta, e.detail === 0)}

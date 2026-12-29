@@ -6,7 +6,7 @@ import { aulaParabola, aulaRevolucao } from '../../../shared/exemplos'
 import type { Aula, Diagrama } from '../../../shared/tipos'
 import { Paineis } from '../Paineis'
 import { usePaineis } from '../usePaineis'
-import { controlesDaFuncao, mudancas, type DiagramaFuncao } from './calculos'
+import { controlesDaFuncao, mudancas, raizes, type DiagramaFuncao } from './calculos'
 import { DiagramaView } from './DiagramaView'
 
 afterEach(() => {
@@ -190,6 +190,129 @@ describe('explorar a função', () => {
     expect(controlesDaFuncao({ ...FUNCAO, forma: 'linear' }).map((c) => c.letra)).toEqual(['a', 'b'])
     for (const forma of ['linear', 'quadratica', 'seno', 'exponencial'] as const)
       for (const c of controlesDaFuncao({ ...FUNCAO, forma, a: 0, b: 0, c: 0 })) expect(c.limite).toBeGreaterThan(0)
+  })
+})
+
+describe('números da função', () => {
+  it('a curva que só encosta no eixo tem uma raiz, em toda posição dos controles', () => {
+    let toques = 0
+    for (const base of [FUNCAO, { ...FUNCAO, a: 0.5, b: 1, c: 0 }, { ...FUNCAO, a: 0.1, b: 0.2, c: 0.1, xMin: -3, xMax: 3 }, { ...FUNCAO, a: -1, b: 0, c: 4, xMin: -3, xMax: 3 }]) {
+      const [as, bs, cs] = controlesDaFuncao(base).map(({ limite, passo }) =>
+        Array.from({ length: Math.round((2 * limite) / passo) + 1 }, (_, i) => Number((i * passo - limite).toPrecision(12)) || 0),
+      )
+      const inteiro = (n: number) => BigInt(Math.round(n * 1e6))
+      for (const a of as!)
+        for (const b of bs!)
+          for (const c of cs!) {
+            if (!a || inteiro(b) ** 2n !== 4n * inteiro(a) * inteiro(c)) continue
+            toques++
+            const achadas = raizes({ ...base, a, b, c })
+            if (achadas.length !== 1) expect({ a, b, c, achadas }).toBe('uma raiz')
+          }
+    }
+    expect(toques).toBeGreaterThan(50)
+  })
+
+  it('encostar não vira "Não cruza", e quase encostar continua sem raiz', () => {
+    abrir({ ...FUNCAO, a: -1.8, b: -4.8, c: -3.2, xMin: -5, xMax: 5 })
+    expect(screen.getByText('Raiz: x = −1,33')).toBeTruthy()
+    expect(raizes({ ...FUNCAO, a: 1, b: 2, c: 1.001 })).toEqual([])
+  })
+
+  it('com passo pequeno, a fórmula e os controles mostram o número que a curva usa', () => {
+    abrir({ ...FUNCAO, forma: 'exponencial', a: 100, b: 0.05, c: 0, xMin: 0, xMax: 30 })
+    expect(screen.getByText('y = 100·e^(0,05x)')).toBeTruthy()
+    const b = screen.getByRole('slider', { name: 'b' })
+    fireEvent.change(b, { target: { value: '0.046' } })
+    expect(screen.getByText('y = 100·e^(0,046x)')).toBeTruthy()
+    expect(b.getAttribute('aria-valuetext')).toBe('0,046')
+    expect(b.closest('label')!.textContent).toContain('0,046')
+  })
+
+  it('um número pequeno da aula não aparece como zero', () => {
+    abrir({ ...FUNCAO, a: 0.004, b: 0, c: 0, xMin: -100, xMax: 100 })
+    expect(screen.getByText('y = 0,004x²')).toBeTruthy()
+  })
+
+  it('trecho escrito ao contrário desenha o mesmo pedaço, sem parecer mexido', () => {
+    const { rerender, container } = abrir({ ...FUNCAO, xMin: 5, xMax: -1 })
+    rerender(<DiagramaView diagrama={{ ...FUNCAO, xMin: 5, xMax: -1 }} movimento={pronto} />)
+    expect(peca('Voltar ao original')).toHaveProperty('disabled', true)
+    expect(container.querySelector('.fantasma')).toBeNull()
+    expect(screen.getByText('Raízes: x = 1 e x = 3')).toBeTruthy()
+  })
+
+  it('sem trecho para desenhar, avisa em vez de quebrar', () => {
+    const { container } = abrir({ ...FUNCAO, xMin: 2, xMax: 2 })
+    expect(screen.getByText('Não dá para desenhar este gráfico.')).toBeTruthy()
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity/)
+  })
+})
+
+describe('o dedo no gráfico', () => {
+  const enviar = (alvo: Element, tipo: string, x: number, y: number, { dedo = 1, pointerType = 'touch' } = {}) => {
+    const e = new MouseEvent(tipo, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 })
+    for (const [nome, value] of Object.entries({ pointerId: dedo, isPrimary: dedo === 1, pointerType })) Object.defineProperty(e, nome, { value })
+    fireEvent(alvo, e)
+  }
+  const montar = () => {
+    const tela = abrir({ ...FUNCAO, xMin: 0, xMax: 10 })
+    const grafico = tela.container.querySelector('svg.grafico')!
+    vi.spyOn(grafico, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 360, 200))
+    return { ...tela, grafico, x: () => Number((screen.getByRole('slider', { name: 'Ponto na curva' }) as HTMLInputElement).value) }
+  }
+
+  it('rolar a página a partir do gráfico não fixa nem mexe no ponto', () => {
+    const { aoExplorar, grafico, x } = montar()
+    enviar(grafico, 'pointerdown', 100, 100)
+    enviar(grafico, 'pointermove', 102, 110)
+    enviar(grafico, 'pointercancel', 102, 110)
+    expect(aoExplorar).not.toHaveBeenCalled()
+    expect(x()).toBe(8)
+  })
+
+  it('tocar, ou andar de lado, explora', () => {
+    const { aoExplorar, grafico, x } = montar()
+    enviar(grafico, 'pointerdown', 180, 100)
+    expect(aoExplorar).not.toHaveBeenCalled()
+    enviar(grafico, 'pointerup', 180, 100)
+    expect(aoExplorar).toHaveBeenCalledOnce()
+    expect(x()).toBe(5)
+    enviar(grafico, 'pointerdown', 180, 100)
+    enviar(grafico, 'pointermove', 214, 102)
+    expect(x()).toBe(6)
+  })
+
+  it('um segundo dedo não leva nem solta o ponto; perder o ponteiro solta', () => {
+    const { grafico, x } = montar()
+    enviar(grafico, 'pointerdown', 180, 100, { pointerType: 'mouse' })
+    enviar(grafico, 'pointermove', 316, 100, { dedo: 2 })
+    enviar(grafico, 'pointerup', 316, 100, { dedo: 2 })
+    expect(x()).toBe(5)
+    expect(grafico.getAttribute('class')).toContain('pegando')
+    enviar(grafico, 'lostpointercapture', 180, 100, { pointerType: 'mouse' })
+    expect(grafico.getAttribute('class')).not.toContain('pegando')
+  })
+})
+
+describe('as frases', () => {
+  it('na linha do tempo, um fato vem antes do outro, não "leva a" ele', () => {
+    abrir({ tipo: 'linha-do-tempo', eventos: ['1500', '1822', '1889'].map((quando) => ({ quando, oque: `fato de ${quando}` })) })
+    fireEvent.click(peca(/^1822/))
+    expect(nota()).toBe('Vem depois de “1500” e antes de “1889”')
+    fireEvent.click(peca(/^1500/))
+    expect(nota()).toBe('É o começo e vem antes de “1822”')
+    fireEvent.click(peca(/^1889/))
+    expect(nota()).toBe('Vem depois de “1822” e é o fim')
+  })
+
+  it('na conta, só fala do grifo quando há um', () => {
+    const { container } = abrir({ tipo: 'conta', linhas: ['x = 2 + 2', 'x = 4'], resultado: '4' })
+    fireEvent.click(peca('x = 4'))
+    expect(nota()).toContain('O grifo mostra')
+    fireEvent.click(peca('4'))
+    expect(container.querySelector('.mudou')).toBeNull()
+    expect(nota()).not.toContain('grifo')
   })
 })
 

@@ -115,6 +115,51 @@ describe('montarExercicios', () => {
     expect(montarExercicios(aula(cenas, repetido), 'curioso', 1)).toEqual([])
   })
 
+  it('textos que só mudam em acento, pontuação ou maiúscula contam como iguais', () => {
+    const grupos: Diagrama = { tipo: 'classificacao', raiz: 'r', grupos: [{ nome: 'A', exemplos: ['Ovo', 'leite'] }, { nome: 'B', exemplos: ['ovo.', 'pão', 'maçã'] }] }
+    for (const s of SEMENTES) {
+      const [e] = de(montarExercicios(aula([cena('g', grupos)]), 'curioso', s), 'agrupar')
+      expect([...e!.pecas].sort()).toEqual(['leite', 'maçã', 'pão'])
+    }
+    expect(montarExercicios(aula([cena('p', passos('Ligue 192', 'ligue: 192!', 'espere'))]), 'curioso', 1)).toEqual([])
+    expect(montarExercicios(aula([cena('p', passos('Água', 'agua', 'fogo'))]), 'curioso', 1)).toEqual([])
+    // Sinal e vírgula de número mudam o sentido: continuam diferentes.
+    expect(montarExercicios(aula([cena('p', passos('x = −5', 'x = 5', 'x = 1,5', 'x = 15', 'x²', 'x'))]), 'curioso', 1)).toHaveLength(1)
+  })
+
+  it('ligar: nunca junta um termo com o significado que fala dele, nem dois significados quase iguais', () => {
+    const g = (termo: string, significado: string) => ({ termo, significado })
+    const glossario = [
+      g('PCR', 'O coração para de bater.'), g('parada', 'O coracao para de bater'),
+      g('átomo', 'menor parte de um elemento'), g('molécula', 'dois ou mais Atomos unidos'),
+      g('alfa', 'primeira letra'), g('beta', 'segunda letra'),
+    ]
+    const cenas = [cena('a', null, { explicacao: textos('PCR parada átomo molécula alfa beta') })]
+    for (const s of SEMENTES) {
+      const [e] = de(montarExercicios(aula(cenas, glossario), 'curioso', s), 'ligar')
+      const termos = e!.pares.map((p) => p.termo)
+      expect(termos).toHaveLength(4)
+      expect(termos.includes('PCR') && termos.includes('parada')).toBe(false)
+      expect(termos.includes('átomo') && termos.includes('molécula')).toBe(false)
+    }
+    // Só três combinam entre si: sem exercício, em qualquer sorteio.
+    for (const s of SEMENTES) expect(montarExercicios(aula(cenas, glossario.slice(1, 5)), 'curioso', s)).toEqual([])
+  })
+
+  it('a linha do tempo não entrega a ordem no texto: tira a numeração, ou deixa o fato de fora', () => {
+    const tempo = (...oque: string[]): Diagrama => ({ tipo: 'linha-do-tempo', eventos: oque.map((o, i) => ({ quando: `${1700 + i * 50}`, oque: o })) })
+    const montar = (d: Diagrama) => de(montarExercicios(aula([cena('t', d)]), 'curioso', 1), 'ordenar')[0]
+    expect(montar(tempo('1ª: carvão', '2.ª – aço', '3) rádio', '4. redes'))!.certos).toEqual(['carvão', 'aço', 'rádio', 'redes'])
+    expect(montar(tempo('Primeira: carvão', 'Segunda: aço', 'Terceira: rádio'))!.certos).toEqual(['carvão', 'aço', 'rádio'])
+    const semGuerra = montar(tempo('vapor', 'Primeira Guerra', 'rádio', '2ª Guerra', 'redes'))!
+    expect(semGuerra.certos).toEqual(['vapor', 'rádio', 'redes'])
+    expect(semGuerra.quando).toEqual(['1700', '1800', '1900'])
+    expect(montar(tempo('Primeira Guerra', 'Segunda Guerra', 'Guerra Fria'))).toBeUndefined()
+    // Números que são do fato ficam.
+    expect(montar(tempo('13 colônias livres', '2.500 soldados', 'Segunda-feira negra'))!.certos).toEqual(['13 colônias livres', '2.500 soldados', 'Segunda-feira negra'])
+    expect(montar(passos('1. bater', '2. assar', '3. comer'))!.certos).toEqual(['bater', 'assar', 'comer'])
+  })
+
   it('respeita o nível: no Curioso, nada das cenas do Estudante', () => {
     const cenas = [cena('todos', passos('a', 'b', 'c')), cena('so', passos('d', 'e', 'f'), { soEstudante: true })]
     expect(montarExercicios(aula(cenas), 'curioso', 1).map((e) => e.cenaId)).toEqual(['todos'])

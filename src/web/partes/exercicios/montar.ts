@@ -55,7 +55,21 @@ function desarrumar(certos: string[], acaso: Acaso, certo: (ordem: string[]) => 
   return [b!, a!, ...resto]
 }
 
-const igual = (t: string) => t.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR')
+/**
+ * O texto sem o que não muda o sentido: acento, maiúscula e pontuação. Sinal de conta e vírgula de
+ * número ficam. Sinônimos escritos de outro jeito passam: isso só a IA perceberia.
+ */
+function igual(t: string): string {
+  const cru = t.trim().toLocaleLowerCase('pt-BR')
+  const limpo = cru
+    .normalize('NFD')
+    .replace(/\p{Mn}/gu, '')
+    .replace(/(?<!\d)[.,]|[.,](?!\d)|[;:!?…"'“”‘’«»()[\]]/gu, ' ')
+    .replace(/(?<=\p{L})[-–—](?=\p{L})|\s[-–—](?=\s)/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return limpo || cru
+}
 const semRepetir = (textos: string[]) => textos.every((t) => t.trim()) && new Set(textos.map(igual)).size === textos.length
 
 type Ordem = Pick<De<'ordenar'>, 'certos' | 'ciclo'>
@@ -75,10 +89,27 @@ export function foraDaOrdem(ordem: Ordem, feita: string[]): string[] {
   return feita.filter((_, i) => !emB.has(i))
 }
 
+const ORDINAL = '(?:primeir|segund|terceir|quart|quint|sext|sétim|oitav|non|décim)[oa]'
+const NUMERACAO = new RegExp(`^\\s*(?:\\(?\\d+\\s*[.)]?\\s*[ªº°]?|${ORDINAL})(?:[.):]+(?=\\s)|\\s*[–—:-]\\s)\\s*`, 'iu')
+const POSICAO = new RegExp(`^\\s*(?:\\d+\\s*\\.?[ªº°]|${ORDINAL}(?![\\p{L}-]))`, 'iu')
+
+/** Sem a numeração do começo ("1ª: carvão"). Nulo se o próprio fato diz a posição ("Primeira Guerra"). */
+function semPosicao(texto: string): string | null {
+  const resto = texto.replace(NUMERACAO, '')
+  return !resto.trim() || POSICAO.test(resto) ? null : resto
+}
+
 function ordenar(cena: Cena, d: Diagrama, base: Omit<Base, 'pecas'>, acaso: Acaso): De<'ordenar'> | null {
-  const quando = d.tipo === 'linha-do-tempo' ? d.eventos.map((e) => e.quando) : undefined
-  const certos =
-    d.tipo === 'passos' ? d.itens : d.tipo === 'ciclo' ? d.etapas.map((e) => e.nome) : d.tipo === 'linha-do-tempo' ? d.eventos.map((e) => e.oque) : []
+  // O fato que entrega o lugar dele fica de fora; a ordem dos outros continua valendo.
+  const fatos =
+    d.tipo === 'linha-do-tempo'
+      ? d.eventos.flatMap((e) => {
+          const oque = semPosicao(e.oque)
+          return oque === null ? [] : { quando: e.quando, oque }
+        })
+      : null
+  const quando = fatos?.map((e) => e.quando)
+  const certos = fatos?.map((e) => e.oque) ?? (d.tipo === 'passos' ? d.itens.map((t) => semPosicao(t) ?? t) : d.tipo === 'ciclo' ? d.etapas.map((e) => e.nome) : [])
   // Dois fatos na mesma data teriam duas ordens certas.
   if (certos.length < 3 || certos.length > 6 || !semRepetir(certos) || (quando && !semRepetir(quando))) return null
   const ordem: Ordem = d.tipo === 'ciclo' ? { certos, ciclo: true } : { certos }
@@ -108,8 +139,30 @@ function agrupar(cena: Cena, d: Diagrama, base: Omit<Base, 'pecas'>, acaso: Acas
   return { ...base, id: `${cena.id}:agrupar`, assunto: d.raiz, tipo: 'agrupar', grupos: finais, pecas }
 }
 
+type Par = De<'ligar'>['pares'][number]
+
+/** O significado de um fala do outro: o par errado pareceria certo. */
+const seMisturam = (a: Par, b: Par) => {
+  const fala = (significado: string, termo: string) => {
+    const t = igual(termo)
+    // Do começo da palavra em diante, para pegar o plural; os curtos, só inteiros.
+    return ` ${igual(significado)} `.includes(t.length > 3 ? ` ${t}` : ` ${t} `)
+  }
+  return fala(a.significado, b.termo) || fala(b.significado, a.termo)
+}
+
+/** Quatro pares que não se misturam, se houver, qualquer que seja o sorteio. */
+function quatroQueCombinam(pares: Par[], ja: Par[] = []): Par[] | null {
+  if (ja.length === PARES) return ja
+  for (const [i, p] of pares.entries()) {
+    const achados = ja.some((o) => seMisturam(o, p)) ? null : quatroQueCombinam(pares.slice(i + 1), [...ja, p])
+    if (achados) return achados
+  }
+  return null
+}
+
 function ligar(aula: Aula, cenas: Cena[], nivel: Nivel, acaso: Acaso): De<'ligar'>[] {
-  const pares: De<'ligar'>['pares'] = []
+  const pares: Par[] = []
   for (const { termo, significado } of aula.glossario) {
     if (!termo.trim() || !significado.trim()) continue
     if (pares.some((p) => igual(p.termo) === igual(termo) || igual(p.significado) === igual(significado))) continue
@@ -119,9 +172,14 @@ function ligar(aula: Aula, cenas: Cena[], nivel: Nivel, acaso: Acaso): De<'ligar
     )
     if (cena) pares.push({ termo, significado, cenaId: cena.id })
   }
-  const sorteados = embaralhar(pares, acaso)
-  return Array.from({ length: Math.floor(sorteados.length / PARES) }, (_, i) => {
-    const destes = sorteados.slice(i * PARES, (i + 1) * PARES)
+  const quartetos: Par[][] = []
+  let restam = embaralhar(pares, acaso)
+  for (let destes = quatroQueCombinam(restam); destes && quartetos.length < MAXIMO; destes = quatroQueCombinam(restam)) {
+    const usados = destes
+    quartetos.push(usados)
+    restam = restam.filter((p) => !usados.includes(p))
+  }
+  return quartetos.map((destes) => {
     const significados = destes.map((p) => p.significado)
     return {
       id: `ligar:${destes.map((p) => igual(p.termo)).sort().join('|')}`,

@@ -63,6 +63,7 @@ export function Agrupar({ exercicio, conferido, aoMudar }: PropsDeExercicio<De<'
       colocar(id, lugarEm(x, y) ?? ondeEsta(lugares, id))
       setAlvo(null)
     },
+    cancelou: () => setAlvo(null),
   })
 
   const tocar = (id: string, lugar: number) => {

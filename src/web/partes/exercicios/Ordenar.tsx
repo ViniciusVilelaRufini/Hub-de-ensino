@@ -32,7 +32,7 @@ export function Ordenar({ exercicio, conferido, aoMudar }: PropsDeExercicio<De<'
   }
 
   useEffect(() => {
-    aoMudar(mexeu ? { certo: fora.length === 0, resposta: `A ordem certa é: ${certa.join('; ')}.`, cenaId: exercicio.cenaId } : null)
+    aoMudar(mexeu ? { certo: fora.length === 0, resposta: `${ciclo || quando ? 'A ordem certa é' : 'A ordem da aula é'}: ${certa.join('; ')}.`, cenaId: exercicio.cenaId } : null)
   }, [ordem, mexeu])
 
   const colocar = (id: string, para: number) => {

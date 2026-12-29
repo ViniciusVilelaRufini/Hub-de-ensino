@@ -6,7 +6,7 @@ import { Parte, Peca, useQuadro, type Desenho } from './Quadro'
 type De<T extends Diagrama['tipo']> = Extract<Diagrama, { tipo: T }>
 
 /** Numa sequência, a peça se liga à de antes e à de depois; no ciclo, a última se liga à primeira. */
-function emSequencia(nomes: string[], dica: string, volta = false): Desenho['pecas'] {
+function emSequencia(nomes: string[], dica: string, { volta = false, datas = false } = {}): Desenho['pecas'] {
   const total = nomes.length
   return {
     dica,
@@ -15,7 +15,8 @@ function emSequencia(nomes: string[], dica: string, volta = false): Desenho['pec
       const [antes, depois] = [i - 1, i + 1].map((k) => (volta && total > 1 ? (k + total) % total : k))
       const nota = [
         nomes[antes!] !== undefined ? `Vem depois de “${nomes[antes!]}”` : 'É o começo',
-        nomes[depois!] !== undefined ? `leva a “${nomes[depois!]}”` : 'é o fim',
+        // Uma data vem antes da outra; não quer dizer que cause a outra.
+        nomes[depois!] === undefined ? 'é o fim' : `${!datas ? 'leva a' : i > 0 ? 'antes de' : 'vem antes de'} “${nomes[depois!]}”`,
       ]
       return { ligadas: [String(antes), String(depois)], nota: nota.join(' e ') }
     },
@@ -65,7 +66,9 @@ export function conta({ linhas, resultado }: De<'conta'>): Desenho {
       dica: 'Toque em uma linha para ver o que mudou.',
       ver: (id) => {
         const i = Number(id)
-        return { ligadas: [String(i - 1)], nota: i === 0 ? 'É daqui que a conta parte' : 'O grifo mostra o que mudou da linha de cima' }
+        const todas = [...linhas, resultado]
+        const grifou = i > 0 && mudancas(todas[i - 1]!, todas[i]!).some((p) => p.novo)
+        return { ligadas: [String(i - 1)], nota: i === 0 ? 'É daqui que a conta parte' : grifou ? 'O grifo mostra o que mudou da linha de cima' : 'Continua a linha de cima' }
       },
     },
     corpo: (
@@ -88,7 +91,7 @@ export function linhaDoTempo({ eventos }: De<'linha-do-tempo'>): Desenho {
     titulo: 'Linha do tempo',
     descricao: `Acontecimentos em ordem: ${eventos.map((e) => `${e.quando}, ${e.oque}`).join('; ')}.`,
     etapas: eventos.length,
-    pecas: emSequencia(eventos.map((e) => e.quando), 'Toque em um acontecimento.'),
+    pecas: emSequencia(eventos.map((e) => e.quando), 'Toque em um acontecimento.', { datas: true }),
     corpo: (
       <ol className="linha-do-tempo">
         {eventos.map((evento, i) => (
@@ -107,7 +110,7 @@ export function ciclo({ etapas }: De<'ciclo'>): Desenho {
     titulo: 'Ciclo',
     descricao: `Ciclo de ${etapas.length} etapas, que volta ao começo: ${etapas.map((e) => e.nome).join(', ')}.`,
     etapas: etapas.length + 1,
-    pecas: emSequencia(etapas.map((e) => e.nome), 'Toque em uma etapa.', true),
+    pecas: emSequencia(etapas.map((e) => e.nome), 'Toque em uma etapa.', { volta: true }),
     corpo: (
       <div className="ciclo">
         <ol>

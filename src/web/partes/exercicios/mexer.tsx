@@ -60,9 +60,9 @@ const FOLGA = 6
 const BEIRADA = 70
 
 /** Arrastar com mouse, dedo ou caneta. Um toque sem andar continua sendo um clique. */
-export function useArrasto(ativo: boolean, acoes: { pegou?: (id: string) => void; moveu?: (a: Arraste) => void; soltou: (a: Arraste) => void }) {
+export function useArrasto(ativo: boolean, acoes: { pegou?: (id: string) => void; moveu?: (a: Arraste) => void; soltou: (a: Arraste) => void; /** O gesto foi interrompido: desfazer as marcas. */ cancelou?: () => void }) {
   const [arraste, setArraste] = useState<Arraste | null>(null)
-  const inicio = useRef<{ id: string; x: number; y: number; rolagem: number; andou: boolean } | null>(null)
+  const inicio = useRef<{ id: string; ponteiro: number; tipo: string; x: number; y: number; rolagem: number; andou: boolean } | null>(null)
   const engolirClique = useRef(false)
 
   const medir = (e: PointerEvent): Arraste => {
@@ -70,13 +70,17 @@ export function useArrasto(ativo: boolean, acoes: { pegou?: (id: string) => void
     return { id, dx: e.clientX - x, dy: e.clientY - y + window.scrollY - rolagem, x: e.clientX, y: e.clientY }
   }
   const fim = (e: PointerEvent, valeu: boolean) => {
+    // Outro dedo na tela não solta a peça deste.
+    if (inicio.current?.ponteiro !== e.pointerId) return
     const andou = inicio.current?.andou
     if (andou) {
       const a = medir(e)
       // O clique que o navegador manda depois de soltar não é um toque.
       engolirClique.current = true
       setTimeout(() => (engolirClique.current = false))
-      if (valeu) acoes.soltou(a)
+      // Conferir com a peça na mão também interrompe.
+      if (valeu && ativo) acoes.soltou(a)
+      else acoes.cancelou?.()
     }
     inicio.current = null
     setArraste(null)
@@ -84,13 +88,16 @@ export function useArrasto(ativo: boolean, acoes: { pegou?: (id: string) => void
   const ligar = (id: string) => ({
     onPointerDown: (e: PointerEvent) => {
       if (!ativo || !e.isPrimary || e.button !== 0) return
-      inicio.current = { id, x: e.clientX, y: e.clientY, rolagem: window.scrollY, andou: false }
+      if (inicio.current && inicio.current.tipo !== e.pointerType) return
+      // Onde há riscos para pegar, o dedo no resto da peça rola a página.
+      if (e.pointerType === 'touch' && e.currentTarget.querySelector('.pega') && !(e.target as Element).closest('.pega')) return
+      inicio.current = { id, ponteiro: e.pointerId, tipo: e.pointerType, x: e.clientX, y: e.clientY, rolagem: window.scrollY, andou: false }
       // Já aqui: num gesto rápido, o primeiro movimento cai fora da peça.
       e.currentTarget.setPointerCapture?.(e.pointerId)
     },
     onPointerMove: (e: PointerEvent) => {
       const i = inicio.current
-      if (!i || i.id !== id) return
+      if (!ativo || !i || i.id !== id || i.ponteiro !== e.pointerId) return
       if (!i.andou) {
         if (Math.hypot(e.clientX - i.x, e.clientY - i.y) < FOLGA) return
         i.andou = true
@@ -104,11 +111,13 @@ export function useArrasto(ativo: boolean, acoes: { pegou?: (id: string) => void
     },
     onPointerUp: (e: PointerEvent) => fim(e, true),
     onPointerCancel: (e: PointerEvent) => fim(e, false),
+    // Depois de soltar, este também chega; aí já não há gesto para interromper.
+    onLostPointerCapture: (e: PointerEvent) => fim(e, false),
     onClickCapture: (e: { stopPropagation(): void }) => {
       if (engolirClique.current) e.stopPropagation()
     },
   })
-  return { arraste, ligar }
+  return { arraste: ativo ? arraste : null, ligar }
 }
 
 /** -1, 1 ou 0: para onde a seta aponta numa sequência. */
