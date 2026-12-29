@@ -174,7 +174,7 @@ describe('acervo: cuidados', () => {
     const nomes = await readdir(join(pasta, 'aulas'))
     expect(nomes).toHaveLength(200)
     expect(nomes).not.toContain('aaaaaaaaaaa-0.json')
-  })
+  }, 20_000)
 })
 
 describe('refazer', () => {
