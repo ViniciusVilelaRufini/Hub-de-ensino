@@ -6,6 +6,8 @@ export function EmDoisPassos(props: {
   /** Texto do segundo clique; nulo quando um só basta. */
   confirmacao: string | null
   ocupado: boolean
+  /** O que ocupa é o pedido deste botão. */
+  esperando?: boolean
   aoConfirmar: () => void
   children: ReactNode
   'data-oai-siwc-button'?: boolean
@@ -17,6 +19,7 @@ export function EmDoisPassos(props: {
       type="button"
       className={pedindo ? `${props.className} perigo` : props.className}
       disabled={props.ocupado}
+      aria-busy={props.esperando || undefined}
       data-oai-siwc-button={props['data-oai-siwc-button'] || undefined}
       onClick={() => {
         const direto = props.confirmacao === null || confirmando

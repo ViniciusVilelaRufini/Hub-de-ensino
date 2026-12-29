@@ -5,6 +5,7 @@
 .revisao h2 em, .revisao h1 em { color: var(--laranja); }
 .revisao-abertura { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 36px 48px; align-items: center; }
 .revisao-abertura > div { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; min-width: 0; }
+.capa-da-revisao { width: 220px; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 1.5px solid var(--contorno); border-radius: 8px; background: var(--palco); }
 .revisao-abertura > div > p.surge { font-size: 19px; }
 .cartao-do-mapa { min-width: 0; padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 18px; background: var(--cartao); border: 1.5px solid var(--contorno); border-radius: 10px; box-shadow: 6px 6px 0 var(--azul-claro); }
 .cartao-do-mapa h2 { font-family: var(--mono); font-weight: 600; font-size: 14px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--cinza); }

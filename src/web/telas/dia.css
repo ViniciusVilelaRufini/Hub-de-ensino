@@ -1,7 +1,11 @@
 /* A revisão do dia: um cartão de cada vez, com as peças das outras telas. */
-.topo-de-entrada nav { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.topo-de-entrada nav { position: relative; display: flex; flex-wrap: wrap; gap: 4px 22px; }
 .topo-de-entrada > div { flex-wrap: wrap; }
-.link-do-topo[aria-current='page'] { text-decoration: underline; text-decoration-color: var(--laranja); text-decoration-thickness: 3px; text-underline-offset: 8px; }
+.link-do-topo[aria-current='page'] { text-decoration: none; }
+/* O traço embaixo da página atual; as medidas vêm de useMarcador. */
+.marca-do-menu { display: none; position: absolute; top: 0; left: 0; width: var(--marca-l); height: 3px; background: var(--laranja); transform: translate(var(--marca-x), calc(var(--marca-y) + var(--marca-a) - 8px)); }
+nav[data-marcado] .marca-do-menu { display: block; }
+nav[data-marcado='desliza'] .marca-do-menu { transition: transform var(--medio) var(--curva), width var(--medio) var(--curva); }
 .entrada.dia main { max-width: 760px; margin: 0 auto; padding: 52px 24px 40px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 24px; }
 .dia h1 { font-size: clamp(44px, 5.4vw, 72px); }
 .dia-conta, .dia-origem { font-family: var(--mono); font-size: 13px; color: var(--cinza); }
@@ -15,9 +19,9 @@
 .dia-acoes kbd { padding: 1px 8px; border: 1px solid currentColor; border-radius: 4px; font-family: var(--mono); font-size: 12px; }
 .dia-fim { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
 .dia footer { padding-top: 16px; border-top: 1.5px solid var(--contorno); font-family: var(--mono); font-size: 13px; color: var(--cinza); }
-.aviso-do-dia { align-self: flex-start; display: inline-flex; align-items: center; min-height: 48px; padding: 8px 18px; background: var(--cartao); border: 1.5px solid var(--contorno); border-radius: 8px; box-shadow: 4px 4px 0 var(--laranja-claro); font-family: var(--mono); font-weight: 600; font-size: 14px; color: var(--tinta); text-decoration: none; }
+.aviso-do-dia { align-self: flex-start; display: inline-flex; align-items: center; min-height: 48px; padding: 8px 18px; background: var(--cartao); border: 1.5px solid var(--contorno); border-radius: 8px; font-family: var(--mono); font-weight: 600; font-size: 14px; color: var(--tinta); text-decoration: none; }
 @keyframes virar { from { transform: perspective(900px) rotateY(-80deg); opacity: 0.2; } to { transform: perspective(900px) rotateY(0); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .cartao-de-memoria.vira { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cartao-de-memoria.vira { animation: none; } nav[data-marcado='desliza'] .marca-do-menu { transition: none; } }
 
 /* A biblioteca: os mesmos cartões de vídeo do início. */
 .entrada.biblioteca main { max-width: 1200px; margin: 0 auto; padding: 52px 24px 40px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 28px; }

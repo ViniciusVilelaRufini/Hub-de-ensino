@@ -9,14 +9,15 @@ import { EmDoisPassos } from './EmDoisPassos'
 export function ChaveDoYoutube({ aoGuardar }: { aoGuardar?: () => void }) {
   const [final, setFinal] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
-  const [ocupado, setOcupado] = useState(false)
+  /** O botão que espera o servidor. */
+  const [ocupado, setOcupado] = useState<'salvar' | 'remover' | null>(null)
   const campo = useRef<HTMLInputElement>(null)
   useEffect(() => {
     lerChaveYoutube().then((c) => setFinal(c.final), () => {})
   }, [])
 
   const mudar = async (chave: string | null) => {
-    setOcupado(true)
+    setOcupado(chave === null ? 'remover' : 'salvar')
     setErro(null)
     try {
       const r = await mudarChaveYoutube(chave)
@@ -28,7 +29,7 @@ export function ChaveDoYoutube({ aoGuardar }: { aoGuardar?: () => void }) {
     } catch {
       setErro(SEM_SERVIDOR)
     }
-    setOcupado(false)
+    setOcupado(null)
   }
 
   return (
@@ -58,7 +59,7 @@ export function ChaveDoYoutube({ aoGuardar }: { aoGuardar?: () => void }) {
         <label htmlFor="chave-youtube">Chave do YouTube</label>
         <div>
           <input ref={campo} id="chave-youtube" type="password" autoComplete="new-password" spellCheck={false} />
-          <button type="submit" className="principal" disabled={ocupado}>
+          <button type="submit" className="principal" disabled={ocupado !== null} aria-busy={ocupado === 'salvar'}>
             Salvar
           </button>
         </div>
@@ -67,7 +68,7 @@ export function ChaveDoYoutube({ aoGuardar }: { aoGuardar?: () => void }) {
         <div className="conexao-guardada">
           <p>Chave guardada, termina em {final}</p>
           <div className="botoes">
-            <EmDoisPassos className="botao-leve" confirmacao="Confirmar remoção" ocupado={ocupado} aoConfirmar={() => void mudar(null)}>
+            <EmDoisPassos className="botao-leve" confirmacao="Confirmar remoção" ocupado={ocupado !== null} esperando={ocupado === 'remover'} aoConfirmar={() => void mudar(null)}>
               Remover
             </EmDoisPassos>
           </div>

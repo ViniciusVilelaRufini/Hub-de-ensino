@@ -5,7 +5,7 @@ import { guardados } from './guardados'
 import { AULA_NOVA, AvisoDeGeracao } from './partes/AvisoDeGeracao'
 import { SeletorDeTema } from './partes/SeletorDeTema'
 import { aulaEmMemoria, cancelar, esquecerTranscricoes, lerPreparo } from './preparo'
-import { interceptarLinks, navegar, useEndereco } from './rota'
+import { interceptarLinks, ligarRota, navegar, useEndereco } from './rota'
 import { Assistir } from './telas/Assistir'
 import { Biblioteca } from './telas/Biblioteca'
 import { ConectarIA } from './telas/ConectarIA'
@@ -32,6 +32,7 @@ export function App() {
   const soPaineis = /^\/paineis\/([A-Za-z0-9_-]{11})$/.exec(rota)?.[1]
   const emPreparo = /^\/preparar\/([A-Za-z0-9_-]{11})$/.exec(rota)?.[1]
 
+  useEffect(ligarRota, [])
   useEffect(() => {
     document.addEventListener('click', interceptarLinks)
     return () => document.removeEventListener('click', interceptarLinks)
@@ -71,7 +72,8 @@ export function App() {
     anterior.current = rota
     const titulo = document.querySelector('h1')
     titulo?.setAttribute('tabindex', '-1')
-    titulo?.focus()
+    // A rolagem é da troca de tela: no Voltar, o foco não pode levar de novo para o alto.
+    titulo?.focus({ preventScroll: true })
   }, [rota])
 
   useEffect(() => {

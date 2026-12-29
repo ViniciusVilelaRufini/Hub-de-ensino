@@ -40,8 +40,8 @@
 
 .traco { display: block; width: 100%; height: auto; fill: none; stroke-width: 2.6; stroke-linejoin: round; }
 .traco path:last-child { stroke-width: 1.2; }
-.desenha { stroke-dasharray: 1; animation: riscar 1.3s 0.5s linear both; }
-.desenha.depois { animation: riscar 1.3s 1.7s cubic-bezier(0.2, 0.6, 0.3, 1) both; }
+:root:not([data-navegou]) .desenha { stroke-dasharray: 1; animation: riscar 1.3s 0.5s linear both; }
+:root:not([data-navegou]) .desenha.depois { animation: riscar 1.3s 1.7s cubic-bezier(0.2, 0.6, 0.3, 1) both; }
 
 .estudados { display: flex; flex-direction: column; gap: 20px; }
 .estudados h2 { font-family: var(--serifa); font-weight: 400; font-size: 42px; line-height: 1.05; }
@@ -67,8 +67,6 @@
 .entrada main.preparacao { max-width: 1200px; margin: 0 auto; padding: 56px 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 40px 56px; align-items: start; justify-content: stretch; }
 .video-em-preparo { display: flex; flex-direction: column; gap: 22px; }
 .capa { position: relative; overflow: hidden; aspect-ratio: 16 / 9; border: 1.5px solid var(--contorno); border-radius: 10px; box-shadow: 6px 6px 0 var(--azul-claro); background: var(--palco); }
-.capa { view-transition-name: voo; }
-::view-transition-group(voo) { animation-duration: 0.68s; animation-timing-function: cubic-bezier(0.5, 0, 0.15, 1); }
 .capa img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* A linha que "lê" o vídeo anda por transform, numa faixa da largura toda. */
 .capa.lendo::after { content: ''; position: absolute; inset: 0; border-left: 3px solid var(--varredura); animation: varrer 1.5s ease-in-out infinite alternate; }
@@ -96,25 +94,26 @@
 .botoes { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .botoes .botao-leve { min-height: 54px; padding: 0 20px; }
 
-.surge { animation: surgir 0.52s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.surge:nth-child(2) { animation-delay: 75ms; }
-.novo-video.surge { animation-delay: 150ms; }
-.preparacao > * { animation: surgir 0.52s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.preparacao > :nth-child(2) { animation-delay: 75ms; }
+/* Só na primeira abertura do site: depois, quem entra é a tela toda. */
+:root:not([data-navegou]) .surge { animation: surgir 0.52s var(--curva) both; }
+:root:not([data-navegou]) .surge:nth-child(2) { animation-delay: 75ms; }
+:root:not([data-navegou]) .novo-video.surge { animation-delay: 150ms; }
+:root:not([data-navegou]) .preparacao > * { animation: surgir 0.52s var(--curva) both; }
+:root:not([data-navegou]) .preparacao > :nth-child(2) { animation-delay: 75ms; }
 @keyframes surgir { from { opacity: 0; transform: translateY(16px); } }
 
 @media (max-width: 560px) { .escolhas-de-entrada fieldset > div { grid-template-columns: 1fr; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .surge, .preparacao > *, .desenha, .desenha.depois, .capa.lendo::after { animation: none; }
+  :root:not([data-navegou]) :is(.surge, .preparacao > *, .desenha, .desenha.depois), .capa.lendo::after { animation: none; }
 }
 
 /* Conectar IA: sem desenho próprio, usa os cartões e botões das outras telas. */
 .entrada main.conectar { max-width: 800px; margin: 0 auto; padding: 44px 24px 56px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 22px; }
 .conectar h1 { font-size: clamp(42px, 6vw, 64px); }
 .cartao-de-conexao { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 22px 26px 24px; background: var(--cartao); border: 1.5px solid var(--contorno); border-radius: 10px; box-shadow: 6px 6px 0 var(--azul-claro); }
-.cartao-de-conexao:nth-of-type(2) { animation-delay: 75ms; }
-.cartao-de-conexao:nth-of-type(3) { animation-delay: 150ms; }
+:root:not([data-navegou]) .cartao-de-conexao:nth-of-type(2) { animation-delay: 75ms; }
+:root:not([data-navegou]) .cartao-de-conexao:nth-of-type(3) { animation-delay: 150ms; }
 .cartao-de-conexao h2 { font-family: var(--mono); font-weight: 600; font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; }
 .cartao-de-conexao code { padding: 2px 8px; border: 1.5px dashed var(--linha); border-radius: 6px; background: var(--fundo); font-family: var(--mono); font-size: 15px; user-select: all; }
 .passos-da-chave { padding-left: 22px; list-style: decimal; }

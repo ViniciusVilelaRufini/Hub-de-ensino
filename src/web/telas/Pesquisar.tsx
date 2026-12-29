@@ -29,7 +29,7 @@ function ComFontes({ q, inicial, conectar }: { q: string; inicial: Nivel; conect
     <section className="parte-da-pesquisa" aria-label="Resposta com fontes">
       <h2>Resposta com fontes</h2>
       <div>
-        <button type="button" className="principal" disabled={pergunta.fase.fase === 'enviando'} onClick={() => pergunta.enviar(q)}>
+        <button type="button" className="principal" disabled={pergunta.fase.fase === 'enviando'} aria-busy={pergunta.fase.fase === 'enviando'} onClick={() => pergunta.enviar(q)}>
           Responder com a IA
         </button>
         <p className="aviso-da-cobranca">{avisos.pergunta}</p>

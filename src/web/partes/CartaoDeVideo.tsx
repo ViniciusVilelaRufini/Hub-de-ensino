@@ -15,7 +15,7 @@ export function CartaoDeVideo({ registro, aoRemover, naBiblioteca }: { registro:
     : `Parou em ${emMinutos(registro.parouEm)}${duracao ? ` de ${emMinutos(duracao)}` : ''}`
   return (
     <li className="cartao-de-video">
-      <img src={capa(videoId)} alt="" loading="lazy" />
+      <img data-voo={videoId} src={capa(videoId)} alt="" loading="lazy" />
       <div>
         <h3>{titulo}</h3>
         <p>{naBiblioteca ? `${NOMES_AREAS[registro.aula.materia]} · ${onde}` : onde}</p>

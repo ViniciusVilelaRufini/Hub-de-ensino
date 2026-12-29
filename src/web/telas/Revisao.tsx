@@ -16,6 +16,7 @@ import { rodape } from '../partes/rodape'
 import { emMinutos } from '../partes/tempo'
 import { registroDoVideo } from '../registroPronto'
 import { urlDoVideo } from '../preparo'
+import { capa } from '../partes/CartaoDeVideo'
 import { navegar } from '../rota'
 import { cenasDoNivel } from '../sincronia'
 import { Momentos } from './Momentos'
@@ -167,6 +168,7 @@ function Conteudo({ registro }: { registro: Guardado }) {
         )}
         <section className="revisao-abertura">
           <div>
+            <img className="capa-da-revisao" data-voo={id} src={capa(id)} alt="" />
             <h1 className="surge">
               {palavras.slice(0, corte).join(' ')}
               {palavras.length > corte && (

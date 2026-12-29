@@ -117,7 +117,7 @@ const nomeDas = (e: Escolhas) =>
 function Capa({ id, lendo, children }: { id: string; lendo?: boolean; children: ReactNode }) {
   return (
     <div className="video-em-preparo">
-      <div className={lendo ? 'capa lendo' : 'capa'}>
+      <div data-voo={id} className={lendo ? 'capa lendo' : 'capa'}>
         <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" />
       </div>
       <div>{children}</div>
@@ -213,6 +213,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
               type="button"
               className="principal"
               disabled={ocupado}
+              aria-busy={ocupado}
               onClick={async () => {
                 setOcupado(true)
                 setSemServidor((await comecarDeNovo(antiga)) !== null)
@@ -249,6 +250,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
             type="button"
             className="principal"
             disabled={ocupado}
+            aria-busy={ocupado}
             onClick={async () => {
               setOcupado(true)
               setSemServidor((await comecar(id, escolhas)) !== null)
@@ -339,7 +341,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
                 </p>
               )}
               <div className="botoes">
-                <button type="submit" className="principal" disabled={preparo.enviando}>
+                <button type="submit" className="principal" disabled={preparo.enviando} aria-busy={preparo.enviando}>
                   Usar a transcrição
                 </button>
                 <button type="button" className="secundario" disabled={preparo.enviando} onClick={tentarDeNovo}>

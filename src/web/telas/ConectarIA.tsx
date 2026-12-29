@@ -57,7 +57,9 @@ export function ConectarIA({ busca }: { busca: string }) {
   const [conexoes, setConexoes] = useState<Conexao[] | null>(null)
   const [semServidor, setSemServidor] = useState(false)
   const [resultados, setResultados] = useState<Partial<Record<Lugar, Resultado>>>({})
-  const [ocupado, setOcupado] = useState(false)
+  /** O botão que espera o servidor; enquanto isso, os outros também não aceitam clique. */
+  const [esperando, setEsperando] = useState<string | null>(null)
+  const ocupado = esperando !== null
   const [volta] = useState(() => destinoDeVolta(busca))
   const [voltando, setVoltando] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -79,15 +81,15 @@ export function ConectarIA({ busca }: { busca: string }) {
 
   const anotar = (lugar: Lugar, r?: Resultado) => setResultados((tudo) => ({ ...tudo, [lugar]: r }))
 
-  async function fazer(tarefa: () => Promise<void>) {
-    setOcupado(true)
+  async function fazer(botao: string, tarefa: () => Promise<void>) {
+    setEsperando(botao)
     setSemServidor(false)
     try {
       await tarefa()
     } catch {
       setSemServidor(true)
     }
-    setOcupado(false)
+    setEsperando(null)
   }
 
   async function mudar(lugar: Lugar, ...pedido: Parameters<typeof mudarConexao>) {
@@ -145,11 +147,11 @@ export function ConectarIA({ busca }: { busca: string }) {
               {conexao.ativa ? ' · em uso' : ''}
             </p>
             <div className="botoes">
-              <button type="button" className="botao-leve" disabled={ocupado} onClick={() => fazer(() => testar(lugar, conexao.provedor))}>
+              <button type="button" className="botao-leve" disabled={ocupado} aria-busy={esperando === `testar ${lugar}`} onClick={() => fazer(`testar ${lugar}`, () => testar(lugar, conexao.provedor))}>
                 Testar
               </button>
               {!conexao.ativa && (
-                <button type="button" className="botao-leve" disabled={ocupado} onClick={() => fazer(async () => void (await mudar(lugar, 'ativar', { provedor: conexao.provedor })))}>
+                <button type="button" className="botao-leve" disabled={ocupado} aria-busy={esperando === `ativar ${lugar}`} onClick={() => fazer(`ativar ${lugar}`, async () => void (await mudar(lugar, 'ativar', { provedor: conexao.provedor })))}>
                   Usar esta
                 </button>
               )}
@@ -157,7 +159,8 @@ export function ConectarIA({ busca }: { busca: string }) {
                 className="botao-leve"
                 confirmacao={lugar === 'chatgpt' ? 'Confirmar saída' : 'Confirmar remoção'}
                 ocupado={ocupado}
-                aoConfirmar={() => fazer(async () => void (await mudar(lugar, 'remover', { provedor: conexao.provedor })))}
+                esperando={esperando === `remover ${lugar}`}
+                aoConfirmar={() => fazer(`remover ${lugar}`, async () => void (await mudar(lugar, 'remover', { provedor: conexao.provedor })))}
               >
                 {lugar === 'chatgpt' ? 'Sair' : 'Remover'}
               </EmDoisPassos>
@@ -184,9 +187,10 @@ export function ConectarIA({ busca }: { busca: string }) {
       site={site}
       endereco={endereco}
       ocupado={ocupado}
+      esperando={esperando === `chave ${provedor}`}
       aoSalvar={async (chave) => {
         let salvou = false
-        await fazer(async () => void (salvou = await mudar(provedor, 'chave', { provedor, chave })))
+        await fazer(`chave ${provedor}`, async () => void (salvou = await mudar(provedor, 'chave', { provedor, chave })))
         return salvou
       }}
     />
@@ -241,6 +245,7 @@ export function ConectarIA({ busca }: { busca: string }) {
                 type="button"
                 className="principal"
                 disabled={voltando}
+                aria-busy={voltando}
                 onClick={async () => {
                   setVoltando(true)
                   setSemServidor((await comecar(volta.id!, volta.escolhas!)) !== null)
@@ -264,8 +269,9 @@ export function ConectarIA({ busca }: { busca: string }) {
               confirmacao={conexoes?.some((c) => c.provedor === 'claude' && c.modo === 'chave') ? 'Confirmar: apagar a chave guardada do Claude' : null}
               // Sem saber o que há guardado, não dá para avisar do que seria apagado.
               ocupado={ocupado || conexoes === null}
+              esperando={esperando === 'login'}
               aoConfirmar={() =>
-                fazer(async () => {
+                fazer('login', async () => {
                   if (await mudar('login', 'login', { provedor: 'claude' })) await testar('login', 'claude')
                 })
               }
@@ -290,7 +296,7 @@ export function ConectarIA({ busca }: { busca: string }) {
                     Abrir a página de entrada
                   </a>
                 )}
-                <button type="button" className="botao-leve" onClick={() => fazer(chatgpt.cancelar)}>
+                <button type="button" className="botao-leve" disabled={esperando === 'cancelar'} aria-busy={esperando === 'cancelar'} onClick={() => fazer('cancelar', chatgpt.cancelar)}>
                   Cancelar
                 </button>
               </>
@@ -299,7 +305,8 @@ export function ConectarIA({ busca }: { busca: string }) {
                 className="continuar-com-chatgpt"
                 confirmacao={apagaChaveDaOpenAI}
                 ocupado={ocupado || conexoes === null}
-                aoConfirmar={() => fazer(() => chatgpt.comecar())}
+                esperando={esperando === 'chatgpt'}
+                aoConfirmar={() => fazer('chatgpt', () => chatgpt.comecar())}
                 data-oai-siwc-button
               >
                 {/* Arquivo oficial, sem alteração: developers.openai.com/siwc/website */}
@@ -323,7 +330,8 @@ export function ConectarIA({ busca }: { busca: string }) {
                 // A entrada que der certo toma o lugar da chave: só com a pessoa sabendo.
                 confirmacao={apagaChaveDaOpenAI}
                 ocupado={ocupado || conexoes === null}
-                aoConfirmar={() => fazer(() => chatgpt.comecar(true))}
+                esperando={esperando === 'outra conta'}
+                aoConfirmar={() => fazer('outra conta', () => chatgpt.comecar(true))}
               >
                 Usar outra conta
               </EmDoisPassos>
@@ -460,6 +468,7 @@ function FormDaChave(props: {
   site: string
   endereco: string
   ocupado: boolean
+  esperando: boolean
   aoSalvar: (chave: string) => Promise<boolean>
 }) {
   const campo = useRef<HTMLInputElement>(null)
@@ -485,7 +494,7 @@ function FormDaChave(props: {
         <label htmlFor={id}>Chave</label>
         <div>
           <input ref={campo} id={id} type="password" autoComplete="new-password" spellCheck={false} />
-          <button type="submit" className="principal" disabled={props.ocupado}>
+          <button type="submit" className="principal" disabled={props.ocupado} aria-busy={props.esperando}>
             Salvar
           </button>
         </div>

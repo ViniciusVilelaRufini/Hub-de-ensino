@@ -50,6 +50,11 @@
   --serifa: 'Indices', 'Instrument Serif', Georgia, serif;
   --texto: 'Indices', 'IBM Plex Sans', 'Segoe UI', sans-serif;
   --mono: 'Indices', 'IBM Plex Mono', ui-monospace, monospace;
+  /* Movimento: o clique, a volta e as escolhas, a troca de tela. */
+  --rapido: 100ms;
+  --medio: 200ms;
+  --tela: 280ms;
+  --curva: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 /* O escuro só troca cores: grafite quente, com o laranja e o azul do design mais claros. */
@@ -104,11 +109,72 @@ body {
 h1, h2, h3, h4, p, ul, ol, figure, blockquote { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 a { color: var(--azul); }
-:focus-visible { outline: 2px solid var(--azul); outline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--azul); outline-offset: 3px; }
+/* Sobre o palco, escuro nos dois temas, o azul do claro some. */
+.quadro-do-video :focus-visible, .falha-do-video :focus-visible { outline-color: var(--sobre-palco); }
 
-button { font: inherit; color: inherit; cursor: pointer; transition: transform 0.14s, background-color 0.2s, border-color 0.2s; }
-button:active { transform: scale(0.97); }
+button { font: inherit; color: inherit; cursor: pointer; transition: transform var(--rapido), background-color var(--medio), border-color var(--medio); }
+button:active:not(:disabled) { transform: scale(0.97); }
 button:disabled { cursor: default; opacity: 0.5; }
+
+/* Os botões com texto têm sombra: ao apertar, andam até ela. A sombra anda ao contrário na mesma
+   medida, então parece parada. */
+.principal, .secundario, .botao-leve, .aviso-do-dia {
+  --salto: 3px;
+  position: relative;
+  box-shadow: var(--salto) var(--salto) 0 var(--sombra-do-botao, var(--traco));
+  transition: transform var(--medio) var(--curva), box-shadow var(--medio) var(--curva);
+}
+.principal, .aviso-do-dia { --sombra-do-botao: var(--laranja); }
+@media (hover: hover) {
+  .principal:hover, .secundario:hover, .botao-leve:hover, .aviso-do-dia:hover { --salto: 5px; }
+}
+.principal:active:not(:disabled), .secundario:active:not(:disabled), .botao-leve:active:not(:disabled), .aviso-do-dia:active {
+  transform: translate(var(--salto), var(--salto));
+  box-shadow: 0 0 0 var(--sombra-do-botao, var(--traco));
+  transition-duration: var(--rapido);
+}
+/* O lugar de onde o botão saiu continua clicável: sem isto, apertar na beirada perderia o clique. */
+.principal:active::before, .secundario:active::before, .botao-leve:active::before, .aviso-do-dia:active::before {
+  content: '';
+  position: absolute;
+  inset: calc(-2px - var(--salto)) 0 0 calc(-2px - var(--salto));
+}
+.principal:disabled, .secundario:disabled, .botao-leve:disabled { box-shadow: none; }
+
+/* Esperando o servidor: uma linha tracejada corre na borda de baixo. */
+button[aria-busy='true'] { position: relative; opacity: 1; cursor: progress; pointer-events: none; }
+button[aria-busy='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 6px 4px;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, currentColor 0 8px, transparent 8px 14px) 0 0 / 14px 100%;
+  animation: tracejar 0.5s linear infinite;
+}
+@keyframes tracejar { to { background-position-x: 14px; } }
+
+/* A troca de telas. O topo não se mexe, a tela que sai some depressa e a nova entra com um deslize
+   curto; ao voltar, do outro lado. Só o conteúdo novo tem nome: o antigo fica no fundo, na rolagem
+   em que estava. */
+[data-sentido] :is(.topo, .topo-de-entrada) { view-transition-name: topo; }
+[data-sentido] .marca-do-menu { view-transition-name: marca-do-menu; }
+[data-chegou] main { view-transition-name: conteudo; }
+/* O clique passa para a página, mesmo durante a troca. */
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: var(--tela); animation-timing-function: var(--curva); }
+::view-transition-group(topo), ::view-transition-new(topo), ::view-transition-new(root) { animation: none; }
+::view-transition-old(topo) { display: none; }
+::view-transition-old(root) { z-index: 1; animation: sumir var(--rapido) both; mix-blend-mode: normal; }
+::view-transition-new(conteudo) { animation: vir-da-direita var(--tela) var(--curva) both; }
+:root[data-sentido='voltar']::view-transition-new(conteudo) { animation-name: vir-da-esquerda; }
+/* Por cima do conteúdo que chega; senão ele cobre a capa no meio do voo. */
+::view-transition-group(voo) { z-index: 1; }
+/* A capa que não tem para onde voar some com a tela dela. */
+::view-transition-old(voo):only-child { animation: sumir var(--rapido) both; }
+@keyframes sumir { to { opacity: 0; } }
+@keyframes vir-da-direita { from { opacity: 0; transform: translateX(24px); } }
+@keyframes vir-da-esquerda { from { opacity: 0; transform: translateX(-24px); } }
 
 .botao-leve {
   min-height: 36px;
@@ -139,11 +205,25 @@ button:disabled { cursor: default; opacity: 0.5; }
 .assunto-identificado { font-family: var(--mono); font-size: 13px; color: var(--cinza); }
 .aviso-de-exemplo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; }
 .outro-exemplo { min-height: 36px; padding: 0 6px; border: 0; background: none; color: var(--sobre-palco-suave); font-family: var(--mono); font-size: 13px; text-decoration: underline; }
-.outro-exemplo:hover { color: var(--sobre-palco); }
+@media (hover: hover) { .outro-exemplo:hover { color: var(--sobre-palco); } }
 
-.escolha { display: flex; flex-wrap: wrap; padding: 3px; border: 1.5px solid var(--contorno); border-radius: 8px; background: var(--cartao); }
-.escolha button { min-height: 40px; padding: 0 11px; border: 0; border-radius: 5px; background: transparent; font-family: var(--mono); font-weight: 600; font-size: 13px; }
-.escolha button[aria-pressed='true'] { background: var(--azul); color: var(--sobre-azul); }
+.escolha { position: relative; isolation: isolate; display: flex; flex-wrap: wrap; padding: 3px; border: 1.5px solid var(--contorno); border-radius: 8px; background: var(--cartao); }
+.escolha button { min-height: 40px; padding: 0 11px; border: 0; border-radius: 5px; background: transparent; font-family: var(--mono); font-weight: 600; font-size: 13px; transition: transform var(--rapido), color var(--medio); }
+.escolha button[aria-pressed='true'] { color: var(--sobre-azul); }
+/* O fundo da opção ativa desliza até a nova; as medidas vêm de useMarcador. */
+.escolha[data-marcado]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: var(--marca-l);
+  height: var(--marca-a);
+  border-radius: 5px;
+  background: var(--azul);
+  transform: translate(var(--marca-x), var(--marca-y));
+}
+.escolha[data-marcado='desliza']::before { transition: transform var(--medio) var(--curva), width var(--medio) var(--curva), height var(--medio) var(--curva); }
 
 .tela main { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 20px; padding: 20px 24px 28px; }
 .coluna-palco {
@@ -205,7 +285,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 .aviso-de-geracao { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; padding: 10px 24px; border-bottom: 2px solid var(--laranja); background: var(--cartao); font-weight: 600; font-size: 14px; }
 .aviso-de-geracao a { display: inline-flex; align-items: center; min-height: 40px; }
 
-.palco { border: 1.5px solid var(--contorno); border-radius: 10px; background: var(--cartao); }
+.palco { position: relative; border: 1.5px solid var(--contorno); border-radius: 10px; background: var(--cartao); }
 .quadro-do-video {
   aspect-ratio: 16 / 9;
   display: flex;
@@ -276,7 +356,10 @@ button:disabled { cursor: default; opacity: 0.5; }
 .convite span { flex: 1 1 220px; }
 
 /* assistir */
-.quadro-youtube, .falha-do-video { aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px 8px 0 0; background: var(--palco); }
+.quadro-youtube, .falha-do-video, .capa-do-palco { aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px 8px 0 0; }
+.quadro-youtube, .falha-do-video { position: relative; }
+.falha-do-video, .capa-do-palco { background: var(--palco); }
+.capa-do-palco { position: absolute; top: 0; left: 0; width: 100%; object-fit: cover; }
 .quadro-youtube iframe { display: block; width: 100%; height: 100%; border: 0; }
 .falha-do-video { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; color: var(--sobre-palco); }
 .falha-do-video p { max-width: 46ch; }
@@ -303,8 +386,9 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 @media (prefers-reduced-motion: reduce) {
   .momento-salvo, .momento-salvo path, .escrevendo span, .momentos li.chegando { animation: none; }
-  button, .paineis { transition: none; }
-  button:active { transform: none; }
+  button, .escolha button, .paineis, .principal, .secundario, .botao-leve, .aviso-do-dia, .escolha[data-marcado='desliza']::before { transition: none; }
+  button:active:not(:disabled) { transform: none; }
+  button[aria-busy='true']::after { animation: none; }
 }
 
 .assistir .topo h1 { flex-basis: 340px; font-size: 23px; text-wrap: balance; }

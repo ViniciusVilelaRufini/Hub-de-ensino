@@ -134,7 +134,7 @@ export function Inicio({ busca }: { busca: string }) {
                   setErro(null)
                 }}
               />
-              <button type="submit" className="principal" disabled={conferindo}>
+              <button type="submit" className="principal" disabled={conferindo} aria-busy={conferindo}>
                 Começar
               </button>
             </div>
@@ -182,7 +182,7 @@ export function Inicio({ busca }: { busca: string }) {
           <path stroke="var(--traco)" strokeDasharray="3 5" d="M576 74H1152" />
         </svg>
 
-        <section data-voo className="estudados">
+        <section className="estudados">
           <h2 className="surge">
             Vídeos já <em>estudados</em>
           </h2>
@@ -206,7 +206,7 @@ export function Inicio({ busca }: { busca: string }) {
               <p>Nenhum vídeo por aqui ainda.</p>
               <p>Cole um link lá em cima para começar. Cada vídeo que você assistir fica guardado aqui, com a revisão pronta.</p>
               <a href={`/assistir/${videoPronto.id}`}>
-                <img src={capa(videoPronto.id)} alt="" loading="lazy" />
+                <img data-voo={videoPronto.id} src={capa(videoPronto.id)} alt="" loading="lazy" />
                 <span>Ver o exemplo: {videoPronto.titulo}</span>
               </a>
             </div>

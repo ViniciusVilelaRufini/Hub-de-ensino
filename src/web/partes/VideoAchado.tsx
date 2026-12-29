@@ -27,7 +27,7 @@ export const FALHA_DOS_VIDEOS: Record<ErroDeVideo | 'indisponivel', ReactNode> =
 export function CartaoDoAchado({ video: v, nivel, momento }: { video: Video; nivel: Nivel; momento: Guardado['momento'] }) {
   return (
     <li className="cartao-de-video">
-      <img src={v.capa} alt="" loading="lazy" />
+      <img data-voo={v.videoId} src={v.capa} alt="" loading="lazy" />
       <div>
         <h3>{v.titulo}</h3>
         <p>

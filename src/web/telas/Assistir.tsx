@@ -7,6 +7,7 @@ import { aulaEmMemoria } from '../aulasDaAba'
 import { guardados, type Guardado, type Momento } from '../guardados'
 import { hojeLocal, memoria } from '../memoria'
 import { registroDoVideo } from '../registroPronto'
+import { capa } from '../partes/CartaoDeVideo'
 import { navegar } from '../rota'
 import { Assunto } from '../partes/Assunto'
 import { Controles } from '../partes/Controles'
@@ -218,6 +219,8 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
             </p>
           )}
           <section className="palco" aria-label="Vídeo">
+            {/* Atrás do player: é onde a capa pousa, e aparece só enquanto ele carrega. */}
+            <img className="capa-do-palco" data-voo={legenda.videoId} src={capa(legenda.videoId)} alt="" />
             {erro === null ? (
               <Tocador
                 key={tentativa}
