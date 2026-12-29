@@ -1,13 +1,14 @@
 /* A revisão do dia: um cartão de cada vez, com as peças das outras telas. */
 .topo-de-entrada nav { position: relative; display: flex; flex-wrap: wrap; gap: 4px 22px; }
 .topo-de-entrada > div { flex-wrap: wrap; }
-.link-do-topo[aria-current='page'] { text-decoration: none; }
+/* É um menu, não um texto com links: o traço é do item ativo; os outros, só ao passar o mouse. */
+.topo-de-entrada nav .link-do-topo { text-decoration: none; }
+@media (hover: hover) { .topo-de-entrada nav .link-do-topo:not([aria-current='page']):hover { text-decoration: underline; text-underline-offset: 6px; } }
 /* O traço embaixo da página atual; as medidas vêm de useMarcador. */
 .marca-do-menu { display: none; position: absolute; top: 0; left: 0; width: var(--marca-l); height: 3px; background: var(--laranja); transform: translate(var(--marca-x), calc(var(--marca-y) + var(--marca-a) - 8px)); }
 nav[data-marcado] .marca-do-menu { display: block; }
 nav[data-marcado='desliza'] .marca-do-menu { transition: transform var(--medio) var(--curva), width var(--medio) var(--curva); }
-.entrada.dia main { max-width: 760px; margin: 0 auto; padding: 52px 24px 40px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 24px; }
-.dia h1 { font-size: clamp(44px, 5.4vw, 72px); }
+.entrada.dia main { max-width: 800px; margin: 0 auto; padding: 40px 24px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: var(--entre-blocos); }
 .dia-conta, .dia-origem { font-family: var(--mono); font-size: 13px; color: var(--cinza); }
 .dia-conta { font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; }
 .cartao-de-memoria { min-height: 260px; padding: 28px; display: flex; flex-direction: column; justify-content: center; gap: 20px; background: var(--cartao); border: 1.5px solid var(--contorno); border-radius: 10px; box-shadow: 6px 6px 0 var(--azul-claro); overflow-wrap: anywhere; }
@@ -25,7 +26,7 @@ nav[data-marcado='desliza'] .marca-do-menu { transition: transform var(--medio) 
 .dia-frente { font-family: var(--serifa); font-size: clamp(28px, 3.4vw, 38px); line-height: 1.12; }
 .dia-verso { padding-top: 20px; border-top: 1.5px dashed var(--linha); font-size: 20px; }
 .dia-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
-.dia-acoes button { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; }
+.dia-acoes button { display: inline-flex; align-items: center; gap: 10px; }
 .dia-acoes kbd { padding: 1px 8px; border: 1px solid currentColor; border-radius: 4px; font-family: var(--mono); font-size: 12px; }
 .dia-fim { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
 .dia footer { padding-top: 16px; border-top: 1.5px solid var(--contorno); font-family: var(--mono); font-size: 13px; color: var(--cinza); }
@@ -38,8 +39,7 @@ nav[data-marcado='desliza'] .marca-do-menu { transition: transform var(--medio) 
 @media (prefers-reduced-motion: reduce) { :is(.cartao-de-memoria.vira, .cartao-de-memoria.chega) { animation: none; } nav[data-marcado='desliza'] .marca-do-menu { transition: none; } }
 
 /* A biblioteca: os mesmos cartões de vídeo do início. */
-.entrada.biblioteca main { max-width: var(--largura); margin: 0 auto; padding: 40px var(--margem); flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 28px; }
-.biblioteca h1 { font-size: clamp(44px, 5.4vw, 72px); }
+.entrada.biblioteca main { max-width: var(--largura); margin: 0 auto; padding: 40px var(--margem); flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: var(--entre-blocos); }
 .busca-da-biblioteca { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 28px; }
 .busca-da-biblioteca label { flex: 1 1 260px; display: flex; flex-direction: column; gap: 6px; font-family: var(--mono); font-weight: 600; font-size: 13px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--cinza); }
 .busca-da-biblioteca input { min-height: 48px; padding: 0 14px; border: 1.5px solid var(--contorno); border-radius: 8px; background: var(--cartao); color: var(--tinta); font: inherit; font-size: 17px; letter-spacing: normal; text-transform: none; }

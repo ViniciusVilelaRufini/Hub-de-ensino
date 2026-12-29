@@ -1,6 +1,7 @@
 // Os artigos científicos sobre uma pergunta. O que vem das bases é texto de fora: só texto.
 import type { FonteArtigo } from '../../shared/tipos'
 import { EntenderArtigo } from './EntenderArtigo'
+import { Esqueleto } from './Esqueleto'
 import { DadosDoArtigo, TituloDoArtigo } from './Fontes'
 import { Secao, useParte } from './Parte'
 
@@ -9,7 +10,10 @@ export function Artigos({ texto, vez }: { texto: string; vez?: number }) {
   return (
     <Secao nome="Artigos">
       {parte === null ? (
-        <p>Buscando artigos…</p>
+        <>
+          <p className="so-leitor">Buscando artigos…</p>
+          <Esqueleto quantos={3} forma="linha" />
+        </>
       ) : 'erro' in parte ? (
         <p>Não deu para buscar os artigos agora.</p>
       ) : parte.itens.length === 0 ? (

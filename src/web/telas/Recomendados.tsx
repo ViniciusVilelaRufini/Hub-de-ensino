@@ -7,6 +7,7 @@ import { pesquisar } from '../api'
 import { guardados, type Guardado } from '../guardados'
 import { Cabecalho } from '../partes/Cabecalho'
 import { ChaveDoYoutube } from '../partes/ChaveDoYoutube'
+import { Esqueleto } from '../partes/Esqueleto'
 import type { Parte } from '../partes/Parte'
 import { rodape } from '../partes/rodape'
 import { CartaoDoAchado, FALHA_DOS_VIDEOS, type ErroDeVideo, type Video } from '../partes/VideoAchado'
@@ -116,7 +117,10 @@ export function Recomendados() {
                     {b.erro ? (
                       <p>{FALHA_DOS_VIDEOS[b.erro] ?? FALHA_DOS_VIDEOS.indisponivel}</p>
                     ) : b.videos === null ? (
-                      <p>Buscando vídeos…</p>
+                      <>
+                        <p className="so-leitor">Buscando vídeos…</p>
+                        <Esqueleto quantos={POR_BLOCO} forma="video" />
+                      </>
                     ) : b.videos.length === 0 ? (
                       <p>Nenhum vídeo novo sobre este assunto.</p>
                     ) : (

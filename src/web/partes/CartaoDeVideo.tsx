@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { videoPronto } from '../../shared/aulaPronta'
 import { NOMES_AREAS } from '../../shared/tipos'
 import type { Guardado } from '../guardados'
+import { SimboloDaArea } from './SimboloDaArea'
 import { emMinutos } from './tempo'
 
 export const capa = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
@@ -51,7 +52,10 @@ export function CartaoDeVideo({ registro, aoRemover }: { registro: Guardado; aoR
       <img data-voo={videoId} src={capa(videoId)} alt="" loading="lazy" />
       <div>
         <h3>{titulo}</h3>
-        <p>{`${NOMES_AREAS[registro.aula.materia]} · ${onde}`}</p>
+        <p className="area-do-cartao">
+          <SimboloDaArea area={registro.aula.materia} />
+          {`${NOMES_AREAS[registro.aula.materia]} · ${onde}`}
+        </p>
         <div className="acoes-do-cartao">
           {registro.terminou ? <a href={`/revisao/${videoId}`}>Revisar</a> : <a href={`/assistir/${videoId}`}>Retomar</a>}
           {/* A aula pronta vem do código: não há o que refazer. */}

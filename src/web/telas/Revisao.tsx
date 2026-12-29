@@ -199,12 +199,12 @@ function Conteudo({ registro }: { registro: Guardado }) {
                   {pratica.exercicios ? 'Continuar praticando' : 'Praticar'}
                 </button>
               )}
+              {id !== videoPronto.id && (
+                <a className="secundario" href={`/preparar/${id}?refazer=1`}>
+                  Refazer a aula
+                </a>
+              )}
             </div>
-            {id !== videoPronto.id && (
-              <a className="botao-leve" href={`/preparar/${id}?refazer=1`}>
-                Refazer a aula
-              </a>
-            )}
           </div>
           <section className="cartao-do-mapa" aria-labelledby="titulo-do-mapa" ref={mapa.ref}>
             <h2 id="titulo-do-mapa">Mapa mental completo</h2>

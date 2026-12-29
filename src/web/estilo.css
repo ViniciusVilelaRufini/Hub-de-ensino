@@ -6,6 +6,8 @@
   unicode-range: U+2070-209F;
 }
 
+/* O lugar da barra fica sempre reservado: a margem é a mesma em tela curta e comprida. */
+html { scrollbar-gutter: stable; }
 :root {
   --fundo: #f5f3ee;
   --tinta: #1e2227;
@@ -58,7 +60,12 @@
   /* A largura das telas e do topo, com a margem dos lados; a linha de texto corrido, uns 70 caracteres. */
   --largura: 1760px;
   --margem: 24px;
-  --leitura: 34em;
+  --leitura: 32em;
+  /* A mesma escala em todas as telas; o Início tem a dele. */
+  --titulo: clamp(42px, 5vw, 64px);
+  --titulo-da-secao: clamp(34px, 3.4vw, 42px);
+  --entre-blocos: 28px;
+  --entre-secoes: 52px;
 }
 
 /* O escuro só troca cores: grafite quente, com o laranja e o azul do design mais claros. */
@@ -185,7 +192,7 @@ button[aria-busy='true']::after {
 @keyframes vir-da-esquerda { from { opacity: 0; transform: translateX(-24px); } }
 
 .botao-leve {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 12px;
   border: 1.5px solid var(--contorno);
   border-radius: 6px;
@@ -210,7 +217,8 @@ button[aria-busy='true']::after {
 .marca span { width: 9px; height: 9px; border-radius: 50%; background: var(--laranja); box-shadow: 0 0 0 3px var(--laranja-claro); }
 .topo h1 { flex: 1 1 140px; font-family: var(--serifa); font-weight: 400; font-size: 27px; line-height: 1.1; }
 
-.assunto-identificado { font-family: var(--mono); font-size: 13px; color: var(--cinza); }
+.simbolo-da-area { flex: none; }
+.assunto-identificado { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 13px; color: var(--cinza); }
 .aviso-de-exemplo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; }
 .outro-exemplo { min-height: 36px; padding: 0 6px; border: 0; background: none; color: var(--sobre-palco-suave); font-family: var(--mono); font-size: 13px; text-decoration: underline; }
 @media (hover: hover) { .outro-exemplo:hover { color: var(--sobre-palco); } }
@@ -237,7 +245,7 @@ button[aria-busy='true']::after {
 .coluna-palco {
   /* O vídeo é limitado também pela altura da janela, para os controles caberem sem rolar.
      A reserva é o cabeçalho, as margens e a barra de controles; o que sobra na largura vai aos painéis. */
-  --reservado: 270px;
+  --reservado: 286px;
   flex: 999 1 560px;
   min-width: 0;
   max-width: min(1240px, max(520px, calc((100vh - var(--reservado)) * 16 / 9)));
@@ -260,7 +268,7 @@ button[aria-busy='true']::after {
   .separado .topo .escolha { flex-wrap: nowrap; }
   .separado .topo .escolha button { min-height: 32px; white-space: nowrap; }
   .separado main { padding-block: 8px; }
-  .separado .coluna-palco { --reservado: 224px; }
+  .separado .coluna-palco { --reservado: 232px; }
   .separado .controles { flex-direction: row; align-items: center; gap: 16px; padding-block: 8px; }
   .separado .linha-controles { flex: 1; align-items: center; min-width: 0; }
   .separado .tempo { white-space: nowrap; }

@@ -112,9 +112,15 @@ describe('Pesquisar', () => {
     rotas['/api/pesquisa/videos'] = () => new Promise<Response>((r) => (soltar = r))
     abrir('/pesquisar?q=luz')
     expect(await screen.findByText('Não deu para procurar no seu hub.')).toBeTruthy()
+    // O leitor de tela ouve o texto; quem vê tem o lugar dos cartões, já do tamanho deles.
     expect(parte('Vídeos').getByText('Buscando vídeos…')).toBeTruthy()
+    const vagos = () => [...document.querySelectorAll('.esqueletos')]
+    expect(vagos()).toHaveLength(1)
+    expect(vagos()[0]!.getAttribute('aria-hidden')).toBe('true')
+    expect(vagos()[0]!.children.length).toBeGreaterThan(0)
     await act(async () => soltar(json({ ok: true, valor: [] })))
     expect(await screen.findByText('Nenhum vídeo encontrado.')).toBeTruthy()
+    expect(vagos()).toHaveLength(0)
   })
 
   it('a falha dos artigos não afeta o hub nem os vídeos', async () => {

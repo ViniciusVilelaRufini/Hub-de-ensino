@@ -69,6 +69,13 @@ describe('Revisão', () => {
     expect(pedir).not.toHaveBeenCalled()
   })
 
+  it('Assistir de novo, Praticar e Refazer a aula ficam na mesma fileira, e a área tem o símbolo dela', () => {
+    abrir()
+    const fileira = screen.getByRole('link', { name: 'Assistir de novo' }).parentElement!
+    expect([...fileira.children].map((e) => e.textContent)).toEqual(['Assistir de novo', 'Praticar', 'Refazer a aula'])
+    expect(document.querySelector('.assunto-identificado .simbolo-da-area')).toBeTruthy()
+  })
+
   it('matemática mostra o mapa de matemática e o rodapé geral', () => {
     abrir({ aula: aulaParabola })
     expect(secao(/Mapa mental completo/).getByText(aulaParabola.mapa.raiz)).toBeTruthy()

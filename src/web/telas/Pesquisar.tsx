@@ -9,6 +9,7 @@ import type { Nivel } from '../../shared/tipos'
 import { Artigos } from '../partes/Artigos'
 import { Cabecalho } from '../partes/Cabecalho'
 import { Escolha } from '../partes/Escolha'
+import { Esqueleto } from '../partes/Esqueleto'
 import { LinhaDeAjuda } from '../partes/LinhaDeAjuda'
 import { NoSeuHub } from '../partes/NoSeuHub'
 import { Andamento, AvisoDeEmergencia, usePergunta } from '../partes/Resposta'
@@ -18,6 +19,9 @@ import type { Guardado } from '../guardados'
 import { navegar } from '../rota'
 import { enderecoDePreparo } from './comecar'
 import { RODAPE_GERAL } from './mensagens'
+
+/** Quantos vídeos o servidor pede ao YouTube. */
+const DE_CADA_BUSCA = 8
 
 type Escolhas = { nivel: Nivel; momento: Guardado['momento'] }
 /** A resposta escrita, com fontes. Só com o clique: pode ser cobrada. */
@@ -54,7 +58,10 @@ function Videos({ q, vez, escolhas }: { q: string; vez: number; escolhas: Escolh
   return (
     <Secao nome="Vídeos">
       {parte === null ? (
-        <p>Buscando vídeos…</p>
+        <>
+          <p className="so-leitor">Buscando vídeos…</p>
+          <Esqueleto quantos={DE_CADA_BUSCA} forma="video" />
+        </>
       ) : 'erro' in parte ? (
         <p>{FALHA_DOS_VIDEOS[parte.erro] ?? FALHA_DOS_VIDEOS.indisponivel}</p>
       ) : parte.itens.length === 0 ? (

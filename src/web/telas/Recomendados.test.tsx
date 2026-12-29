@@ -114,6 +114,19 @@ describe('Recomendados', () => {
     expect(bloco('Frações').getAllByText('Canal · 10:05')).toHaveLength(4)
   })
 
+  it('enquanto busca, guarda o lugar dos cartões; com o resultado, os esqueletos somem', async () => {
+    estudar('a', 'Luz')
+    let soltar!: (r: unknown) => void
+    responder = () => new Promise((r) => (soltar = r))
+    await abrir()
+    expect(bloco('Luz').getByText('Buscando vídeos…')).toBeTruthy()
+    expect(document.querySelectorAll('.esqueletos[aria-hidden="true"] > *')).toHaveLength(4)
+    soltar({ ok: true, valor: [achado('x')] })
+    await assentar()
+    expect(titulos('Luz')).toEqual(['Vídeo x'])
+    expect(document.querySelector('.esqueletos')).toBeNull()
+  })
+
   it('o segundo bloco espera o primeiro, para não trocar vídeos de lugar', async () => {
     estudar('a', 'Juros')
     estudar('b', 'Frações')
