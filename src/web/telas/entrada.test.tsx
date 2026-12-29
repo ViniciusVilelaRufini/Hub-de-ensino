@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aulaParada } from '../../shared/exemplos'
@@ -78,7 +78,7 @@ const chamadas = (caminho: string) => pedidos.filter((p) => p.caminho === caminh
 const botao = (nome: string | RegExp) => screen.getByRole('button', { name: nome })
 const clicar = (nome: string | RegExp) => fireEvent.click(botao(nome))
 function colar(texto: string) {
-  fireEvent.change(screen.getByRole('textbox', { name: /cole um link/ }), { target: { value: texto } })
+  fireEvent.change(screen.getByRole('textbox', { name: /quer aprender/ }), { target: { value: texto } })
   clicar('Começar')
 }
 const onde = () => window.location.pathname + window.location.search
@@ -115,38 +115,65 @@ describe('Início', () => {
 
   it('sem vídeos, avisa e mostra a aula pronta como exemplo; tem o caminho da demonstração', () => {
     abrir()
-    expect(screen.getByText('Nenhum vídeo por aqui ainda.')).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Revolução industrial/ }).getAttribute('href')).toBe('/assistir/neP2J172XDs')
+    expect(screen.getByRole('heading', { level: 2, name: 'Comece por um exemplo' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /Ver todos/ })).toBeNull()
+    expect(screen.getByRole('link', { name: /Ver o exemplo: Revolução industrial/ }).getAttribute('href')).toBe('/assistir/neP2J172XDs')
     expect(screen.getByRole('link', { name: 'Ver uma demonstração' }).getAttribute('href')).toBe('/demonstracao')
     expect(screen.getByText('Conteúdo educativo, preparado com IA. Confira as fontes.')).toBeTruthy()
   })
 
-  it('não há escolha de área, e o aviso da conta aparece antes de começar', () => {
+  it('só o essencial: sem descrições, exemplos nem aviso de custo; as duas escolhas têm nome', () => {
     abrir()
-    expect(screen.getAllByRole('radio').map((r) => (r as HTMLInputElement).name)).toEqual(['nivel', 'nivel', 'momento', 'momento'])
-    expect(screen.getByText(/usa a sua conta de IA/)).toBeTruthy()
+    const grupo = (name: string) => within(screen.getByRole('group', { name })).getAllByRole('button').map((b) => b.textContent)
+    expect(grupo('Seu nível')).toEqual(['Curioso', 'Estudante'])
+    expect(grupo('Quando aprender')).toEqual(['Ao vivo', 'No final'])
+    for (const sobra of [/Por exemplo/, /Explicações curtas/, /acompanham o vídeo/, /conta de IA/]) expect(screen.queryByText(sobra)).toBeNull()
   })
 
-  it('cartões: onde parou, Retomar ou Revisar, e remover com confirmação', () => {
+  it('com e sem vídeos, diz o que o hub faz e como funciona; os números de ajuda ficam nas outras telas', () => {
+    for (const comVideo of [false, true]) {
+      if (comVideo) guardados.salvar(registro())
+      abrir()
+      expect(screen.getByText(/O hub transforma vídeos do YouTube em aulas/)).toBeTruthy()
+      const faixa = within(screen.getByRole('region', { name: 'Como funciona' }))
+      expect(faixa.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Escolha', 'Assista', 'Revise'])
+      expect(faixa.queryAllByRole('link')).toEqual([])
+      expect(screen.queryByRole('link', { name: /^(192|188)$/ })).toBeNull()
+      cleanup()
+    }
+  })
+
+  // "Começar" com um link já prepara a aula, sem passar por outro aviso: aqui é a última chance de dizer.
+  it('com um link de vídeo novo no campo, avisa do custo antes de começar', () => {
+    guardados.salvar(registro())
+    abrir()
+    const campo = screen.getByRole('textbox', { name: /quer aprender/ })
+    const escrever = (value: string) => fireEvent.change(campo, { target: { value } })
+    escrever('fotossíntese')
+    expect(screen.queryByText(/usa a sua conta de IA/)).toBeNull()
+    escrever('https://youtu.be/bbbbbbbbbbb')
+    expect(screen.getByText(/usa a sua conta de IA/)).toBeTruthy()
+    // O já estudado abre direto e não custa.
+    escrever(URL_VIDEO)
+    expect(screen.queryByText(/usa a sua conta de IA/)).toBeNull()
+  })
+
+  it('o cartão é um link só, com o ponto em que parou, e não remove', () => {
     guardados.salvar(registro())
     guardados.salvar(registro({ legenda: { ...legenda, videoId: 'bbbbbbbbbbb', titulo: 'Outro' }, terminou: true, parouEm: 522 }))
     abrir()
-    expect(screen.getByText('Parou em 2:21 de 8:42')).toBeTruthy()
-    expect(screen.getByText('Assistido até o fim')).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Retomar/ }).getAttribute('href')).toBe(`/assistir/${ID}`)
-    expect(screen.getByRole('link', { name: /Revisar/ }).getAttribute('href')).toBe('/revisao/bbbbbbbbbbb')
-    clicar('Remover Outro')
-    expect(guardados.ler('bbbbbbbbbbb')).toBeTruthy()
-    clicar('Confirmar remoção de Outro')
-    expect(guardados.ler('bbbbbbbbbbb')).toBeNull()
-    expect(screen.queryByText('Outro')).toBeNull()
+    const cartoes = within(screen.getByRole('region', { name: 'Continuar' })).getAllByRole('listitem')
+    expect(cartoes.map((c) => within(c).getAllByRole('link').length)).toEqual([1, 1])
+    expect(screen.getByRole('link', { name: `Retomar ${legenda.titulo}, parou em 2:21 de 8:42` }).getAttribute('href')).toBe(`/assistir/${ID}`)
+    expect(screen.getByRole('link', { name: 'Revisar Outro, assistido até o fim' }).getAttribute('href')).toBe('/revisao/bbbbbbbbbbb')
+    expect(screen.queryByRole('button', { name: /Remover/ })).toBeNull()
   })
 
   it('vídeo já estudado abre direto, com as escolhas, sem chamar a IA', async () => {
     guardados.salvar(registro())
     abrir()
-    fireEvent.click(screen.getByRole('radio', { name: /Estudante/ }))
-    fireEvent.click(screen.getByRole('radio', { name: /No final/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Estudante' }))
+    fireEvent.click(screen.getByRole('button', { name: 'No final' }))
     colar(`  ${URL_VIDEO}?t=90  `)
     await waitFor(() => expect(onde()).toBe(`/assistir/${ID}?t=90`))
     expect(guardados.ler(ID)).toMatchObject({ nivel: 'estudante', momento: 'no-final' })
@@ -156,7 +183,7 @@ describe('Início', () => {
   it('sem IA conectada, leva a Conectar IA guardando o vídeo e as escolhas', async () => {
     rotas['/api/conexoes'] = () => json([])
     abrir()
-    fireEvent.click(screen.getByRole('radio', { name: /Estudante/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Estudante' }))
     colar(`youtube.com/shorts/${ID}`)
     await waitFor(() => expect(window.location.pathname).toBe('/conectar'))
     expect(new URLSearchParams(window.location.search).get('voltar')).toBe(`/preparar/${ID}?nivel=estudante&momento=ao-vivo`)
@@ -185,7 +212,7 @@ describe('Início', () => {
       window.history.replaceState(null, '', '/')
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
-    expect(screen.getByRole('textbox', { name: /cole um link/ })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: /quer aprender/ })).toBeTruthy()
     expect(document.title).toBe('Hub de ensino')
   })
 })

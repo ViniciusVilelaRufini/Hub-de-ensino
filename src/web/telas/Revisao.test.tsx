@@ -142,7 +142,7 @@ describe('Revisão', () => {
     render(<App />)
     expect(await screen.findByText(/ainda não tem aula/)).toBeTruthy()
     expect(window.location.pathname).toBe('/')
-    const campo = screen.getByRole('textbox', { name: /cole um link/ }) as HTMLInputElement
+    const campo = screen.getByRole('textbox', { name: /quer aprender/ }) as HTMLInputElement
     expect(campo.value).toBe('https://www.youtube.com/watch?v=zzzzzzzzzzz')
     expect(campo.getAttribute('aria-invalid')).toBe('false')
   })

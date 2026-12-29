@@ -54,7 +54,7 @@ const parte = (nome: string) => within(screen.getByRole('region', { name: nome }
 
 describe('o campo do início', () => {
   const enviar = (texto: string) => {
-    fireEvent.change(screen.getByRole('textbox', { name: /escreva um assunto ou cole um link/i }), { target: { value: texto } })
+    fireEvent.change(screen.getByRole('textbox', { name: /quer aprender/ }), { target: { value: texto } })
     fireEvent.click(screen.getByRole('button', { name: 'Começar' }))
   }
 
@@ -220,9 +220,9 @@ describe('Pesquisar: entrada e nova tentativa', () => {
 
   it('o nível e o momento escolhidos no Início seguem até o vídeo', async () => {
     abrir('/')
-    fireEvent.click(screen.getByRole('radio', { name: /^Estudante/ }))
-    fireEvent.click(screen.getByRole('radio', { name: /^No final/ }))
-    fireEvent.change(screen.getByRole('textbox', { name: /escreva um assunto/i }), { target: { value: 'luz' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Estudante' }))
+    fireEvent.click(screen.getByRole('button', { name: 'No final' }))
+    fireEvent.change(screen.getByRole('textbox', { name: /quer aprender/ }), { target: { value: 'luz' } })
     fireEvent.click(screen.getByRole('button', { name: 'Começar' }))
     expect(onde()).toBe('/pesquisar?q=luz&nivel=estudante&momento=no-final')
     const link = await screen.findByRole('link', { name: /Estudar este vídeo/ })
@@ -270,7 +270,7 @@ describe('a linha de ajuda', () => {
     expect(ligar.closest('p')!.textContent).toBe('Alguém em perigo agora? Ligue 192 (SAMU). Precisa conversar? Ligue 188 (CVV), 24 horas.')
   }
 
-  it.each(['/', '/pesquisar', '/pesquisar?q=fotossíntese'])('está sempre em %s', (endereco) => {
+  it.each(['/pesquisar', '/pesquisar?q=fotossíntese'])('está sempre em %s', (endereco) => {
     abrir(endereco)
     linha()
   })

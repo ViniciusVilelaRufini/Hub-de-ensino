@@ -55,6 +55,10 @@
   --medio: 200ms;
   --tela: 280ms;
   --curva: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* A largura das telas e do topo, com a margem dos lados; a linha de texto corrido, uns 70 caracteres. */
+  --largura: 1760px;
+  --margem: 24px;
+  --leitura: 34em;
 }
 
 /* O escuro só troca cores: grafite quente, com o laranja e o azul do design mais claros. */
@@ -92,6 +96,9 @@
   color-scheme: dark;
 }
 
+@media (max-width: 599px) { :root { --margem: 16px; } }
+@media (min-width: 1100px) { :root { --margem: 48px; } }
+
 *, *::before, *::after { box-sizing: border-box; }
 
 body {
@@ -119,23 +126,23 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 /* Os botões com texto têm sombra: ao apertar, andam até ela. A sombra anda ao contrário na mesma
    medida, então parece parada. */
-.principal, .secundario, .botao-leve, .aviso-do-dia {
+.principal, .secundario, .botao-leve {
   --salto: 3px;
   position: relative;
   box-shadow: var(--salto) var(--salto) 0 var(--sombra-do-botao, var(--traco));
   transition: transform var(--medio) var(--curva), box-shadow var(--medio) var(--curva);
 }
-.principal, .aviso-do-dia { --sombra-do-botao: var(--laranja); }
+.principal { --sombra-do-botao: var(--laranja); }
 @media (hover: hover) {
-  .principal:hover, .secundario:hover, .botao-leve:hover, .aviso-do-dia:hover { --salto: 5px; }
+  .principal:hover, .secundario:hover, .botao-leve:hover { --salto: 5px; }
 }
-.principal:active:not(:disabled), .secundario:active:not(:disabled), .botao-leve:active:not(:disabled), .aviso-do-dia:active {
+.principal:active:not(:disabled), .secundario:active:not(:disabled), .botao-leve:active:not(:disabled) {
   transform: translate(var(--salto), var(--salto));
   box-shadow: 0 0 0 var(--sombra-do-botao, var(--traco));
   transition-duration: var(--rapido);
 }
 /* O lugar de onde o botão saiu continua clicável: sem isto, apertar na beirada perderia o clique. */
-.principal:active::before, .secundario:active::before, .botao-leve:active::before, .aviso-do-dia:active::before {
+.principal:active::before, .secundario:active::before, .botao-leve:active::before {
   content: '';
   position: absolute;
   inset: calc(-2px - var(--salto)) 0 0 calc(-2px - var(--salto));
@@ -386,8 +393,8 @@ button[aria-busy='true']::after {
 
 @media (prefers-reduced-motion: reduce) {
   .momento-salvo, .momento-salvo path, .escrevendo span, .momentos li.chegando { animation: none; }
-  button, .escolha button, .paineis, .principal, .secundario, .botao-leve, .aviso-do-dia, .escolha[data-marcado='desliza']::before { transition: none; }
-  button:active:not(:disabled), .principal:active:not(:disabled), .secundario:active:not(:disabled), .botao-leve:active:not(:disabled), .aviso-do-dia:active { transform: none; }
+  button, .escolha button, .paineis, .principal, .secundario, .botao-leve, .escolha[data-marcado='desliza']::before { transition: none; }
+  button:active:not(:disabled), .principal:active:not(:disabled), .secundario:active:not(:disabled), .botao-leve:active:not(:disabled) { transform: none; }
   button[aria-busy='true']::after { animation: none; }
 }
 

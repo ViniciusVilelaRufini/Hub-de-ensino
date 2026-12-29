@@ -155,23 +155,25 @@ describe('Os cartões no resto do site', () => {
     estudado()
     incluir('2027-01-10')
     abrir('/')
-    expect(screen.queryByRole('link', { name: /para hoje/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /para rever hoje/ })).toBeNull()
     cleanup()
     localStorage.clear()
     estudado()
     incluir()
     abrir('/')
-    expect(screen.getByRole('link', { name: /4 cartões para hoje/ }).getAttribute('href')).toBe('/hoje')
+    expect(screen.getByRole('link', { name: '4 cartões para rever hoje' }).getAttribute('href')).toBe('/hoje')
   })
 
-  it('remover o vídeo no início apaga os cartões dele', () => {
+  it('remover o vídeo na biblioteca apaga os cartões dele, e o início não chama mais para rever', () => {
     estudado()
     incluir()
-    abrir('/')
+    abrir('/biblioteca')
     fireEvent.click(screen.getByRole('button', { name: 'Remover Revoluções' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar remoção de Revoluções' }))
     expect(memoria.listar()).toEqual([])
-    expect(screen.queryByRole('link', { name: /para hoje/ })).toBeNull()
+    cleanup()
+    abrir('/')
+    expect(screen.queryByRole('link', { name: /para rever hoje/ })).toBeNull()
   })
 
   it('abrir a revisão do vídeo põe os cartões na memória; o início, não', () => {

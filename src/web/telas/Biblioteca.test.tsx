@@ -108,11 +108,11 @@ describe('Biblioteca', () => {
     expect(screen.getByText(/não pôde ser lida/)).toBeTruthy()
   })
 
-  it('o início mostra os 3 mais recentes e leva a todos', () => {
-    guardados.salvar(video('ccccccccccc', 'Terceiro', aulaParada, '04'))
-    guardados.salvar(video('ddddddddddd', 'Quarto', aulaParada, '05'))
+  it('o início mostra uma fileira dos mais recentes e leva a todos, dizendo quantos são', () => {
+    for (const n of [3, 4, 5, 6, 7, 8]) guardados.salvar(video(String(n).repeat(11), `Vídeo ${n}`, aulaParada, `0${n + 1}`))
     abrir('/')
-    expect(titulos()).toEqual(['Quarto', 'Terceiro', 'Parábolas na prática'])
-    expect(screen.getByRole('link', { name: 'Ver todos' }).getAttribute('href')).toBe('/biblioteca')
+    const fileira = within(screen.getByRole('region', { name: 'Continuar' }))
+    expect(fileira.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([8, 7, 6, 5].map((n) => `Vídeo ${n}`))
+    expect(screen.getByRole('link', { name: 'Ver todos (8)' }).getAttribute('href')).toBe('/biblioteca')
   })
 })

@@ -81,7 +81,7 @@ describe('mudar o estado e trocar de tela são uma coisa só', () => {
     await assentar()
     expect(window.location.pathname).toBe(nome === 'Cancelar' ? '/biblioteca' : '/')
     expect(lerPreparo()).toBeNull()
-    expect(vistos.filter((v) => !/Preparando/.test(v))).toEqual([nome === 'Cancelar' ? 'Minha biblioteca' : expect.stringMatching(/Assista/)])
+    expect(vistos.filter((v) => !/Preparando/.test(v))).toEqual([nome === 'Cancelar' ? 'Minha biblioteca' : expect.stringMatching(/quer aprender/)])
   })
 
   it('cancelar uma aula nova não mostra "Preparar a aula" no caminho', async () => {
@@ -111,7 +111,7 @@ describe('mudar o estado e trocar de tela são uma coisa só', () => {
 
   it('começar do início não prepara nada se a pessoa sai antes da troca', async () => {
     abrir('/')
-    fireEvent.change(screen.getByRole('textbox', { name: /cole um link/ }), { target: { value: `https://youtu.be/${ID}` } })
+    fireEvent.change(screen.getByRole('textbox', { name: /quer aprender/ }), { target: { value: `https://youtu.be/${ID}` } })
     fireEvent.click(screen.getByRole('button', { name: 'Começar' }))
     await waitFor(() => expect(window.location.pathname).toBe(`/preparar/${ID}`))
     await ir('/hoje')
@@ -123,7 +123,7 @@ describe('mudar o estado e trocar de tela são uma coisa só', () => {
   it('vídeo recusado não deixa a tela vazia antes de voltar ao início', async () => {
     doYoutube = () => json({ ok: false, erro: 'video-bloqueado' })
     abrir('/')
-    fireEvent.change(screen.getByRole('textbox', { name: /cole um link/ }), { target: { value: `https://youtu.be/${ID}` } })
+    fireEvent.change(screen.getByRole('textbox', { name: /quer aprender/ }), { target: { value: `https://youtu.be/${ID}` } })
     fireEvent.click(screen.getByRole('button', { name: 'Começar' }))
     await screen.findByText('Este vídeo só pode ser visto no próprio YouTube.')
     expect(vistos).not.toContain('sem título')
@@ -133,7 +133,7 @@ describe('mudar o estado e trocar de tela são uma coisa só', () => {
     let acabar!: () => void
     aula = () => new Promise((ok) => (acabar = () => ok(linhas({ aula: aulaParada, uso: { entrada: 1, saida: 1 }, custo: 0.1 }))))
     abrir('/')
-    fireEvent.change(screen.getByRole('textbox', { name: /cole um link/ }), { target: { value: `https://youtu.be/${ID}` } })
+    fireEvent.change(screen.getByRole('textbox', { name: /quer aprender/ }), { target: { value: `https://youtu.be/${ID}` } })
     fireEvent.click(screen.getByRole('button', { name: 'Começar' }))
     await titulo(/Preparando/)
     await waitFor(() => expect(acabar).toBeTruthy())

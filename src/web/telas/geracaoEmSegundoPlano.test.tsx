@@ -43,7 +43,7 @@ const voltar = () =>
 async function gerando() {
   window.history.replaceState(null, '', '/')
   render(<App />)
-  fireEvent.change(screen.getByRole('textbox', { name: /cole um link/ }), { target: { value: `https://youtu.be/${ID}` } })
+  fireEvent.change(screen.getByRole('textbox', { name: /quer aprender/ }), { target: { value: `https://youtu.be/${ID}` } })
   fireEvent.click(screen.getByRole('button', { name: 'Começar' }))
   await waitFor(() => expect(pedidosDeAula).toBe(1))
 }
@@ -93,7 +93,7 @@ describe('Voltar do navegador durante uma geração paga', () => {
     await gerando()
     await voltar()
     await act(async () => navegar('/'))
-    fireEvent.change(screen.getByRole('textbox', { name: /cole um link/ }), { target: { value: 'https://youtu.be/ttttttttttT' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /quer aprender/ }), { target: { value: 'https://youtu.be/ttttttttttT' } })
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Começar' })))
     expect(window.location.pathname).toBe('/preparar/ttttttttttT')
     expect(sinal.aborted).toBe(false)
