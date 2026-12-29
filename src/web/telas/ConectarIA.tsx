@@ -1,5 +1,6 @@
 // Conectar IA: o login deste computador ou uma chave de API. A chave vai direto
 // do campo para o servidor local, sem passar pelo estado do React nem pelo navegador.
+import logoDoChatGPT from '../partes/chatgpt-logo-white.svg'
 import { useAvisos } from '../avisos'
 import { Cabecalho } from '../partes/Cabecalho'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -299,7 +300,8 @@ export function ConectarIA({ busca }: { busca: string }) {
                 aoConfirmar={() => fazer(() => chatgpt.comecar())}
                 data-oai-siwc-button
               >
-                {/* LOGO OFICIAL DO CHATGPT: entra aqui, quando a pessoa autorizar o download. Sem imitação. */}
+                {/* Arquivo oficial, sem alteração: developers.openai.com/siwc/website */}
+                <img src={logoDoChatGPT} alt="" width={21} height={21} />
                 Continuar com ChatGPT
               </EmDoisPassos>
             )}

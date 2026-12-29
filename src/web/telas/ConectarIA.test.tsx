@@ -326,6 +326,13 @@ describe('Continuar com ChatGPT', () => {
     estado = { situacao: 'conectado', motivo: null, conectada: true }
   }
 
+  it('o botão leva o logo oficial, que o leitor de tela não repete', async () => {
+    abrir()
+    const logo = (await waitFor(continuar)).querySelector('img')
+    expect(logo?.getAttribute('src')).toMatch(/chatgpt-logo-white|^data:image\/svg/)
+    expect(logo?.getAttribute('alt')).toBe('')
+  })
+
   it('o aviso do plano é modal, e fechar devolve o foco à tela', async () => {
     const modal = vi.fn(function (this: HTMLDialogElement) { this.setAttribute('open', '') })
     HTMLDialogElement.prototype.showModal = modal

@@ -250,7 +250,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 .linha-de-ajuda a { color: var(--tinta); font-weight: 600; }
 
 /* Entrar com ChatGPT */
-.continuar-com-chatgpt { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 24px; border: 1.5px solid #000; border-radius: 8px; background: #000; color: #fff; font-family: var(--mono); font-weight: 600; font-size: 16px; cursor: pointer; }
+.continuar-com-chatgpt { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 0 24px; border: 1.5px solid #000; border-radius: 8px; background: #000; color: #fff; font-family: var(--mono); font-weight: 600; font-size: 16px; cursor: pointer; }
 .continuar-com-chatgpt:disabled { opacity: .5; cursor: default; }
 .plano-chatgpt { font-size: 14px; }
 .plano-chatgpt a.principal { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 8px; background: var(--tinta); color: var(--cartao); text-decoration: none; }
