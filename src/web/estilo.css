@@ -235,8 +235,12 @@ button:disabled { cursor: default; opacity: 0.5; }
 .barra-de-tempo input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--azul); }
 .barra-de-tempo input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -5px; border: 2px solid var(--cartao); border-radius: 50%; background: var(--tinta); }
 .marcadores { position: relative; height: 30px; margin: 0 8px; }
-.marcadores button { position: absolute; top: 0; width: 32px; height: 30px; margin-left: -16px; padding: 0; display: grid; place-items: center; border: 0; background: none; }
+.marcadores button { position: absolute; top: 0; width: 28px; height: 30px; margin-left: -14px; padding: 0; display: grid; place-items: center; border: 0; background: none; }
 .marcadores span { width: 24px; height: 24px; display: grid; place-items: center; border: 1.5px solid var(--borda-forte); border-radius: 50%; background: var(--cartao); color: var(--cinza); font-family: var(--mono); font-weight: 600; font-size: 12px; }
+.marcadores i { position: absolute; top: -15px; width: 2px; height: 6px; margin-left: -1px; background: var(--cartao); pointer-events: none; }
+/* Barra estreita (celular): os números seguem em ordem, quebrando a linha. */
+.marcadores.em-lista { display: flex; flex-wrap: wrap; height: auto; margin: 0 8px; }
+.marcadores.em-lista button { position: static; margin-left: 0; }
 .marcadores .vista span { border-color: var(--azul); color: var(--azul-escuro); }
 .marcadores .agora span { border-color: var(--azul); background: var(--azul); color: var(--sobre-azul); }
 .tempo { flex: none; padding-top: 2px; font-family: var(--mono); font-size: 14px; font-variant-numeric: tabular-nums; }
