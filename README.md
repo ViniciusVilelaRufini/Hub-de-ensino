@@ -92,7 +92,7 @@ A cota gratuita padrão dá cerca de 100 buscas por dia.
 
 ### Recomendados
 
-A aba **Recomendados** mostra vídeos sobre os assuntos das aulas que você já estudou, sem você escolher nada e sem usar a IA. Com a chave, abrir a aba envia o nome de cada assunto ao YouTube: os 3 mais recentes sozinhos (até 3 das buscas do dia), os demais quando você clica em **Mostrar mais assuntos**. A mesma busca não é repetida por 24 horas enquanto o hub estiver aberto. Sem a chave, cada assunto tem o link **Buscar no YouTube**.
+A aba **Recomendados** mostra vídeos sobre os assuntos das aulas que você já estudou, sem você escolher nada e sem usar a IA. Com a chave, abrir a aba envia o nome de cada assunto ao YouTube: os 3 mais recentes sozinhos (até 3 das buscas do dia), os demais quando você clica em **Mostrar mais assuntos**. A mesma busca não é repetida por 24 horas enquanto o hub estiver aberto. Sem a chave, a própria aba mostra onde colá-la; ao salvar, os vídeos aparecem ali.
 
 ## Modo escuro
 

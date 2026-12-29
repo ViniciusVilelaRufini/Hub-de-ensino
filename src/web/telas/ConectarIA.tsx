@@ -2,10 +2,12 @@
 // do campo para o servidor local, sem passar pelo estado do React nem pelo navegador.
 import logoDoChatGPT from '../partes/chatgpt-logo-white.svg'
 import { useAvisos } from '../avisos'
+import { ChaveDoYoutube } from '../partes/ChaveDoYoutube'
+import { EmDoisPassos } from '../partes/EmDoisPassos'
 import { Cabecalho } from '../partes/Cabecalho'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Conexao, ErroIA, Provedor } from '../../shared/tipos'
-import { lerConexoes, mudarConexao, testarConexao, lerChaveYoutube, mudarChaveYoutube, lerChatGPT, comecarChatGPT, cancelarChatGPT, type EstadoDoChatGPT, lerAvisoDasConexoes, lerComandoDoLogin } from '../api'
+import { lerConexoes, mudarConexao, testarConexao, lerChatGPT, comecarChatGPT, cancelarChatGPT, type EstadoDoChatGPT, lerAvisoDasConexoes, lerComandoDoLogin } from '../api'
 import { PlanoChatGPT } from '../partes/PlanoChatGPT'
 import { navegar } from '../rota'
 import { comecar } from './comecar'
@@ -453,36 +455,6 @@ function ComandoDoLogin({ comando }: { comando: string }) {
   )
 }
 
-/** Botão que pede um segundo clique quando há o que perder. */
-function EmDoisPassos(props: {
-  className: string
-  /** Texto do segundo clique; nulo quando um só basta. */
-  confirmacao: string | null
-  ocupado: boolean
-  aoConfirmar: () => void
-  children: ReactNode
-  'data-oai-siwc-button'?: boolean
-}) {
-  const [confirmando, setConfirmando] = useState(false)
-  const pedindo = confirmando && props.confirmacao !== null
-  return (
-    <button
-      type="button"
-      className={pedindo ? `${props.className} perigo` : props.className}
-      disabled={props.ocupado}
-      data-oai-siwc-button={props['data-oai-siwc-button'] || undefined}
-      onClick={() => {
-        const direto = props.confirmacao === null || confirmando
-        setConfirmando(!direto)
-        if (direto) props.aoConfirmar()
-      }}
-      onBlur={() => setConfirmando(false)}
-    >
-      {pedindo ? props.confirmacao : props.children}
-    </button>
-  )
-}
-
 function FormDaChave(props: {
   provedor: Provedor
   site: string
@@ -519,81 +491,5 @@ function FormDaChave(props: {
         </div>
       </form>
     </>
-  )
-}
-
-/** A chave da busca de vídeos: não é uma IA e não é obrigatória. */
-function ChaveDoYoutube() {
-  const [final, setFinal] = useState<string | null>(null)
-  const [erro, setErro] = useState<string | null>(null)
-  const [ocupado, setOcupado] = useState(false)
-  const campo = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    lerChaveYoutube().then((c) => setFinal(c.final), () => {})
-  }, [])
-
-  const mudar = async (chave: string | null) => {
-    setOcupado(true)
-    setErro(null)
-    try {
-      const r = await mudarChaveYoutube(chave)
-      if (r.ok) {
-        setFinal(r.valor.final)
-        if (campo.current) campo.current.value = ''
-      } else setErro(r.mensagem ?? 'Não deu para fazer essa mudança.')
-    } catch {
-      setErro(SEM_SERVIDOR)
-    }
-    setOcupado(false)
-  }
-
-  return (
-    <section className="cartao-de-conexao surge" aria-labelledby="conexao-youtube">
-      <h2 id="conexao-youtube">Busca de vídeos no YouTube</h2>
-      <p>
-        Opcional e gratuita: com uma chave da YouTube Data API, a pesquisa mostra os vídeos aqui (cota padrão de 100 buscas por dia). Sem
-        ela, o resto funciona igual.
-      </p>
-      <ol className="passos-da-chave">
-        <li>
-          Entre em{' '}
-          <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener noreferrer">
-            console.cloud.google.com
-          </a>{' '}
-          e ative a “YouTube Data API v3”.
-        </li>
-        <li>Crie uma chave de API e copie.</li>
-        <li>Cole aqui e salve.</li>
-      </ol>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          void mudar(campo.current!.value)
-        }}
-      >
-        <label htmlFor="chave-youtube">Chave do YouTube</label>
-        <div>
-          <input ref={campo} id="chave-youtube" type="password" autoComplete="new-password" spellCheck={false} />
-          <button type="submit" className="principal" disabled={ocupado}>
-            Salvar
-          </button>
-        </div>
-      </form>
-      {final && (
-        <div className="conexao-guardada">
-          <p>Chave guardada, termina em {final}</p>
-          <div className="botoes">
-            <EmDoisPassos className="botao-leve" confirmacao="Confirmar remoção" ocupado={ocupado} aoConfirmar={() => void mudar(null)}>
-              Remover
-            </EmDoisPassos>
-          </div>
-        </div>
-      )}
-      {erro && (
-        <p className="erro-do-campo" role="alert">
-          {erro}
-        </p>
-      )}
-    </section>
   )
 }

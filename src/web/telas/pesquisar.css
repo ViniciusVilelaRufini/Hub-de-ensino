@@ -54,3 +54,4 @@
 .porque-estudou { font-size: 15px; color: var(--cinza); overflow-wrap: anywhere; }
 .parte-da-pesquisa > h2 { overflow-wrap: anywhere; }
 .mais-assuntos { align-self: center; }
+.ativar-videos { display: flex; flex-direction: column; gap: 20px; max-width: 760px; margin-top: 28px; }

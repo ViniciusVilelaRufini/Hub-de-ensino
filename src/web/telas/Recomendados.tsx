@@ -6,9 +6,10 @@ import { radicais } from '../../shared/radicais'
 import { pesquisar } from '../api'
 import { guardados, type Guardado } from '../guardados'
 import { Cabecalho } from '../partes/Cabecalho'
+import { ChaveDoYoutube } from '../partes/ChaveDoYoutube'
 import type { Parte } from '../partes/Parte'
 import { rodape } from '../partes/rodape'
-import { BuscarNoYouTube, CartaoDoAchado, FALHA_DOS_VIDEOS, type ErroDeVideo, type Video } from '../partes/VideoAchado'
+import { CartaoDoAchado, FALHA_DOS_VIDEOS, type ErroDeVideo, type Video } from '../partes/VideoAchado'
 import { RODAPE_GERAL } from './mensagens'
 
 /** Quantos assuntos são buscados por vez: cada um gasta uma das buscas do dia. */
@@ -53,6 +54,12 @@ export function Recomendados() {
     }
   }, [assuntos, quantos, semChave])
 
+  /** Com a chave guardada aqui mesmo, os vídeos entram sem sair da tela. */
+  const buscarDeNovo = () => {
+    pedidos.current.clear()
+    setAchados({})
+  }
+
   // Fora os já estudados e os que um bloco acima já mostrou. Um bloco só aparece depois dos de cima,
   // para os vídeos não trocarem de lugar.
   const usados = new Set(estudados.map((g) => g.legenda.videoId))
@@ -90,16 +97,23 @@ export function Recomendados() {
           </div>
         ) : assuntos.length === 0 ? (
           <p>Não há assunto para recomendar agora.</p>
+        ) : semChave ? (
+          <div className="ativar-videos">
+            <p role="status">
+              Já sabemos os seus assuntos: {assuntos.slice(0, DE_CADA_VEZ).map((a) => a.nome).join(', ')}. Falta só a chave gratuita do YouTube para os
+              vídeos aparecerem aqui dentro.
+            </p>
+            <ChaveDoYoutube aoGuardar={buscarDeNovo} />
+          </div>
         ) : (
           <>
-            {semChave && <p role="status">{FALHA_DOS_VIDEOS['sem-chave']}</p>}
             <div className="partes-da-pesquisa">
               {blocos.map((b) => (
                 <section key={b.chave} className="parte-da-pesquisa" aria-label={b.nome}>
                   <h2>{b.nome}</h2>
                   <div aria-live="polite">
                     <p className="porque-estudou">{`Porque você estudou: ${b.estudado.legenda.titulo}`}</p>
-                    {semChave ? null : b.erro ? (
+                    {b.erro ? (
                       <p>{FALHA_DOS_VIDEOS[b.erro] ?? FALHA_DOS_VIDEOS.indisponivel}</p>
                     ) : b.videos === null ? (
                       <p>Buscando vídeos…</p>
@@ -112,7 +126,6 @@ export function Recomendados() {
                         ))}
                       </ul>
                     )}
-                    <BuscarNoYouTube q={b.nome} />
                   </div>
                 </section>
               ))}

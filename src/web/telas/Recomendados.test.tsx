@@ -24,6 +24,7 @@ function estudar(letra: string, assunto: string, extra: Partial<Guardado> = {}, 
 }
 
 let buscas: string[]
+let chave: string | null
 let todos: string[]
 let responder: (q: string) => unknown | Promise<unknown>
 
@@ -31,12 +32,18 @@ beforeEach(() => {
   localStorage.clear()
   dia = 0
   buscas = []
+  chave = null
   todos = []
   responder = () => ({ ok: true, valor: [] })
-  vi.stubGlobal('fetch', async (caminho: string) => {
+  vi.stubGlobal('fetch', async (caminho: string, opcoes?: RequestInit) => {
     todos.push(caminho)
     const url = new URL(caminho, 'http://hub')
     if (url.pathname === '/api/conexoes') return json([])
+    if (url.pathname === '/api/conexoes/youtube') {
+      if (opcoes?.method === 'PUT') chave = JSON.parse(String(opcoes.body)).chave
+      const valor = { final: chave?.slice(-4) ?? null }
+      return json(opcoes?.method === 'PUT' ? { ok: true, valor } : valor)
+    }
     if (url.pathname !== '/api/pesquisa/videos') throw new Error(`não esperado: ${caminho}`)
     buscas.push(url.searchParams.get('q')!)
     return json(await responder(url.searchParams.get('q')!))
@@ -122,7 +129,6 @@ describe('Recomendados', () => {
     await assentar()
     expect(titulos('Frações')).toEqual(['repetido'])
     expect(bloco('Juros').getByText('Nenhum vídeo novo sobre este assunto.')).toBeTruthy()
-    expect(bloco('Juros').getByRole('link', { name: 'Buscar no YouTube' }).getAttribute('href')).toBe('https://www.youtube.com/results?search_query=Juros')
   })
 
   it('busca sozinho só os 3 mais recentes; o botão traz de 3 em 3', async () => {
@@ -140,19 +146,26 @@ describe('Recomendados', () => {
     expect(mais()).toBeNull()
   })
 
-  it('sem chave do YouTube: uma explicação só, e cada assunto com o link de busca', async () => {
+  it('sem chave: pede a chave ali mesmo e, ao salvar, os vídeos aparecem sem sair da tela', async () => {
     'abcd'.split('').forEach((l, i) => estudar(l, `Assunto ${i + 1}`))
-    responder = () => ({ ok: false, erro: 'sem-chave' })
+    responder = () => (chave ? { ok: true, valor: [achado('z', 'Chegou')] } : { ok: false, erro: 'sem-chave' })
     await abrir()
-    const conectar = screen.getAllByRole('link', { name: 'Conectar IA' }).filter((a) => !a.closest('nav'))
-    expect(conectar).toHaveLength(1)
-    expect(conectar[0]!.getAttribute('href')).toBe('/conectar')
-    expect(screen.getAllByRole('link', { name: 'Buscar no YouTube' })).toHaveLength(3)
-    fireEvent.click(screen.getByRole('button', { name: 'Mostrar mais assuntos' }))
+    expect(screen.getByRole('region', { name: 'Busca de vídeos no YouTube' })).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('Assunto 4, Assunto 3, Assunto 2')
+    fireEvent.change(screen.getByLabelText('Chave do YouTube'), { target: { value: 'AIzaSy-teste' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     await assentar()
-    expect(screen.getAllByRole('link', { name: 'Buscar no YouTube' })).toHaveLength(4)
-    // Já se sabe que não há chave.
-    expect(buscas).toHaveLength(3)
+    await assentar()
+    expect(window.location.pathname).toBe('/recomendados')
+    expect(titulos('Assunto 4')).toEqual(['Chegou'])
+    expect(screen.queryByLabelText('Chave do YouTube')).toBeNull()
+    expect(buscas).toHaveLength(6)
+  })
+
+  it('nenhum botão ou link de assunto leva ao YouTube', async () => {
+    estudar('a', 'Juros')
+    await abrir()
+    expect([...document.querySelectorAll('main a')].filter((a) => a.getAttribute('href')!.includes('youtube.com'))).toEqual([])
   })
 
   it.each([
