@@ -5,7 +5,7 @@
 
 .quadro { container-type: inline-size; display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 16px; border: 1.5px solid var(--contorno); border-radius: 10px; background: var(--cartao); overflow-wrap: anywhere; }
 .quadro figcaption { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px dashed var(--linha); font-family: var(--mono); font-weight: 600; font-size: 13px; }
-.quadro figcaption button { flex: none; min-height: 32px; font-size: 12px; }
+.quadro figcaption button { flex: none; font-size: 12px; }
 .quadro-corpo { font-size: 15px; line-height: 1.4; }
 .quadro-corpo h4 { font-family: var(--mono); font-weight: 600; font-size: 13px; }
 .quadro-corpo strong { font-weight: 600; }
