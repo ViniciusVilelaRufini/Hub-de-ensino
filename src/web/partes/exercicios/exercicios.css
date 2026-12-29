@@ -5,9 +5,9 @@
 .acoes-da-abertura { display: flex; flex-wrap: wrap; gap: 14px; }
 .praticar { scroll-margin-top: 20px; flex: 1; display: flex; flex-direction: column; gap: 22px; }
 .praticar-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-family: var(--mono); font-weight: 600; font-size: 13px; }
-.progresso { flex: 1 1 200px; }
-.progresso svg { display: block; width: 100%; height: 16px; }
-.progresso path { fill: none; stroke-linecap: round; }
+.progresso-do-treino { flex: 1 1 200px; }
+.progresso-do-treino svg { display: block; width: 100%; height: 16px; }
+.progresso-do-treino path { fill: none; stroke-linecap: round; }
 .progresso-trilho { stroke: var(--traco); stroke-width: 1.5; stroke-dasharray: 3 6; }
 .progresso-feito { stroke: var(--laranja); stroke-width: 4; stroke-dasharray: 1 2; transition: stroke-dashoffset 0.5s var(--curva); }
 

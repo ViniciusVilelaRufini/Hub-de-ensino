@@ -20,7 +20,7 @@ const dica = (e: Exercicio) =>
 function Progresso({ feitos, total, nome }: { feitos: number; total: number; nome: string }) {
   const onda = 'M2 7C30 2 52 11 84 6S140 3 172 7 232 11 262 6 330 3 398 7'
   return (
-    <div className="progresso" role="progressbar" aria-label={nome} aria-valuemin={0} aria-valuemax={total} aria-valuenow={feitos}>
+    <div className="progresso-do-treino" role="progressbar" aria-label={nome} aria-valuemin={0} aria-valuemax={total} aria-valuenow={feitos}>
       <svg viewBox="0 0 400 14" preserveAspectRatio="none" aria-hidden="true">
         <path className="progresso-trilho" d={onda} />
         <path className="progresso-feito" pathLength={1} style={{ strokeDashoffset: 1 - feitos / total }} d={onda} />
