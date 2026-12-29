@@ -1,4 +1,5 @@
 // Uma dúvida respondida: o pedido (um por vez, que dá para cancelar) e o que aparece.
+import { PlanoChatGPT } from './PlanoChatGPT'
 import { useEffect, useRef, useState } from 'react'
 import { AVISOS, avisoInteiro, emergenciaNa, pedeMetodo } from '../../shared/emergencia'
 import type { Contexto, ErroAula, Nivel, RespostaEstudo } from '../../shared/tipos'
@@ -170,6 +171,7 @@ export function Andamento({ pergunta, nivel, conectar }: { pergunta: ReturnType<
     return (
       <div className="respondendo">
         <p role="status">Procurando a resposta… pode levar um minuto.</p>
+        <PlanoChatGPT />
         <button type="button" className="botao-leve" onClick={limpar}>
           Cancelar
         </button>
@@ -188,6 +190,7 @@ export function Andamento({ pergunta, nivel, conectar }: { pergunta: ReturnType<
           )}
         </p>
         <Custo valor={fase.custo} />
+        {fase.erro === 'limite' && <PlanoChatGPT limite />}
       </div>
     )
   const { aviso } = fase.resposta

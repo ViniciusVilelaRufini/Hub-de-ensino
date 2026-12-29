@@ -3,7 +3,8 @@
 import { Cabecalho } from '../partes/Cabecalho'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Conexao, ErroIA, Provedor } from '../../shared/tipos'
-import { lerConexoes, mudarConexao, testarConexao, lerChaveYoutube, mudarChaveYoutube } from '../api'
+import { lerConexoes, mudarConexao, testarConexao, lerChaveYoutube, mudarChaveYoutube, lerChatGPT, comecarChatGPT, cancelarChatGPT, type EstadoDoChatGPT } from '../api'
+import { PlanoChatGPT } from '../partes/PlanoChatGPT'
 import { navegar } from '../rota'
 import { comecar } from './comecar'
 import { AVISO_DA_PERGUNTA } from '../partes/Resposta'
@@ -22,9 +23,9 @@ const LOGIN_SEM_ACESSO = 'O login deste computador não deu acesso. Rode “ant 
 
 type Resultado = { ok: true } | { ok: false; mensagem: string }
 /** Onde a conexão aparece na tela. */
-type Lugar = 'login' | Provedor
+type Lugar = 'login' | 'chatgpt' | Provedor
 
-const lugarDe = (c: Conexao): Lugar => (c.modo === 'login' ? 'login' : c.provedor)
+const lugarDe = (c: Conexao): Lugar => (c.modo === 'login' ? (c.provedor === 'claude' ? 'login' : 'chatgpt') : c.provedor)
 
 /** Só o próprio hub é destino de volta. */
 function destinoDeVolta(busca: string) {
@@ -53,7 +54,9 @@ export function ConectarIA({ busca }: { busca: string }) {
   const [ocupado, setOcupado] = useState(false)
   const [volta] = useState(() => destinoDeVolta(busca))
   const [voltando, setVoltando] = useState(false)
+  const [aviso, setAviso] = useState<string | null>(null)
 
+  const chatgpt = useChatGPT(() => lerConexoes().then(setConexoes, () => setSemServidor(true)))
   const carregar = () => {
     setSemServidor(false)
     lerConexoes().then(setConexoes, () => setSemServidor(true))
@@ -77,6 +80,8 @@ export function ConectarIA({ busca }: { busca: string }) {
     const r = await mudarConexao(...pedido)
     if (r.ok) {
       setConexoes(r.valor)
+      if (pedido[0] === 'remover' && pedido[1].provedor === 'openai') await chatgpt.ler()
+      setAviso(r.aviso ?? null)
       // Login e chave do Claude ocupam a mesma conexão: o resultado de um não vale para o outro.
       if (pedido[0] === 'chave' || pedido[0] === 'login')
         setResultados((tudo) => (pedido[1].provedor === 'claude' ? { ...tudo, claude: undefined, login: undefined } : { ...tudo, openai: undefined }))
@@ -95,8 +100,10 @@ export function ConectarIA({ busca }: { busca: string }) {
   }
 
   const ativa = conexoes?.find((c) => c.ativa)
-  // O login só vale depois de passar no teste; a chave, assim que é guardada.
-  const prontaParaUsar = ativa && (ativa.modo === 'chave' || resultados.login?.ok)
+  // O login do computador só vale depois de passar no teste; a chave, assim que é guardada; o do
+  // ChatGPT, enquanto houver tokens.
+  const prontaParaUsar =
+    ativa && (ativa.modo === 'chave' || (ativa.provedor === 'openai' ? chatgpt.estado?.conectada : resultados.login?.ok))
 
   const cartao = (lugar: Lugar, titulo: string, corpo: ReactNode) => {
     const conexao = conexoes?.find((c) => lugarDe(c) === lugar)
@@ -114,7 +121,13 @@ export function ConectarIA({ busca }: { busca: string }) {
         {conexao && (
           <div className="conexao-guardada">
             <p>
-              {conexao.modo === 'chave' ? `Chave guardada, termina em ${conexao.final}` : r?.ok ? 'Login escolhido' : 'Login escolhido, ainda não testado'}
+              {conexao.modo === 'chave'
+                ? `Chave guardada, termina em ${conexao.final}`
+                : lugar === 'chatgpt'
+                  ? 'Entrada feita com o ChatGPT'
+                  : r?.ok
+                    ? 'Login escolhido'
+                    : 'Login escolhido, ainda não testado'}
               {conexao.ativa ? ' · em uso' : ''}
             </p>
             <div className="botoes">
@@ -128,11 +141,11 @@ export function ConectarIA({ busca }: { busca: string }) {
               )}
               <EmDoisPassos
                 className="botao-leve"
-                confirmacao="Confirmar remoção"
+                confirmacao={lugar === 'chatgpt' ? 'Confirmar saída' : 'Confirmar remoção'}
                 ocupado={ocupado}
                 aoConfirmar={() => fazer(async () => void (await mudar(lugar, 'remover', { provedor: conexao.provedor })))}
               >
-                Remover
+                {lugar === 'chatgpt' ? 'Sair' : 'Remover'}
               </EmDoisPassos>
             </div>
           </div>
@@ -246,12 +259,131 @@ export function ConectarIA({ busca }: { busca: string }) {
             </EmDoisPassos>
           </>,
         )}
+        {cartao(
+          'chatgpt',
+          'Plano do ChatGPT',
+          <>
+            <p>
+              Entre com a sua conta: o uso conta no seu plano do ChatGPT, e a autorização vale para este aplicativo local, neste
+              computador.
+            </p>
+            {chatgpt.estado?.situacao === 'esperando' ? (
+              <>
+                <p role="status">Esperando você concluir a entrada no navegador…</p>
+                {chatgpt.endereco && (
+                  <a href={chatgpt.endereco} target="_blank" rel="noopener noreferrer">
+                    Abrir a página de entrada
+                  </a>
+                )}
+                <button type="button" className="botao-leve" onClick={() => fazer(chatgpt.cancelar)}>
+                  Cancelar
+                </button>
+              </>
+            ) : (
+              <EmDoisPassos
+                className="continuar-com-chatgpt"
+                confirmacao={conexoes?.some((c) => c.provedor === 'openai' && c.modo === 'chave') ? 'Confirmar: apagar a chave guardada da OpenAI' : null}
+                ocupado={ocupado || conexoes === null}
+                aoConfirmar={() => fazer(chatgpt.comecar)}
+                data-oai-siwc-button
+              >
+                Continuar com ChatGPT
+              </EmDoisPassos>
+            )}
+            {conexoes?.some((c) => lugarDe(c) === 'chatgpt') && chatgpt.estado?.conectada === false && chatgpt.estado.situacao !== 'esperando' && (
+              <p className="erro-do-campo" role="alert">
+                A entrada com o ChatGPT venceu. Entre de novo.
+              </p>
+            )}
+            {chatgpt.falha && (
+              <p className="erro-do-campo" role="alert">
+                {chatgpt.falha}
+              </p>
+            )}
+            {conexoes?.some((c) => lugarDe(c) === 'chatgpt' && c.ativa) && <PlanoChatGPT />}
+            {aviso && <p role="status">{aviso}</p>}
+          </>,
+        )}
+        {chatgpt.boasVindas && (
+          <dialog open className="boas-vindas-do-plano" aria-labelledby="titulo-do-plano">
+            <h2 id="titulo-do-plano">Você está usando o seu plano do ChatGPT</h2>
+            <p>Os pedidos à IA feitos neste aplicativo passam a contar no seu plano. O uso é acompanhado nas configurações do ChatGPT.</p>
+            <button type="button" className="principal" onClick={chatgpt.entendi}>
+              Entendi
+            </button>
+          </dialog>
+        )}
         {cartao('claude', 'Chave da API do Claude', campoDeChave('claude', 'platform.claude.com', 'https://platform.claude.com/'))}
         {cartao('openai', 'Chave da API da OpenAI', campoDeChave('openai', 'platform.openai.com', 'https://platform.openai.com/api-keys'))}
         <ChaveDoYoutube />
       </main>
     </div>
   )
+}
+
+const FIM_DA_ENTRADA: Record<string, string> = {
+  negado: 'Você não autorizou a entrada no ChatGPT. Nada mudou.',
+  'sem-plano': 'A entrada foi feita sem permitir o uso do plano. Tente de novo e permita o uso, se quiser.',
+  prazo: 'A entrada passou de 5 minutos. Comece de novo.',
+  'outra-conta': 'Essa é uma conta do ChatGPT diferente da registrada neste aplicativo.',
+}
+const ENTRADA_FALHOU = 'A entrada com o ChatGPT não foi concluída. Tente de novo.'
+const JA_AVISADO = 'hub:plano-chatgpt:avisado'
+
+/** A entrada acontece no navegador da pessoa; aqui só se pergunta ao servidor como foi. */
+function useChatGPT(aoConectar: () => void) {
+  const [estado, setEstado] = useState<EstadoDoChatGPT | null>(null)
+  const [endereco, setEndereco] = useState<string | null>(null)
+  const [boasVindas, setBoasVindas] = useState(false)
+  const conectou = useRef(aoConectar)
+  conectou.current = aoConectar
+
+  const ler = () => lerChatGPT().then(setEstado, () => {})
+  useEffect(() => void ler(), [])
+
+  const esperando = estado?.situacao === 'esperando'
+  useEffect(() => {
+    if (!esperando) return
+    const id = setInterval(() => {
+      lerChatGPT().then((novo) => {
+        setEstado(novo)
+        if (novo.situacao !== 'conectado') return
+        conectou.current()
+        if (!localStorage.getItem(JA_AVISADO)) setBoasVindas(true)
+      }, () => {})
+    }, 1000)
+    return () => clearInterval(id)
+  }, [esperando])
+
+  return {
+    estado,
+    endereco,
+    boasVindas,
+    ler,
+    falha: estado && (estado.situacao === 'recusado' || estado.situacao === 'erro') ? (FIM_DA_ENTRADA[estado.motivo ?? ''] ?? ENTRADA_FALHOU) : null,
+    async comecar() {
+      // A aba é aberta já no clique; o endereço chega depois.
+      const aba = window.open('', '_blank')
+      if (aba) aba.opener = null
+      try {
+        const url = await comecarChatGPT()
+        setEndereco(url)
+        if (aba) aba.location = url
+      } catch (erro) {
+        aba?.close()
+        throw erro
+      }
+      await ler()
+    },
+    async cancelar() {
+      await cancelarChatGPT()
+      await ler()
+    },
+    entendi() {
+      localStorage.setItem(JA_AVISADO, '1')
+      setBoasVindas(false)
+    },
+  }
 }
 
 /** Botão que pede um segundo clique quando há o que perder. */
@@ -262,6 +394,7 @@ function EmDoisPassos(props: {
   ocupado: boolean
   aoConfirmar: () => void
   children: ReactNode
+  'data-oai-siwc-button'?: boolean
 }) {
   const [confirmando, setConfirmando] = useState(false)
   const pedindo = confirmando && props.confirmacao !== null
@@ -270,6 +403,7 @@ function EmDoisPassos(props: {
       type="button"
       className={pedindo ? `${props.className} perigo` : props.className}
       disabled={props.ocupado}
+      data-oai-siwc-button={props['data-oai-siwc-button'] || undefined}
       onClick={() => {
         const direto = props.confirmacao === null || confirmando
         setConfirmando(!direto)

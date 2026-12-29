@@ -1,4 +1,5 @@
 // "Entender este artigo": um clique, um pedido pago. A IA lê só o resumo.
+import { PlanoChatGPT } from './PlanoChatGPT'
 import { useEffect, useRef, useState } from 'react'
 import { cancelarPedido, entenderArtigo, type FimDoArtigo } from '../api'
 import { SEM_SERVIDOR } from '../telas/mensagens'
@@ -54,6 +55,7 @@ export function EntenderArtigo({ url, semRevisao }: { url: string; semRevisao: b
           </>
         )
       )}
+      {!fim?.ok && <PlanoChatGPT limite={fim?.ok === false && fim.erro === 'limite'} />}
       {fase === 'servidor' && <p role="alert">{SEM_SERVIDOR}</p>}
       {fim && !fim.ok && (
         <>

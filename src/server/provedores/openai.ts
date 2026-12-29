@@ -21,6 +21,42 @@ type CriarCliente = (opcoes: ClientOptions) => Pick<OpenAI, 'responses' | 'model
 
 const criarCliente: CriarCliente = (opcoes) => new OpenAI(opcoes)
 
+/**
+ * Pelo plano ChatGPT a Responses API só aceita `store: false`, `stream: true` e `input` em lista, e
+ * recusa vários campos. O modelo é um dos da conta. Quem chamou sem `stream` recebe a resposta final.
+ */
+export function clienteDoPlano(modelo: string, criar: CriarCliente = criarCliente): CriarCliente {
+  return (opcoes) => {
+    const cliente = criar(opcoes)
+    const create = async (pedido: Record<string, unknown>, extras?: object) => {
+      const { max_output_tokens: _a, max_tool_calls: _b, stream, input, ...resto } = pedido
+      const eventos = (await cliente.responses.create(
+        {
+          ...resto,
+          model: modelo,
+          input: typeof input === 'string' ? [{ role: 'user', content: input }] : input,
+          store: false,
+          stream: true,
+        } as never,
+        extras,
+      )) as unknown as AsyncIterable<OpenAI.Responses.ResponseStreamEvent>
+      if (stream) return eventos
+      for await (const e of eventos) {
+        if (e.type === 'response.completed' || e.type === 'response.incomplete' || e.type === 'response.failed') {
+          const texto = (e.response.output ?? [])
+            .flatMap((i) => (i.type === 'message' ? i.content : []))
+            .map((p) => (p.type === 'output_text' ? p.text : ''))
+            .join('')
+          return { ...e.response, output: e.response.output ?? [], output_text: texto }
+        }
+        if (e.type === 'error') throw new FalhaIA(tipoDoCodigo(e.code))
+      }
+      throw new FalhaIA('indisponivel')
+    }
+    return { models: cliente.models, responses: { create } } as unknown as ReturnType<CriarCliente>
+  }
+}
+
 /** Endereço oficial e sem log: variável de ambiente não desvia a chave nem registra a legenda. */
 const opcoesDoCliente = (apiKey: string): ClientOptions => ({ apiKey, baseURL: 'https://api.openai.com/v1', logLevel: 'off' })
 
@@ -233,7 +269,8 @@ const usoDe = (uso?: { input_tokens: number; output_tokens: number } | null): Us
 
 function tipoDoCodigo(codigo: string | null | undefined): ErroIA {
   if (codigo === 'insufficient_quota') return 'sem-credito'
-  if (codigo === 'rate_limit_exceeded') return 'limite'
+  if (codigo === 'rate_limit_exceeded' || codigo === 'subscription_sharing_usage_limit_exceeded') return 'limite'
+  if (codigo === 'subscription_sharing_user_not_eligible') return 'sem-acesso'
   return 'indisponivel'
 }
 

@@ -1,0 +1,335 @@
+// "Entrar com ChatGPT": o uso vai para o plano da pessoa. Vale para aplicativos locais de código
+// aberto (developers.openai.com/siwc/token-sharing-open-source).
+// Os tokens ficam só aqui, num arquivo do perfil: nunca em resposta, log ou mensagem de erro.
+import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto'
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { join } from 'node:path'
+import { z } from 'zod'
+
+const EMISSOR = 'https://auth.openai.com'
+const AUTORIZAR = `${EMISSOR}/api/accounts/authorize`
+const TOKEN = `${EMISSOR}/api/accounts/oauth/token`
+const DESCOBERTA = `${EMISSOR}/.well-known/openid-configuration`
+const RECURSO = 'https://api.openai.com/v1'
+const DO_PLANO = 'chatgpt.tokens.use.direct'
+const ESCOPOS = `openid profile email offline_access resource.invoke ${DO_PLANO}`
+const NOME = 'Hub de ensino'
+const PRAZO_MS = 5 * 60_000
+const FOLGA_S = 5
+/** Renova com esta antecedência. */
+const ANTECEDENCIA_MS = 60_000
+const PEDIDO_MS = 20_000
+/** O token de renovação não serve mais: só uma entrada nova resolve. */
+const FIM_DO_LOGIN = new Set([
+  'invalid_grant', 'invalid_refresh_token', 'token_expired', 'refresh_token_expired',
+  'refresh_token_invalidated', 'refresh_token_reused',
+])
+
+export type Situacao = 'parado' | 'esperando' | 'conectado' | 'recusado' | 'erro'
+export type Motivo = 'sem-plano' | 'prazo' | 'incompleto' | 'negado' | 'outra-conta' | 'falha'
+
+export type EntradaChatGPT = {
+  comecar(): Promise<{ url: string }>
+  situacao(): Situacao
+  motivo(): Motivo | null
+  cancelar(): Promise<void>
+  tokenValido(): Promise<string | null>
+  /** Há tokens guardados (podem estar vencidos e ainda renovar). */
+  conectada(): Promise<boolean>
+  /** Os modelos da conta que são para mostrar, na ordem do servidor. */
+  modelos(): Promise<string[]>
+  sair(): Promise<{ confirmada: boolean }>
+}
+
+const Guardado = z.object({
+  hostId: z.string(),
+  clientId: z.string().optional(),
+  sub: z.string().optional(),
+  tokens: z.object({ acesso: z.string(), renovacao: z.string(), venceEm: z.number() }).optional(),
+})
+type Guardado = z.infer<typeof Guardado>
+
+const Tokens = z.object({
+  access_token: z.string().min(1),
+  refresh_token: z.string().min(1),
+  expires_in: z.number().positive(),
+  scope: z.string().optional(),
+  id_token: z.string().optional(),
+})
+
+class Falha extends Error {
+  constructor(readonly motivo: Motivo) {
+    super(motivo)
+  }
+}
+
+const aleatorio = () => randomBytes(32).toString('base64url')
+const lerParte = (parte: string): Record<string, unknown> => JSON.parse(Buffer.from(parte, 'base64url').toString('utf8'))
+
+const pagina = (texto: string) =>
+  `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>${NOME}</title><p>${texto}</p></html>`
+
+export function criarEntradaChatGPT(o: {
+  pasta: string
+  buscar?: typeof fetch
+  agora?: () => number
+  /** Chamado depois de os tokens estarem guardados. */
+  aoConectar?: () => Promise<void>
+}): EntradaChatGPT {
+  const { pasta, buscar = fetch, agora = Date.now, aoConectar } = o
+  const caminho = join(pasta, 'chatgpt.json')
+  let situacao: Situacao = 'parado'
+  let motivo: Motivo | null = null
+  let tentativa: { ouvinte: Server; prazo: NodeJS.Timeout } | null = null
+  let renovando: Promise<string | null> | null = null
+
+  async function ler(): Promise<Guardado | null> {
+    let texto: string
+    try {
+      texto = await readFile(caminho, 'utf8')
+    } catch (erro) {
+      if ((erro as NodeJS.ErrnoException).code === 'ENOENT') return null
+      throw erro
+    }
+    try {
+      return Guardado.parse(JSON.parse(texto))
+    } catch {
+      return null
+    }
+  }
+
+  /** Arquivo à parte e troca de uma vez: os dois tokens mudam juntos. */
+  async function gravar(dados: Guardado): Promise<void> {
+    await mkdir(pasta, { recursive: true, mode: 0o700 })
+    for (const nome of await readdir(pasta))
+      if (nome.startsWith('chatgpt.json.') && nome.endsWith('.tmp')) await rm(join(pasta, nome), { force: true })
+    const provisorio = `${caminho}.${randomUUID()}.tmp`
+    try {
+      await writeFile(provisorio, JSON.stringify(dados), { mode: 0o600, flag: 'wx' })
+      await rename(provisorio, caminho)
+    } finally {
+      await rm(provisorio, { force: true })
+    }
+  }
+
+  const pedir = (url: string, corpo?: Record<string, string>) =>
+    buscar(url, {
+      signal: AbortSignal.timeout(PEDIDO_MS),
+      redirect: 'error',
+      ...(corpo && { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: String(new URLSearchParams(corpo)) }),
+    })
+
+  async function descobrir() {
+    const r = await pedir(DESCOBERTA)
+    // Só endereços do próprio emissor.
+    const doEmissor = z.string().refine((u) => u.startsWith(`${EMISSOR}/`))
+    return z.object({ jwks_uri: doEmissor, revocation_endpoint: doEmissor }).parse(await r.json())
+  }
+
+  /** Devolve o `sub` se o ID token for do emissor, para este aplicativo e para este pedido. */
+  async function conferirId(idToken: string, clientId: string, nonce: string): Promise<string> {
+    const partes = idToken.split('.')
+    if (partes.length !== 3) throw new Falha('falha')
+    const [cabecalho, corpo, assinatura] = partes as [string, string, string]
+    const { alg, kid } = lerParte(cabecalho)
+    if (alg !== 'RS256') throw new Falha('falha')
+    const { jwks_uri } = await descobrir()
+    const { keys } = (await (await pedir(jwks_uri)).json()) as { keys: { kid?: string; kty: string }[] }
+    const jwk = keys.find((k) => k.kid === kid)
+    if (!jwk || !verify('RSA-SHA256', Buffer.from(`${cabecalho}.${corpo}`), createPublicKey({ key: jwk, format: 'jwk' }), Buffer.from(assinatura, 'base64url')))
+      throw new Falha('falha')
+    const d = lerParte(corpo)
+    const segundos = agora() / 1000
+    const publico = Array.isArray(d.aud) ? d.aud : [d.aud]
+    if (
+      d.iss !== EMISSOR ||
+      !publico.includes(clientId) ||
+      typeof d.exp !== 'number' || d.exp + FOLGA_S < segundos ||
+      typeof d.iat !== 'number' || d.iat - FOLGA_S > segundos ||
+      d.nonce !== nonce ||
+      typeof d.sub !== 'string' || !d.sub
+    )
+      throw new Falha('falha')
+    return d.sub
+  }
+
+  function fechar() {
+    if (!tentativa) return
+    clearTimeout(tentativa.prazo)
+    tentativa.ouvinte.close()
+    tentativa.ouvinte.closeAllConnections()
+    tentativa = null
+  }
+
+  async function concluir(volta: URLSearchParams, pedido: { verificador: string; nonce: string; redirect: string }) {
+    if (volta.has('error')) throw new Falha(volta.get('error') === 'access_denied' ? 'negado' : 'falha')
+    const dados = (await ler())!
+    const devolvido = volta.get('client_id')
+    if (dados.clientId && devolvido && devolvido !== dados.clientId) throw new Falha('falha')
+    const clientId = dados.clientId ?? devolvido
+    const code = volta.get('code')
+    if (!clientId || !code) throw new Falha('incompleto')
+    // O registro vale mesmo que a troca falhe: a próxima tentativa o reaproveita.
+    await gravar({ ...dados, clientId })
+    const r = await pedir(TOKEN, {
+      grant_type: 'authorization_code',
+      client_id: clientId,
+      code,
+      code_verifier: pedido.verificador,
+      redirect_uri: pedido.redirect,
+      resource: RECURSO,
+    })
+    if (!r.ok) throw new Falha('falha')
+    const t = Tokens.parse(await r.json())
+    if (!t.id_token) throw new Falha('falha')
+    const sub = await conferirId(t.id_token, clientId, pedido.nonce)
+    if (dados.sub && dados.sub !== sub) throw new Falha('outra-conta')
+    const semTokens: Guardado = { hostId: dados.hostId, clientId, sub }
+    if (!t.scope?.split(' ').includes(DO_PLANO)) {
+      await gravar(semTokens)
+      throw new Falha('sem-plano')
+    }
+    await gravar({ ...semTokens, tokens: { acesso: t.access_token, renovacao: t.refresh_token, venceEm: agora() + t.expires_in * 1000 } })
+    await aoConectar?.()
+  }
+
+  async function cancelar() {
+    fechar()
+    if (situacao === 'esperando') situacao = 'parado'
+  }
+
+  async function renovar(dados: Guardado): Promise<string | null> {
+    const { tokens, clientId } = dados
+    const r = await pedir(TOKEN, { grant_type: 'refresh_token', client_id: clientId!, refresh_token: tokens!.renovacao, resource: RECURSO }).catch(() => null)
+    const corpo: unknown = await r?.json().catch(() => null)
+    const t = r?.ok ? Tokens.safeParse(corpo) : null
+    const atual = await ler()
+    // Saiu, ou outra entrada trocou os tokens enquanto isso: não mexe.
+    if (atual?.tokens?.renovacao !== tokens!.renovacao) return atual?.tokens?.acesso ?? null
+    if (t?.success) {
+      const novos = { acesso: t.data.access_token, renovacao: t.data.refresh_token, venceEm: agora() + t.data.expires_in * 1000 }
+      await gravar({ ...atual, tokens: novos })
+      return novos.acesso
+    }
+    const erro = (corpo as { error?: unknown } | null)?.error
+    const codigo = typeof erro === 'string' ? erro : (erro as { code?: string } | undefined)?.code
+    if (r && codigo && FIM_DO_LOGIN.has(codigo)) {
+      await gravar({ ...atual, tokens: undefined })
+      return null
+    }
+    // Falha passageira: segue com o que há; se já venceu, o pedido à IA é recusado.
+    return tokens!.acesso
+  }
+
+  async function tokenValido(): Promise<string | null> {
+    const dados = await ler()
+    if (!dados?.tokens || !dados.clientId) return null
+    if (agora() < dados.tokens.venceEm - ANTECEDENCIA_MS) return dados.tokens.acesso
+    renovando ??= renovar(dados).finally(() => (renovando = null))
+    return renovando
+  }
+
+  return {
+    async comecar() {
+      await cancelar()
+      const semPlano = motivo === 'sem-plano'
+      const dados = (await ler()) ?? { hostId: `urn:uuid:${randomUUID()}` }
+      await gravar(dados)
+      const state = aleatorio()
+      const nonce = aleatorio()
+      const verificador = aleatorio()
+      let usado = false
+      let redirect = ''
+      const ouvinte = createServer((req, res) => {
+        const url = new URL(req.url ?? '/', 'http://127.0.0.1')
+        const responder = (status: number, texto: string) =>
+          res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', connection: 'close' }).end(pagina(texto))
+        if (req.method !== 'GET' || url.pathname !== '/auth/callback' || usado || url.searchParams.get('state') !== state)
+          return void responder(400, 'Este endereço não vale.')
+        // Uma vez só: para de aceitar outras voltas.
+        usado = true
+        clearTimeout(prazo)
+        ouvinte.close()
+        concluir(url.searchParams, { verificador, nonce, redirect }).then(
+          () => {
+            situacao = 'conectado'
+            responder(200, 'Conectado. Pode fechar esta aba e voltar ao hub.')
+          },
+          (erro: unknown) => {
+            motivo = erro instanceof Falha ? erro.motivo : 'falha'
+            situacao = motivo === 'negado' || motivo === 'sem-plano' ? 'recusado' : 'erro'
+            responder(200, 'A entrada não foi concluída. Volte ao hub para ver o motivo.')
+          },
+        )
+      })
+      await new Promise<void>((pronto, falhou) => ouvinte.once('error', falhou).listen(0, '127.0.0.1', pronto))
+      const prazo = setTimeout(() => {
+        fechar()
+        situacao = 'erro'
+        motivo = 'prazo'
+      }, PRAZO_MS)
+      tentativa = { ouvinte, prazo }
+      redirect = `http://127.0.0.1:${(ouvinte.address() as AddressInfo).port}/auth/callback`
+      situacao = 'esperando'
+      motivo = null
+      const url = new URL(AUTORIZAR)
+      url.search = String(
+        new URLSearchParams({
+          response_type: 'code',
+          client_id: dados.clientId ?? 'dynamic_agent_client',
+          ...(!dados.clientId && { agent_name_hint: NOME }),
+          ext_agent_host_id: dados.hostId,
+          redirect_uri: redirect,
+          scope: ESCOPOS,
+          resource: RECURSO,
+          state,
+          nonce,
+          code_challenge: createHash('sha256').update(verificador).digest('base64url'),
+          code_challenge_method: 'S256',
+          ...(semPlano && { prompt: 'consent' }),
+        }),
+      )
+      return { url: url.href }
+    },
+
+    situacao: () => situacao,
+    motivo: () => motivo,
+    cancelar,
+    tokenValido,
+    conectada: async () => !!(await ler())?.tokens,
+
+    async modelos() {
+      const token = await tokenValido()
+      if (!token) return []
+      const r = await buscar(`${RECURSO}/models`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(PEDIDO_MS) })
+      if (!r.ok) throw Object.assign(new Error('modelos'), { status: r.status })
+      const lista = z.object({ models: z.array(z.object({ slug: z.string(), visibility: z.string().optional() })) }).parse(await r.json())
+      return lista.models.filter((m) => m.visibility === 'list').map((m) => m.slug)
+    },
+
+    async sair() {
+      await cancelar()
+      await renovando?.catch(() => {})
+      const dados = await ler()
+      situacao = 'parado'
+      motivo = null
+      if (!dados?.tokens) return { confirmada: true }
+      let confirmada = false
+      for (let vez = 0; vez < 3 && !confirmada; vez += 1) {
+        try {
+          const { revocation_endpoint } = await descobrir()
+          const r = await pedir(revocation_endpoint, { token: dados.tokens.renovacao, token_type_hint: 'refresh_token', client_id: dados.clientId! })
+          confirmada = r.ok
+          if (!r.ok && r.status < 500) break
+        } catch {
+          // Rede: tenta de novo.
+        }
+      }
+      // Confirmada ou não, os tokens saem deste computador. O registro do aplicativo fica.
+      await gravar({ ...dados, tokens: undefined })
+      return { confirmada }
+    },
+  }
+}

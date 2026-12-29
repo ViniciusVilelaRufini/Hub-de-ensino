@@ -7,11 +7,12 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { ProvedorSchema, type Conexao, type ErroIA, type Provedor, type Resultado } from '../shared/tipos'
 import type { ExplicarIA } from './artigo'
+import { criarEntradaChatGPT, type EntradaChatGPT } from './chatgpt'
 import { FalhaIA, type ChamarIA } from './gerar'
 import type { PerguntarIA } from './responder'
 import { chamarClaude, curtoClaude, explicarClaude, perguntarClaude, testarClaude } from './provedores/claude'
 import { MODELO_CLAUDE, MODELO_OPENAI } from './provedores/modelos'
-import { chamarOpenAI, curtoOpenAI, explicarOpenAI, perguntarOpenAI, testarOpenAI } from './provedores/openai'
+import { chamarOpenAI, curtoOpenAI, explicarOpenAI, perguntarOpenAI, testarOpenAI, clienteDoPlano } from './provedores/openai'
 
 /** A chamada da conexão ativa, com o modelo que ela usa (para estimar o custo). */
 export type Chamador = ChamarIA & { modelo: string; provedor: Provedor; perguntar: PerguntarIA; explicar: ExplicarIA }
@@ -19,9 +20,12 @@ export type Chamador = ChamarIA & { modelo: string; provedor: Provedor; pergunta
 export type Conexoes = {
   listar(): Promise<Conexao[]>
   salvarChave(p: Provedor, chave: string): Promise<void>
-  usarLogin(p: 'claude'): Promise<void>
+  usarLogin(p: Provedor): Promise<void>
   ativar(p: Provedor): Promise<void>
-  remover(p: Provedor): Promise<void>
+  /** `aviso`: algo que a pessoa precisa saber depois de remover. */
+  remover(p: Provedor): Promise<void | { aviso: string }>
+  /** A entrada com ChatGPT, para as rotas. */
+  chatgpt?: Pick<EntradaChatGPT, 'comecar' | 'situacao' | 'motivo' | 'cancelar' | 'conectada'>
   testar(p: Provedor): Promise<Resultado<null, ErroIA>>
   chamarAtiva(): Promise<Chamador | null>
   chaveYoutube(): Promise<string | null>
@@ -42,8 +46,8 @@ const ComChave = z.object({ modo: z.literal('chave'), chave: z.string().min(1) }
 const ArquivoSchema = z.object({
   ativa: ProvedorSchema.nullable(),
   claude: z.discriminatedUnion('modo', [ComChave, z.object({ modo: z.literal('login') })]).optional(),
-  // O login do ChatGPT entra aqui na Tarefa 3D.
-  openai: ComChave.optional(),
+  // No login, os tokens do ChatGPT ficam em `chatgpt.json`, na mesma pasta.
+  openai: z.discriminatedUnion('modo', [ComChave, z.object({ modo: z.literal('login') })]).optional(),
   /** Chave gratuita da YouTube Data API, só para a busca de vídeos. */
   youtube: z.string().min(1).optional(),
 })
@@ -70,8 +74,19 @@ function conferirChave(p: Provedor | 'youtube', bruta: string): string {
 export function criarConexoes(
   pasta: string = join(homedir(), '.hub-de-ensino'),
   testes = { claude: testarClaude as (chave: string | null) => Promise<void>, openai: testarOpenAI as (chave: string) => Promise<void> },
+  criarEntrada: typeof criarEntradaChatGPT = criarEntradaChatGPT,
 ): Conexoes {
   const caminho = join(pasta, 'conexoes.json')
+  const chatgpt = criarEntrada({
+    pasta,
+    aoConectar: () =>
+      mudar((dados) => {
+        dados.openai = { modo: 'login' }
+        dados.ativa = 'openai'
+      }),
+  })
+  const AVISO_DA_SAIDA =
+    'Saímos neste computador, mas o ChatGPT não confirmou o encerramento do acesso. Confira em chatgpt.com, nas configurações de uso.'
 
   async function ler(): Promise<Arquivo> {
     let texto: string
@@ -118,6 +133,8 @@ export function criarConexoes(
   }
 
   return {
+    chatgpt,
+
     async listar() {
       const dados = await ler()
       return PROVEDORES.flatMap((provedor): Conexao[] => {
@@ -134,15 +151,17 @@ export function criarConexoes(
 
     async salvarChave(p, bruta) {
       const chave = conferirChave(p, bruta)
+      // A chave toma o lugar do login: os tokens saem deste computador.
+      if (p === 'openai' && (await ler()).openai?.modo === 'login') await chatgpt.sair()
       await mudar((dados) => {
         dados[p] = { modo: 'chave', chave }
       })
     },
 
     async usarLogin(p) {
-      if (p !== 'claude') throw new SemConexao('Só o Claude entra pelo login deste computador.')
+      if (p === 'openai' && !(await chatgpt.conectada())) throw new SemConexao('Entre com o ChatGPT primeiro.')
       await mudar((dados) => {
-        dados.claude = { modo: 'login' }
+        dados[p] = { modo: 'login' }
       })
     },
 
@@ -152,17 +171,21 @@ export function criarConexoes(
         dados.ativa = p
       }),
 
-    remover: (p) =>
-      mudar((dados) => {
+    async remover(p) {
+      const saida = p === 'openai' && (await ler()).openai?.modo === 'login' ? await chatgpt.sair() : null
+      await mudar((dados) => {
         delete dados[p]
-      }),
+      })
+      if (saida && !saida.confirmada) return { aviso: AVISO_DA_SAIDA }
+    },
 
     async testar(p) {
       const guardada = (await ler())[p]
       if (!guardada) return { ok: false, erro: 'sem-acesso' }
       try {
-        if (guardada.modo === 'login') await testes.claude(null)
-        else await testes[p](guardada.chave)
+        if (guardada.modo === 'chave') await testes[p](guardada.chave)
+        else if (p === 'claude') await testes.claude(null)
+        else if (!(await chatgpt.modelos()).length) return { ok: false, erro: 'sem-acesso' }
         return { ok: true, valor: null }
       } catch (erro) {
         return { ok: false, erro: erro instanceof FalhaIA ? erro.tipo : 'indisponivel' }
@@ -193,9 +216,16 @@ export function criarConexoes(
         const chave = guardada.modo === 'chave' ? guardada.chave : null
         return Object.assign(chamarClaude(chave), { modelo: MODELO_CLAUDE, provedor: 'claude' as const, curto: curtoClaude(chave), perguntar: perguntarClaude(chave), explicar: explicarClaude(chave) })
       }
-      return guardada.modo === 'chave'
-        ? Object.assign(chamarOpenAI(guardada.chave), { modelo: MODELO_OPENAI, provedor: 'openai' as const, curto: curtoOpenAI(guardada.chave), perguntar: perguntarOpenAI(guardada.chave), explicar: explicarOpenAI(guardada.chave) })
-        : null
+      if (guardada.modo === 'chave')
+        return Object.assign(chamarOpenAI(guardada.chave), { modelo: MODELO_OPENAI, provedor: 'openai' as const, curto: curtoOpenAI(guardada.chave), perguntar: perguntarOpenAI(guardada.chave), explicar: explicarOpenAI(guardada.chave) })
+      const token = await chatgpt.tokenValido()
+      // Login vencido: a tela pede para conectar de novo.
+      if (!token) return null
+      // Se a lista falhar, o pedido à IA mostra o motivo.
+      const slug = (await chatgpt.modelos().catch(() => []))[0] ?? MODELO_OPENAI
+      const criar = clienteDoPlano(slug)
+      // `plano:` não tem preço: o uso é do plano, sem valor em dólares.
+      return Object.assign(chamarOpenAI(token, { limiteDeSaida: null }, criar), { modelo: `plano:${slug}`, provedor: 'openai' as const, curto: curtoOpenAI(token, criar), perguntar: perguntarOpenAI(token, criar), explicar: explicarOpenAI(token, criar) })
     },
   }
 }

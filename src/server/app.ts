@@ -381,6 +381,27 @@ export function criarApp(dep: Dependencias = {}) {
     res.json(await conexoes.listar())
   })
 
+  const situacaoDoChatGPT = async () => {
+    const c = conexoes.chatgpt!
+    return { situacao: c.situacao(), motivo: c.motivo(), conectada: await c.conectada() }
+  }
+
+  app.get('/api/chatgpt', async (_req, res) => {
+    if (!conexoes.chatgpt) return recusar(res, 404, 'nao-encontrado')
+    res.json(await situacaoDoChatGPT())
+  })
+
+  /** Abre o ouvinte local e devolve o endereço da entrada, que só a pessoa visita. */
+  app.post('/api/chatgpt/:acao', soDoSite, async (req, res) => {
+    const c = conexoes.chatgpt
+    if (c && req.params.acao === 'comecar') return void res.json(await c.comecar())
+    if (c && req.params.acao === 'cancelar') {
+      await c.cancelar()
+      return void res.json(await situacaoDoChatGPT())
+    }
+    recusar(res, 404, 'nao-encontrado')
+  })
+
   app.post('/api/conexoes/:acao', soDoSite, async (req, res, next) => {
     const { acao } = req.params
     const { provedor: bruto, chave } = campos(req)
@@ -392,8 +413,10 @@ export function criarApp(dep: Dependencias = {}) {
       if (acao === 'chave' && typeof chave === 'string') await conexoes.salvarChave(p, chave)
       else if (acao === 'login' && p === 'claude') await conexoes.usarLogin(p)
       else if (acao === 'ativar') await conexoes.ativar(p)
-      else if (acao === 'remover') await conexoes.remover(p)
-      else return recusar(res, 400, 'pedido-invalido')
+      else if (acao === 'remover') {
+        const saida = await conexoes.remover(p)
+        if (saida) return void res.json({ ok: true, valor: await conexoes.listar(), aviso: saida.aviso })
+      } else return recusar(res, 400, 'pedido-invalido')
       res.json({ ok: true, valor: await conexoes.listar() })
     } catch (erro) {
       if (erro instanceof ChaveInvalida) return recusar(res, 400, 'chave-invalida', erro.message)

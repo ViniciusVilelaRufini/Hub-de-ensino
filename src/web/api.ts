@@ -1,5 +1,6 @@
 // As chamadas ao servidor do hub. Quando ele não responde como esperado, lançam `SemServidor`.
 import { ArtigoExplicadoSchema, RespostaEstudoSchema, type ArtigoExplicado, type Contexto, type RespostaEstudo } from '../shared/tipos'
+import { anotarPlano } from './plano'
 import type { Aula, Conexao, ErroAula, ErroIA, ErroLegenda, Etapa, Legenda, LinhaDaAula, Provedor, Resultado, Uso } from '../shared/tipos'
 
 export class SemServidor extends Error {}
@@ -28,6 +29,7 @@ async function json(resposta: Response): Promise<any> {
 
 export async function lerConexoes(): Promise<Conexao[]> {
   const dados = await json(await pedir('/api/conexoes'))
+  if (Array.isArray(dados)) anotarPlano(dados)
   if (!Array.isArray(dados)) throw new SemServidor()
   return dados
 }
@@ -84,7 +86,7 @@ export async function gerarNoServidor(
   }
 }
 
-export type MudancaDeConexao = { ok: true; valor: Conexao[] } | { ok: false; erro: string; mensagem?: string }
+export type MudancaDeConexao = { ok: true; valor: Conexao[]; aviso?: string } | { ok: false; erro: string; mensagem?: string }
 
 export async function mudarConexao(
   acao: 'chave' | 'login' | 'ativar' | 'remover',
@@ -92,8 +94,25 @@ export async function mudarConexao(
 ): Promise<MudancaDeConexao> {
   const dados = await json(await pedir(`/api/conexoes/${acao}`, corpo))
   if (typeof dados?.ok !== 'boolean' || dados.erro === 'falha') throw new SemServidor()
+  if (dados.ok) anotarPlano(dados.valor)
   return dados
 }
+
+export type EstadoDoChatGPT = { situacao: string; motivo: string | null; conectada: boolean }
+
+export async function lerChatGPT(): Promise<EstadoDoChatGPT> {
+  const dados = await json(await pedir('/api/chatgpt'))
+  if (typeof dados?.situacao !== 'string') throw new SemServidor()
+  return dados
+}
+
+export async function comecarChatGPT(): Promise<string> {
+  const dados = await json(await pedir('/api/chatgpt/comecar', {}))
+  if (typeof dados?.url !== 'string') throw new SemServidor()
+  return dados.url
+}
+
+export const cancelarChatGPT = () => pedir('/api/chatgpt/cancelar', {})
 
 export async function testarConexao(provedor: Provedor): Promise<Resultado<null, ErroIA>> {
   const dados = await json(await pedir('/api/conexoes/testar', { provedor }))

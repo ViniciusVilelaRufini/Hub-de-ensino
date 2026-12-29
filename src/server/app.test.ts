@@ -702,3 +702,21 @@ describe('o que foi pago não se perde nem é pago duas vezes', () => {
     expect(JSON.parse((await uma).texto).ok).toBe(true)
   })
 })
+
+describe('entrar com ChatGPT pelas rotas', () => {
+  const chatgpt = {
+    comecar: vi.fn(async () => ({ url: 'https://auth.openai.com/api/accounts/authorize?state=x' })),
+    situacao: () => 'esperando' as const,
+    motivo: () => null,
+    cancelar: vi.fn(async () => {}),
+    conectada: async () => false,
+  }
+  it('devolve o endereço e a situação; outro site não começa nem cancela', async () => {
+    await abrir({ conexoes: { ...conexoes, chatgpt } })
+    expect(JSON.parse((await pedir('/api/chatgpt/comecar', { corpo: {} })).texto).url).toContain('auth.openai.com')
+    expect(JSON.parse((await pedir('/api/chatgpt')).texto)).toEqual({ situacao: 'esperando', motivo: null, conectada: false })
+    const deFora = await pedir('/api/chatgpt/comecar', { corpo: {}, cabecalhos: { origin: 'https://exemplo.dev' } })
+    expect(deFora.status).toBe(403)
+    expect(chatgpt.comecar).toHaveBeenCalledTimes(1)
+  })
+})

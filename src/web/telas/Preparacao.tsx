@@ -9,6 +9,7 @@ import { emMinutos } from '../partes/tempo'
 import { navegar, telaDeOrigem } from '../rota'
 import { registroDoVideo } from '../registroPronto'
 import { comecar, comecarDeNovo } from './comecar'
+import { PlanoChatGPT } from '../partes/PlanoChatGPT'
 import { AVISO_DA_CONTA, SEM_SERVIDOR } from './mensagens'
 
 const PASSOS = ['Lendo a legenda', 'Buscando artigos', 'Encontrando os assuntos', 'Montando os diagramas']
@@ -211,6 +212,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
             Preparar <em>a aula</em>
           </h1>
           <p>{AVISO_DA_CONTA}</p>
+          <PlanoChatGPT />
           <button
             type="button"
             className="principal"
@@ -330,6 +332,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
               </p>
             )}
             <p>{AVISO_DA_CONTA}</p>
+            <PlanoChatGPT />
             <div className="botoes">
               <button type="button" className="principal" onClick={() => void gerar()}>
                 Preparar mesmo assim
@@ -348,6 +351,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
               {FALHAS[preparo.erro]}
             </p>
             {preparo.refazendo && <p>A aula atual continua como estava.</p>}
+            {preparo.erro === 'limite' && <PlanoChatGPT limite />}
             <div className="botoes">
               <button type="button" className="principal" onClick={tentarDeNovo}>
                 Tentar de novo

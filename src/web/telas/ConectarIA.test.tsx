@@ -76,6 +76,7 @@ describe('Conectar IA', () => {
     await waitFor(() => expect(pedidos.length).toBeGreaterThan(0))
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       expect.stringMatching(LOGIN),
+      'Plano do ChatGPT',
       expect.stringMatching(CLAUDE),
       expect.stringMatching(OPENAI),
       'Busca de vídeos no YouTube',
@@ -277,4 +278,86 @@ describe('chave do YouTube', () => {
     fireEvent.click(secao().getByRole('button', { name: 'Salvar' }))
     expect(await secao().findByText('A chave parece curta.')).toBeTruthy()
   })
+})
+
+describe('Continuar com ChatGPT', () => {
+  const doChatGPT: Conexao = { provedor: 'openai', modo: 'login', final: null, ativa: true }
+  let estado: { situacao: string; motivo: string | null; conectada: boolean }
+  let aba: { location: string; opener: unknown; close: () => void }
+
+  beforeEach(() => {
+    estado = { situacao: 'parado', motivo: null, conectada: false }
+    aba = { location: '', opener: window, close: vi.fn() }
+    vi.spyOn(window, 'open').mockReturnValue(aba as never)
+    rotas['/api/chatgpt'] = () => json(estado)
+    rotas['/api/chatgpt/comecar'] = () => ((estado = { ...estado, situacao: 'esperando' }), json({ url: 'https://auth.openai.com/api/accounts/authorize?x=1' }))
+    rotas['/api/chatgpt/cancelar'] = () => json((estado = { ...estado, situacao: 'parado' }))
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  const CARTAO = /Plano do ChatGPT/
+  const continuar = () => cartao(CARTAO).getByRole('button', { name: 'Continuar com ChatGPT' })
+  const entrarNo = () => {
+    lista = [doChatGPT]
+    estado = { situacao: 'conectado', motivo: null, conectada: true }
+  }
+
+  it('diz o que vale, abre a entrada em outra aba e conecta; o aviso do plano aparece uma vez', async () => {
+    abrir()
+    const b = await waitFor(continuar)
+    expect(cartao(CARTAO).getByText(/conta no seu plano do ChatGPT/).textContent).toContain('aplicativo local')
+    expect(b.hasAttribute('data-oai-siwc-button')).toBe(true)
+    await waitFor(() => expect((b as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(b)
+    await waitFor(() => expect(aba.location).toBe('https://auth.openai.com/api/accounts/authorize?x=1'))
+    expect(aba.opener).toBeNull()
+    expect(await cartao(CARTAO).findByRole('button', { name: 'Cancelar' })).toBeTruthy()
+    entrarNo()
+    expect(await screen.findByRole('dialog', { name: 'Você está usando o seu plano do ChatGPT' }, { timeout: 3000 })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Entendi' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(cartao(CARTAO).getByText(/em uso/)).toBeTruthy()
+    expect(cartao(CARTAO).getByRole('link', { name: 'Gerenciar uso' }).getAttribute('href')).toBe('https://chatgpt.com/settings/usage')
+    cleanup()
+    abrir()
+    await waitFor(() => expect(cartao(CARTAO).getByRole('button', { name: 'Sair' })).toBeTruthy())
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it.each([
+    ['recusado', 'negado', /Você não autorizou/],
+    ['recusado', 'sem-plano', /sem permitir o uso do plano/],
+    ['erro', 'prazo', /passou de 5 minutos/],
+    ['erro', 'falha', /não foi concluída/],
+  ])('%s (%s): diz o motivo e deixa tentar de novo', async (situacao, motivo, texto) => {
+    estado = { situacao, motivo, conectada: false }
+    abrir()
+    await waitFor(() => expect(cartao(CARTAO).getByRole('alert').textContent).toMatch(texto))
+    expect(continuar()).toBeTruthy()
+  })
+
+  it('login vencido é avisado, e o caminho de volta ao vídeo continua', async () => {
+    lista = [doChatGPT]
+    abrir('/conectar?voltar=' + encodeURIComponent('/preparar/neP2J172XDs?nivel=curioso'))
+    await waitFor(() => expect(cartao(CARTAO).getByRole('alert').textContent).toContain('venceu'))
+    expect(screen.queryByRole('button', { name: 'Preparar o vídeo escolhido' })).toBeNull()
+    expect(screen.getByText(/depois você volta a ele/)).toBeTruthy()
+  })
+
+  it('com uma chave guardada da OpenAI, avisa antes de apagar; "Sair" tira o login', async () => {
+    lista = [chaveOpenAI]
+    abrir()
+    await waitFor(() => expect((continuar() as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(continuar())
+    expect(aoServidor('/api/chatgpt/comecar')).toHaveLength(0)
+    expect(cartao(CARTAO).getByRole('button', { name: /apagar a chave guardada da OpenAI/ })).toBeTruthy()
+    cleanup()
+    entrarNo()
+    abrir()
+    fireEvent.click(await waitFor(() => cartao(CARTAO).getByRole('button', { name: 'Sair' })))
+    fireEvent.click(cartao(CARTAO).getByRole('button', { name: 'Confirmar saída' }))
+    await waitFor(() => expect(aoServidor('/api/conexoes/remover')).toHaveLength(1))
+  })
+
+  const aoServidor = (c: string) => pedidos.filter((p) => p.caminho === c)
 })
