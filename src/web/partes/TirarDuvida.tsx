@@ -1,9 +1,10 @@
 // "Tirar dúvida" ao lado da aula: primeiro a própria aula, de graça; depois o hub e a IA.
 import { avisoInteiro, pedeMetodo } from '../../shared/emergencia'
 import { useState, type FormEvent } from 'react'
-import type { Aula, Nivel } from '../../shared/tipos'
+import type { Aula, Legenda, Nivel } from '../../shared/tipos'
+import { pedidoSobreOVideo } from '../../shared/pedidoSobreOVideo'
 import { buscarNasAulas, type Achado } from '../buscaNasAulas'
-import { RespostaDaAula } from './RespostaDaAula'
+import { OutroJeitoDaCena, ResumoDoVideo, RespostaDaAula } from './RespostaDaAula'
 import { LinhaDeAjuda } from './LinhaDeAjuda'
 import { Andamento, AVISO_DA_PERGUNTA, AvisoDeEmergencia, usePergunta } from './Resposta'
 
@@ -16,6 +17,8 @@ export type VideoDaDuvida = {
 
 export function TirarDuvida({
   videoId,
+  legenda,
+  t,
   aula,
   temTempos,
   cenaId,
@@ -23,6 +26,9 @@ export function TirarDuvida({
   video,
 }: {
   videoId: string
+  legenda: Legenda
+  /** Onde o vídeo está, em segundos. */
+  t: number | null
   aula: Aula
   temTempos: boolean
   cenaId: string | null
@@ -32,9 +38,11 @@ export function TirarDuvida({
   const [texto, setTexto] = useState('')
   const [enviada, setEnviada] = useState('')
   const [naAula, setNaAula] = useState<Achado[]>([])
+  const [sobreOVideo, setSobreOVideo] = useState<'resumo' | 'parte' | null>(null)
   const [pausado, setPausado] = useState(false)
   const [vazia, setVazia] = useState(false)
-  const pergunta = usePergunta({ videoId, cenaId })
+  const pergunta = usePergunta({ videoId, cenaId, nivel, t: t === null ? null : Math.round(t), video: { legenda, aula } })
+  const cena = aula.cenas.find((c) => c.id === cenaId)
 
   const enviar = (e: FormEvent) => {
     e.preventDefault()
@@ -46,10 +54,14 @@ export function TirarDuvida({
     if (pergunta.fase.fase === 'enviando') return
     pergunta.limpar()
     // As cenas desta aula que já falam disso: sem servidor e sem custo.
-    const achados = avisoInteiro(q) ? [] : buscarNasAulas(q, [{ videoId, titulo: '', aula, temTempos, momentos: [] }], 3).filter((a) => a.cena !== null)
+    // "Resume o vídeo" e "não entendi essa parte" a própria aula responde.
+    const pedido = avisoInteiro(q) ? null : pedidoSobreOVideo(q)
+    const local = pedido === 'parte' && !cena ? null : pedido
+    setSobreOVideo(local)
+    const achados = avisoInteiro(q) || local ? [] : buscarNasAulas(q, [{ videoId, titulo: '', aula, temTempos, momentos: [] }], 3).filter((a) => a.cena !== null)
     setNaAula(achados)
     // Numa emergência não se espera: a resposta segue, e o aviso já está na tela.
-    if (achados.length === 0 && !avisoInteiro(q)) pergunta.enviar(q)
+    if (!local && achados.length === 0 && !avisoInteiro(q)) pergunta.enviar(q)
   }
 
   return (
@@ -94,6 +106,12 @@ export function TirarDuvida({
       )}
       {vazia && <p>Escreva a sua dúvida.</p>}
       <AvisoDeEmergencia pergunta={enviada} />
+      {sobreOVideo === 'resumo' && pergunta.fase.fase === 'nada' && (
+        <ResumoDoVideo aula={aula} nivel={nivel} irPara={temTempos ? video.irPara : undefined} aoPerguntar={() => pergunta.enviar(enviada)} />
+      )}
+      {sobreOVideo === 'parte' && cena && pergunta.fase.fase === 'nada' && (
+        <OutroJeitoDaCena cena={cena} nivel={nivel} irPara={temTempos ? video.irPara : undefined} aoPerguntar={() => pergunta.enviar(enviada)} />
+      )}
       {naAula.length > 0 && pergunta.fase.fase === 'nada' && (
         <RespostaDaAula
           achados={naAula}
@@ -105,12 +123,12 @@ export function TirarDuvida({
         />
       )}
       {/* Num pedido de ajuda, a IA só com outro clique. */}
-      {naAula.length === 0 && pergunta.fase.fase === 'nada' && avisoInteiro(enviada) && !pedeMetodo(enviada) && (
+      {naAula.length === 0 && !sobreOVideo && pergunta.fase.fase === 'nada' && avisoInteiro(enviada) && !pedeMetodo(enviada) && (
         <button type="button" className="botao-leve" onClick={() => pergunta.enviar(enviada)}>
           Perguntar à IA
         </button>
       )}
-      <Andamento pergunta={pergunta} nivel={nivel} conectar="/conectar" />
+      <Andamento pergunta={pergunta} nivel={nivel} conectar="/conectar" irPara={temTempos ? video.irPara : undefined} />
     </section>
   )
 }

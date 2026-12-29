@@ -201,7 +201,9 @@ export const RespostaEstudoSchema = z.object({
   glossario: z.array(z.object({ termo: z.string(), significado: z.string() })),
   cartoes: z.array(z.object({ frente: z.string(), verso: z.string(), soEstudante: z.boolean() })),
   fontes: z.array(FonteDaRespostaSchema),
-  origem: z.enum(['hub', 'internet', 'ia']),
+  origem: z.enum(['hub', 'video', 'internet', 'ia']),
+  /** Segundos do vídeo citados pela resposta. */
+  momentos: z.array(z.number()).optional(),
   emergencia: z.boolean(),
   /** O que a IA marcou, para quando as regras não viram nada. */
   aviso: z.enum(['samu', 'cvv', 'ambos']).optional(),
@@ -224,7 +226,14 @@ export type ArtigoExplicado = z.infer<typeof ArtigoExplicadoSchema>
 
 export type FonteDaResposta = z.infer<typeof FonteDaRespostaSchema>
 export type RespostaEstudo = z.infer<typeof RespostaEstudoSchema>
-export type Contexto = { videoId: string; cenaId: string | null } | null
+/** Onde a pessoa está quando pergunta. Com `video`, a IA recebe a aula e a legenda. */
+export type Contexto = {
+  videoId: string
+  cenaId: string | null
+  nivel?: Nivel
+  t?: number | null
+  video?: { legenda: Legenda; aula: Aula }
+} | null
 
 export type Nivel = z.infer<typeof NivelSchema>
 export type Area = z.infer<typeof AreaSchema>

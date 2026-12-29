@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { aulaParada } from '../shared/exemplos'
+import { aulaParabola, aulaParada } from '../shared/exemplos'
 import type { Legenda } from '../shared/tipos'
 import { criarAcervo } from './acervo'
 import { criarApp, type Dependencias } from './app'
@@ -718,5 +718,34 @@ describe('entrar com ChatGPT pelas rotas', () => {
     const deFora = await pedir('/api/chatgpt/comecar', { corpo: {}, cabecalhos: { origin: 'https://exemplo.dev' } })
     expect(deFora.status).toBe(403)
     expect(chatgpt.comecar).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a dúvida leva o vídeo', () => {
+  const legendaDoVideo = { videoId: 'abcdefghijk', titulo: 'VIDEO DA DUVIDA', duracao: 60, idioma: 'pt', temTempos: true, falas: [{ inicio: 1, texto: 'fala da legenda' }] }
+  const perguntarFalso = vi.fn(async (_p: unknown) => ({ stopReason: 'refusal', texto: '', uso: { entrada: 1, saida: 1 }, paginas: [], buscas: 0 }))
+  const subir = () =>
+    abrir({
+      acervo: { buscar: async () => [], respostaGuardada: async () => null, registrarUso: async () => {} } as never,
+      buscarArtigos: async () => ({ ok: true, valor: [] }),
+      conexoes: { ...conexoes, chamarAtiva: async () => Object.assign(vi.fn(), { modelo: 'x', provedor: 'claude' as const, perguntar: perguntarFalso }) as never },
+    })
+  const contexto = { videoId: 'abcdefghijk', cenaId: null, nivel: 'curioso', t: 1, video: { legenda: legendaDoVideo, aula: aulaParabola } }
+
+  it('a aula e a legenda conferidas chegam à IA', async () => {
+    await subir()
+    await pedir('/api/pergunta', { corpo: { pergunta: 'resume', contexto } })
+    expect(perguntarFalso.mock.calls[0]![0]).toMatchObject({ video: { legenda: { titulo: 'VIDEO DA DUVIDA' }, nivel: 'curioso', t: 1 } })
+  })
+
+  it.each([
+    ['de outro vídeo', { ...contexto, videoId: 'zzzzzzzzzzz' }],
+    ['fora do formato', { ...contexto, video: { legenda: legendaDoVideo, aula: { resumo: 'x' } } }],
+    ['grande demais', { ...contexto, video: { aula: aulaParabola, legenda: { ...legendaDoVideo, falas: [{ inicio: 0, texto: 'x'.repeat(400_001) }] } } }],
+  ])('%s é recusado', async (_nome, ruim) => {
+    perguntarFalso.mockClear()
+    await subir()
+    expect((await pedir('/api/pergunta', { corpo: { pergunta: 'resume', contexto: ruim } })).status).toBe(400)
+    expect(perguntarFalso).not.toHaveBeenCalled()
   })
 })

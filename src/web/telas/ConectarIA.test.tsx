@@ -361,3 +361,17 @@ describe('Continuar com ChatGPT', () => {
 
   const aoServidor = (c: string) => pedidos.filter((p) => p.caminho === c)
 })
+
+describe('o comando do login do Claude', () => {
+  it('mostra o que o servidor indica para este computador, com botão de copiar', async () => {
+    const copiar = vi.fn(async () => {})
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: copiar } })
+    const comando = '& "$env:USERPROFILE\\bin\\ant.exe" auth login'
+    rotas['/api/conexoes/comando-do-login'] = () => json({ comando })
+    abrir()
+    await waitFor(() => expect(cartao(LOGIN).getByText(comando)).toBeTruthy())
+    fireEvent.click(cartao(LOGIN).getByRole('button', { name: 'Copiar o comando' }))
+    await waitFor(() => expect(copiar).toHaveBeenCalledWith(comando))
+    expect(await cartao(LOGIN).findByText('Copiado.')).toBeTruthy()
+  })
+})

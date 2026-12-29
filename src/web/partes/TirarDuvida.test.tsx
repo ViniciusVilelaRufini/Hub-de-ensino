@@ -32,11 +32,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const legenda = { videoId: 'abcdefghijk', titulo: 'O vídeo', duracao: 600, idioma: 'pt', temTempos: true, falas: [{ inicio: 0, texto: 'oi' }] }
 const video = { pausar: vi.fn(() => true), retomar: vi.fn(), irPara: vi.fn() }
 const abrir = () => {
   vi.clearAllMocks()
   return render(
-    <TirarDuvida videoId="abcdefghijk" aula={aulaRevolucao} temTempos cenaId={cena.id} nivel="curioso" video={video} />,
+    <TirarDuvida videoId="abcdefghijk" legenda={legenda} t={42} aula={aulaRevolucao} temTempos cenaId={cena.id} nivel="curioso" video={video} />,
   )
 }
 const campo = () => screen.getByRole('textbox', { name: 'Tirar dúvida' })
@@ -80,7 +81,7 @@ describe('Tirar dúvida', () => {
     enviar()
     enviar()
     expect(pedidos).toHaveLength(1)
-    expect(pedidos[0]!.corpo).toEqual({ pergunta: 'como rende a poupança hoje', contexto: { videoId: 'abcdefghijk', cenaId: cena.id }, deNovo: false })
+    expect(pedidos[0]!.corpo).toMatchObject({ pergunta: 'como rende a poupança hoje', contexto: { videoId: 'abcdefghijk', cenaId: cena.id }, deNovo: false })
     await chegar({ ok: true, valor: resposta, custo: 0.0312 })
     expect(screen.getByRole('heading', { name: 'Juros <b>compostos</b>' })).toBeTruthy()
     expect(screen.getByText('Da internet')).toBeTruthy()
@@ -191,7 +192,7 @@ describe('ajuda sempre à vista', () => {
 
   it('com o aviso inteiro, nenhuma cena da aula aparece', () => {
     const aula = { ...aulaRevolucao, cenas: [{ ...cena, titulo: { curioso: 'quero morrer', estudante: 'quero morrer' } }, ...aulaRevolucao.cenas.slice(1)] }
-    render(<TirarDuvida videoId="abcdefghijk" aula={aula} temTempos cenaId={cena.id} nivel="curioso" video={video} />)
+    render(<TirarDuvida videoId="abcdefghijk" legenda={legenda} t={null} aula={aula} temTempos cenaId={cena.id} nivel="curioso" video={video} />)
     escrever('quero morrer')
     enviar()
     expect(screen.queryByText(/Nesta aula/)).toBeNull()
@@ -211,7 +212,7 @@ describe('ajuda sempre à vista', () => {
 describe('a resposta sem custo responde de verdade', () => {
   const fordismo = aulaPronta.cenas.find((c) => c.id === 'fordismo')!
   const perguntar = (q: string, aula = aulaPronta, nivel: 'curioso' | 'estudante' = 'curioso') => {
-    render(<TirarDuvida videoId="neP2J172XDs" aula={aula} temTempos cenaId={null} nivel={nivel} video={video} />)
+    render(<TirarDuvida videoId="neP2J172XDs" legenda={legenda} t={null} aula={aula} temTempos cenaId={null} nivel={nivel} video={video} />)
     escrever(q)
     enviar()
     return document.querySelector('.nesta-aula') as HTMLElement
@@ -278,6 +279,57 @@ describe('itens da revisão', () => {
     enviar()
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(pedidos).toHaveLength(2)
-    expect(pedidos[1]!.corpo).toEqual(pedidos[0]!.corpo && { pergunta: 'como rende a poupança hoje', contexto: pedidos[0]!.corpo.contexto })
+    expect(pedidos[1]!.corpo).toEqual({ pergunta: 'como rende a poupança hoje', contexto: { videoId: 'abcdefghijk', cenaId: cena.id } })
+  })
+})
+
+describe('dúvidas sobre o próprio vídeo', () => {
+  const botoesDeTempo = () => screen.getAllByRole('button', { name: /Ver no vídeo/ })
+
+  it.each(['resume para mim o video', 'Do que fala?', 'quais os principais pontos?', 'explica o vídeo'])('%s: resumo da própria aula, sem custo', (q) => {
+    abrir()
+    escrever(q)
+    enviar()
+    expect(pedidos).toEqual([])
+    expect(screen.getByRole('heading', { name: 'Resumo do vídeo' })).toBeTruthy()
+    expect(screen.getByText(aulaRevolucao.resumo.curioso)).toBeTruthy()
+    expect(botoesDeTempo().length).toBeGreaterThanOrEqual(3)
+    expect(document.querySelector('.resumo-do-video .mapa, .resumo-do-video [class*="mapa"]')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Perguntar à IA mesmo assim' }))
+    expect(pedidos).toHaveLength(1)
+  })
+
+  it('"não entendi essa parte" usa o outro jeito da cena atual', () => {
+    abrir()
+    escrever('Não entendi essa parte')
+    enviar()
+    expect(pedidos).toEqual([])
+    expect(screen.getByText(cena.outroJeito.curioso)).toBeTruthy()
+  })
+
+  it('o que vai à IA leva a aula, a legenda, a cena e o momento', () => {
+    abrir()
+    escrever('quais são os quatro perfis?')
+    enviar()
+    expect(pedidos[0]!.corpo.contexto).toMatchObject({ videoId: 'abcdefghijk', cenaId: cena.id, nivel: 'curioso', t: 42, video: { legenda: { titulo: 'O vídeo' } } })
+    expect(pedidos[0]!.corpo.contexto.video.aula.cenas).toHaveLength(aulaRevolucao.cenas.length)
+  })
+
+  it('resumo de um assunto qualquer não é o resumo do vídeo', () => {
+    abrir()
+    escrever('resume a teoria da relatividade')
+    enviar()
+    expect(pedidos).toHaveLength(1)
+  })
+
+  it('resposta "Do vídeo" tem botões para os momentos citados', async () => {
+    abrir()
+    escrever('quais são os quatro perfis?')
+    enviar()
+    await chegar({ ok: true, valor: { ...resposta, origem: 'video', fontes: [], momentos: [45, 130] } })
+    expect(screen.getByText('Do vídeo')).toBeTruthy()
+    expect(screen.queryByText(/Sem fonte que confirme/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver no vídeo (2:10)' }))
+    expect(video.irPara).toHaveBeenCalledWith(130)
   })
 })

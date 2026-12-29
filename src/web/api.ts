@@ -181,3 +181,8 @@ export async function entenderArtigo(url: string, sinal: AbortSignal): Promise<F
 export const cancelarPedido = (o: 'pergunta' | 'artigo', corpo: object) =>
   void pedir(`/api/${o}/cancelar`, corpo, new AbortController().signal).catch(() => {})
 
+export async function lerComandoDoLogin(): Promise<string> {
+  const dados = await json(await pedir('/api/conexoes/comando-do-login'))
+  if (typeof dados?.comando !== 'string') throw new SemServidor()
+  return dados.comando
+}

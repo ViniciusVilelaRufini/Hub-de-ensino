@@ -3,7 +3,7 @@
 import { Cabecalho } from '../partes/Cabecalho'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Conexao, ErroIA, Provedor } from '../../shared/tipos'
-import { lerConexoes, mudarConexao, testarConexao, lerChaveYoutube, mudarChaveYoutube, lerChatGPT, comecarChatGPT, cancelarChatGPT, type EstadoDoChatGPT } from '../api'
+import { lerConexoes, mudarConexao, testarConexao, lerChaveYoutube, mudarChaveYoutube, lerChatGPT, comecarChatGPT, cancelarChatGPT, type EstadoDoChatGPT, lerComandoDoLogin } from '../api'
 import { PlanoChatGPT } from '../partes/PlanoChatGPT'
 import { navegar } from '../rota'
 import { comecar } from './comecar'
@@ -240,9 +240,7 @@ export function ConectarIA({ busca }: { busca: string }) {
           'login',
           'Login do Claude Console deste computador',
           <>
-            <p>
-              Rode <code>ant auth login</code> no seu próprio terminal e depois escolha usar o login.
-            </p>
+            <ComandoDoLogin />
             <EmDoisPassos
               className="secundario"
               // Entrar pelo login apaga a chave do Claude guardada: só com a pessoa sabendo.
@@ -384,6 +382,26 @@ function useChatGPT(aoConectar: () => void) {
       setBoasVindas(false)
     },
   }
+}
+
+/** O comando muda conforme o computador: quem sabe é o servidor. */
+function ComandoDoLogin() {
+  const [comando, setComando] = useState('ant auth login')
+  const [copiado, setCopiado] = useState(false)
+  useEffect(() => {
+    lerComandoDoLogin().then(setComando, () => {})
+  }, [])
+  return (
+    <>
+      <p>
+        Rode <code>{comando}</code> no seu próprio terminal e depois escolha usar o login.
+      </p>
+      <button type="button" className="botao-leve" onClick={() => navigator.clipboard.writeText(comando).then(() => setCopiado(true), () => {})}>
+        Copiar o comando
+      </button>
+      {copiado && <p role="status">Copiado.</p>}
+    </>
+  )
 }
 
 /** Botão que pede um segundo clique quando há o que perder. */

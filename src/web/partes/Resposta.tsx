@@ -8,6 +8,7 @@ import { SEM_SERVIDOR } from '../telas/mensagens'
 import { DiagramaView } from './diagramas/DiagramaView'
 import { DadosDoArtigo } from './Fontes'
 import { rodape } from './rodape'
+import { emMinutos } from './tempo'
 
 export const AVISO_DA_PERGUNTA =
   'Responder com a IA usa a sua conta de IA e é cobrado nela. O que já está guardado no hub sai de graça.'
@@ -33,7 +34,7 @@ type Fase =
 export function usePergunta(contexto: Contexto) {
   const [fase, setFase] = useState<Fase>({ fase: 'nada' })
   const emCurso = useRef<AbortController | null>(null)
-  const enviada = useRef('')
+  const enviada = useRef<{ pergunta: string; contexto: Contexto }>({ pergunta: '', contexto: null })
   // Sair da tela só deixa de esperar: o servidor termina e guarda o que já está sendo pago.
   useEffect(() => () => emCurso.current?.abort(), [])
 
@@ -44,7 +45,8 @@ export function usePergunta(contexto: Contexto) {
       if (emCurso.current) return
       const pedido = new AbortController()
       emCurso.current = pedido
-      enviada.current = pergunta
+      // Para cancelar basta dizer onde foi: a aula e a legenda não vão de novo.
+      enviada.current = { pergunta, contexto: contexto && { videoId: contexto.videoId, cenaId: contexto.cenaId } }
       setFase({ fase: 'enviando', pergunta })
       const chegou = (nova: Fase) => {
         if (pedido.signal.aborted) return
@@ -62,7 +64,7 @@ export function usePergunta(contexto: Contexto) {
       )
     },
     limpar() {
-      if (emCurso.current) cancelarPedido('pergunta', { pergunta: enviada.current, contexto })
+      if (emCurso.current) cancelarPedido('pergunta', enviada.current)
       emCurso.current?.abort()
       emCurso.current = null
       setFase({ fase: 'nada' })
@@ -107,17 +109,29 @@ export function ComCitacoes({ texto, fontes }: { texto: string; fontes: { titulo
   })
 }
 
-const ORIGENS = { hub: 'Sobre este assunto, no seu hub', internet: 'Da internet', ia: 'Da IA, sem fonte' }
+const ORIGENS = { video: 'Do vídeo', hub: 'Sobre este assunto, no seu hub', internet: 'Da internet', ia: 'Da IA, sem fonte' }
 
 /** Tudo o que vem da IA e da internet aparece só como texto. */
-function Resposta({ resposta, nivel, custo, aoPedirDeNovo }: { resposta: RespostaEstudo; nivel: Nivel; custo?: number; aoPedirDeNovo(): void }) {
+function Resposta({
+  resposta,
+  nivel,
+  custo,
+  aoPedirDeNovo,
+  irPara,
+}: {
+  resposta: RespostaEstudo
+  nivel: Nivel
+  custo?: number
+  aoPedirDeNovo(): void
+  irPara?(segundos: number): void
+}) {
   const { fontes, origem, materia } = resposta
   const diagrama = resposta.diagrama[nivel]
   return (
     <article className="resposta">
       <p className={`origem-da-resposta origem-${origem}`}>{ORIGENS[origem]}</p>
       <h3>{resposta.titulo}</h3>
-      {fontes.length === 0 && origem !== 'hub' && (
+      {fontes.length === 0 && (origem === 'ia' || origem === 'internet') && (
         <p className="sem-fonte">
           {materia === 'saude'
             ? 'Sem fonte que confirme: não trate como fato. Procure um profissional ou um órgão de saúde.'
@@ -127,6 +141,12 @@ function Resposta({ resposta, nivel, custo, aoPedirDeNovo }: { resposta: Respost
       <p>
         <ComCitacoes texto={resposta.explicacao[nivel]} fontes={fontes} />
       </p>
+      {irPara &&
+        resposta.momentos?.map((m) => (
+          <button key={m} type="button" className="botao-leve" onClick={() => irPara(m)}>
+            {`Ver no vídeo (${emMinutos(m)})`}
+          </button>
+        ))}
       <DiagramaView diagrama={diagrama} movimento={{ tocando: true, pular: false }} />
       {resposta.glossario.map((g) => (
         <p key={g.termo} className="termo-achado">
@@ -164,7 +184,17 @@ function Resposta({ resposta, nivel, custo, aoPedirDeNovo }: { resposta: Respost
 }
 
 /** O andamento, a falha ou a resposta. `conectar` é o endereço de Conectar IA, com a volta. */
-export function Andamento({ pergunta, nivel, conectar }: { pergunta: ReturnType<typeof usePergunta>; nivel: Nivel; conectar: string }) {
+export function Andamento({
+  pergunta,
+  nivel,
+  conectar,
+  irPara,
+}: {
+  pergunta: ReturnType<typeof usePergunta>
+  nivel: Nivel
+  conectar: string
+  irPara?(segundos: number): void
+}) {
   const { fase, enviar, limpar } = pergunta
   if (fase.fase === 'nada') return null
   if (fase.fase === 'enviando')
@@ -202,7 +232,7 @@ export function Andamento({ pergunta, nivel, conectar }: { pergunta: ReturnType<
           {AVISOS[aviso]}
         </p>
       )}
-      <Resposta resposta={fase.resposta} nivel={nivel} custo={fase.custo} aoPedirDeNovo={() => enviar(fase.pergunta, true)} />
+      <Resposta resposta={fase.resposta} irPara={irPara} nivel={nivel} custo={fase.custo} aoPedirDeNovo={() => enviar(fase.pergunta, true)} />
     </>
   )
 }

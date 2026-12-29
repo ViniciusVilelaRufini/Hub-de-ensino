@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import {
   LegendaSchema,
+  AulaSchema,
+  NivelSchema,
   ProvedorSchema,
   type ErroDoServidor,
   type Legenda,
@@ -24,9 +26,18 @@ import { custoEmDolares, PRECO_DA_PESQUISA } from './provedores/modelos'
 import { lerTranscricao } from './transcricao'
 import { buscarVideos as buscarNoYoutube } from './videos'
 import { buscarArtigos as buscarNasBases, type Artigo } from './artigos'
+import { comandoDoLogin } from './comandoDoLogin'
+import { homedir } from 'node:os'
 
 const ContextoSchema = z
-  .object({ videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/), cenaId: z.string().max(100).nullable() })
+  .object({
+    videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
+    cenaId: z.string().max(100).nullable(),
+    nivel: NivelSchema.optional(),
+    t: z.number().nonnegative().nullable().optional(),
+    video: z.object({ legenda: LegendaSchema, aula: AulaSchema }).optional(),
+  })
+  .refine((c) => !c.video || (c.video.legenda.videoId === c.videoId && !longa(c.video.legenda)))
   .nullable()
 
 export type Dependencias = {
@@ -235,7 +246,7 @@ export function criarApp(dep: Dependencias = {}) {
     const q = typeof bruta === 'string' ? bruta.trim() : ''
     const lido = ContextoSchema.safeParse(contexto ?? null)
     if (!q || q.length > 500 || !lido.success) return null
-    const chave = (denovo: boolean) => JSON.stringify(['pergunta', q, lido.data?.videoId ?? null, denovo])
+    const chave = (denovo: boolean) => JSON.stringify(['pergunta', q, lido.data?.videoId ?? null, lido.data?.cenaId ?? null, denovo])
     return { q, contexto: lido.data, deNovo: deNovo === true, chave }
   }
 
@@ -375,6 +386,10 @@ export function criarApp(dep: Dependencias = {}) {
   app.delete('/api/conexoes/youtube', soDoSite, async (_req, res) => {
     await conexoes.removerYoutube()
     res.json({ ok: true, valor: await youtube() })
+  })
+
+  app.get('/api/conexoes/comando-do-login', (_req, res) => {
+    res.json({ comando: comandoDoLogin(process.platform, homedir(), existsSync) })
   })
 
   app.get('/api/conexoes', async (_req, res) => {

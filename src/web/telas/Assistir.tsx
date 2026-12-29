@@ -285,6 +285,8 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
           )}
           <TirarDuvida
             videoId={legenda.videoId}
+            legenda={legenda}
+            t={t}
             aula={aula}
             temTempos={!semTempos && !semCenas}
             cenaId={paineis.situacao.cena?.id ?? null}

@@ -32,8 +32,8 @@
 .resposta h4, .origem-da-resposta { font-family: var(--mono); font-weight: 600; font-size: 12.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--cinza); }
 .resposta > figure, .nesta-aula > figure { align-self: stretch; margin: 0; min-width: 0; }
 .tirar-duvida .principal { min-height: 44px; padding: 0 20px; border: 1.5px solid var(--tinta); border-radius: 8px; background: var(--tinta); color: var(--cartao); font-family: var(--mono); font-weight: 600; font-size: 15px; cursor: pointer; }
-.fontes-da-resposta, .nesta-aula ul { display: flex; flex-direction: column; gap: 10px; }
-.fontes-da-resposta li, .nesta-aula li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.fontes-da-resposta, .nesta-aula > ul { display: flex; flex-direction: column; gap: 10px; }
+.fontes-da-resposta li, .nesta-aula > ul > li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .fontes-da-resposta span { font-family: var(--mono); font-size: 12px; color: var(--cinza); }
 .tirar-duvida { align-self: stretch; margin-top: 14px; }
 .nesta-aula { align-self: stretch; }
@@ -46,3 +46,6 @@
 .aviso-discreto { font-size: 14px; color: var(--cinza); }
 .nesta-aula h3 { font-family: var(--serifa); font-weight: 400; font-size: 24px; }
 .nesta-aula > * { max-width: 100%; }
+.resumo-do-video > ol, .resumo-do-video > .mapa { align-self: stretch; }
+.resumo-do-video > ol { display: flex; flex-direction: column; gap: 6px; }
+.resumo-do-video > ol > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }

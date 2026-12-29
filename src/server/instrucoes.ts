@@ -78,7 +78,7 @@ Use "xMin" menor que "xMax", em um intervalo que mostre o que importa: as raíze
 
 /** Impede que texto do vídeo abra ou feche os delimitadores do pedido. */
 export const limpar = (texto: string) =>
-  texto.replace(/\s+/g, ' ').replace(/<(?=\s*\/?\s*(legenda|titulo|correcao|artigo|tema|pergunta|trecho))/gi, '‹')
+  texto.replace(/\s+/g, ' ').replace(/<(?=\s*\/?\s*(legenda|titulo|correcao|artigo|tema|pergunta|trecho|aula))/gi, '‹')
 
 export function blocoDeArtigos(artigos: Artigo[]) {
   const um = (a: Artigo) =>

@@ -3,6 +3,7 @@ import { radicais } from '../../shared/radicais'
 import type { Aula, Cena, Nivel } from '../../shared/tipos'
 import type { Achado } from '../buscaNasAulas'
 import { DiagramaView } from './diagramas/DiagramaView'
+import { Mapa } from './Mapa'
 import { emMinutos } from './tempo'
 
 type Props = {
@@ -61,6 +62,54 @@ export function RespostaDaAula({ achados, aula, pergunta, nivel, irPara, aoPergu
       )}
       <button type="button" className="botao-leve" onClick={aoPerguntar}>
         {resposta ? 'Perguntar à IA mesmo assim' : 'Perguntar à IA'}
+      </button>
+    </div>
+  )
+}
+
+type Local = { nivel: Nivel; irPara?(segundos: number): void; aoPerguntar(): void }
+
+const IrPara = ({ inicio, irPara }: { inicio: number | null; irPara?(segundos: number): void }) =>
+  irPara && inicio !== null ? (
+    <button type="button" className="botao-leve" onClick={() => irPara(inicio)}>
+      {`Ver no vídeo (${emMinutos(inicio)})`}
+    </button>
+  ) : null
+
+/** "Resume o vídeo": o resumo, as cenas com o tempo e o mapa que a aula já tem. */
+export function ResumoDoVideo({ aula, nivel, irPara, aoPerguntar }: Local & { aula: Aula }) {
+  return (
+    <div className="nesta-aula resumo-do-video">
+      <p>Nesta aula, sem custo:</p>
+      <h3>Resumo do vídeo</h3>
+      <p>{aula.resumo[nivel]}</p>
+      <ol>
+        {aula.cenas
+          .filter((c) => nivel === 'estudante' || !c.soEstudante)
+          .map((c) => (
+            <li key={c.id}>
+              <strong>{c.titulo[nivel]}</strong> <IrPara inicio={c.inicio} irPara={irPara} />
+            </li>
+          ))}
+      </ol>
+      <Mapa aula={aula} nivel={nivel} cenaAtualId={null} ate={null} movimento={{ tocando: true, pular: false }} />
+      <button type="button" className="botao-leve" onClick={aoPerguntar}>
+        Perguntar à IA mesmo assim
+      </button>
+    </div>
+  )
+}
+
+/** "Não entendi essa parte": a cena atual explicada de outro jeito. */
+export function OutroJeitoDaCena({ cena, nivel, irPara, aoPerguntar }: Local & { cena: Cena }) {
+  return (
+    <div className="nesta-aula">
+      <p>De outro jeito, sem custo:</p>
+      <h3>{cena.titulo[nivel]}</h3>
+      <p>{cena.outroJeito[nivel]}</p>
+      <IrPara inicio={cena.inicio} irPara={irPara} />
+      <button type="button" className="botao-leve" onClick={aoPerguntar}>
+        Perguntar à IA mesmo assim
       </button>
     </div>
   )
