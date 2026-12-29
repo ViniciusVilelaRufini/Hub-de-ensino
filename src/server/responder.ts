@@ -107,7 +107,7 @@ export function pedidoDaResposta({ pergunta, artigos, trechos, video }: PedidoDe
 
 export type ResultadoDaResposta =
   | { ok: true; valor: RespostaEstudo; uso?: Uso; buscas?: number }
-  | { ok: false; erro: ErroAula; uso?: Uso; buscas?: number }
+  | { ok: false; erro: ErroAula; uso?: Uso; buscas?: number; peloMenos?: true }
 
 export type DepsDaResposta = {
   acervo: Acervo & AcervoDeRespostas
@@ -268,11 +268,11 @@ export async function responder(
   // "Resume" e "o que é isso" não são assunto para as bases de artigos.
   const semAssunto = video && (pedidoSobreOVideo(pergunta) || apontaParaOVideo(pergunta))
   const artigos = emergencia || semAssunto ? [] : await artigosSobre(pergunta, buscar, sinal)
-  let gasto: { uso?: Uso; buscas?: number } = {}
+  let gasto: { uso?: Uso; buscas?: number; peloMenos?: true } = {}
   const registrar = async (erro?: ErroAula) => {
     if (!provedor || !gasto.uso || erro === 'sem-conexao') return
     await acervo
-      .registrarUso({ ...gasto.uso, provedor, ok: !erro, erro, temasEnviados: trechos.length, temasUsados: 0 })
+      .registrarUso({ ...gasto.uso, provedor, ok: !erro, erro, ...(gasto.peloMenos && { peloMenos: true }), temasEnviados: trechos.length, temasUsados: 0 })
       .catch(() => {})
   }
   const falhar = async (erro: ErroAula): Promise<ResultadoDaResposta> => {
@@ -288,7 +288,7 @@ export async function responder(
       sinal,
     )
   } catch (erro) {
-    if (erro instanceof FalhaIA && erro.uso) gasto = { uso: erro.uso, ...(erro.buscas && { buscas: erro.buscas }) }
+    if (erro instanceof FalhaIA && erro.uso) gasto = { uso: erro.uso, ...(erro.buscas && { buscas: erro.buscas }), ...(erro.cortada && { peloMenos: true }) }
     return falhar(erro instanceof FalhaIA ? erro.tipo : 'indisponivel')
   }
   gasto = { uso: resposta.uso, buscas: resposta.buscas }

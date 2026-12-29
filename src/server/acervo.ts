@@ -39,6 +39,8 @@ export type RegistroDeUso = Uso & {
   provedor: Provedor
   ok: boolean
   erro?: ErroIA
+  /** Chamada cortada: os tokens são só os que tinham chegado. */
+  peloMenos?: true
   /** O modelo pequeno, que tem outro preço. */
   curto?: Uso & { modelo: string }
   temasEnviados: number

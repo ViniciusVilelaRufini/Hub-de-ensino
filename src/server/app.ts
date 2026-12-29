@@ -129,7 +129,7 @@ export function criarApp(dep: Dependencias = {}) {
         terminar(
           r.ok
             ? { aula: r.valor, ...gasto(r), ...(r.semArtigos ? { semArtigos: true } : {}) }
-            : { erro: r.erro, ...gasto(r) },
+            : { erro: r.erro, ...gasto(r), ...(r.peloMenos && { peloMenos: true }) },
         ),
       (erro: unknown) => {
         registrar(erro)
@@ -263,7 +263,7 @@ export function criarApp(dep: Dependencias = {}) {
       )
       const tokens = chamar && r.uso ? custoEmDolares(chamar.modelo, r.uso) : null
       const custo = tokens === null ? undefined : tokens + (r.buscas ?? 0) * PRECO_DA_PESQUISA
-      return r.ok ? { ok: true, valor: r.valor, custo } : { ok: false, erro: r.erro, custo }
+      return r.ok ? { ok: true, valor: r.valor, custo } : { ok: false, erro: r.erro, custo, peloMenos: r.peloMenos }
     })
     res.json(resposta)
   })

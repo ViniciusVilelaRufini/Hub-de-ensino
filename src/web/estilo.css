@@ -1,4 +1,11 @@
 /* Cores, fontes e base do design (design/*.dc.html) e o desenho das telas. */
+/* As fontes do design não têm os índices químicos (₂, ₆) nem os expoentes altos: vêm de uma do sistema. */
+@font-face {
+  font-family: 'Indices';
+  src: local('Cambria'), local('Segoe UI'), local('DejaVu Serif');
+  unicode-range: U+2070-209F;
+}
+
 :root {
   --fundo: #f5f3ee;
   --tinta: #1e2227;
@@ -14,9 +21,9 @@
   --erro-claro: #fff3f0;
   --linha: #d3cec3;
   --cinza: #555a61;
-  --serifa: 'Instrument Serif', Georgia, serif;
-  --texto: 'IBM Plex Sans', 'Segoe UI', sans-serif;
-  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --serifa: 'Indices', 'Instrument Serif', Georgia, serif;
+  --texto: 'Indices', 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --mono: 'Indices', 'IBM Plex Mono', ui-monospace, monospace;
 }
 
 *, *::before, *::after { box-sizing: border-box; }

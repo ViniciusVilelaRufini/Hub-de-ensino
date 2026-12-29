@@ -29,7 +29,7 @@ type Fase =
   | { fase: 'nada' }
   | { fase: 'enviando'; pergunta: string }
   | { fase: 'pronta'; pergunta: string; resposta: RespostaEstudo; custo?: number }
-  | { fase: 'erro'; pergunta: string; erro: ErroAula | 'servidor'; custo?: number }
+  | { fase: 'erro'; pergunta: string; erro: ErroAula | 'servidor'; custo?: number; peloMenos?: boolean }
 
 export function usePergunta(contexto: Contexto) {
   const [fase, setFase] = useState<Fase>({ fase: 'nada' })
@@ -58,7 +58,7 @@ export function usePergunta(contexto: Contexto) {
           chegou(
             r.ok
               ? { fase: 'pronta', pergunta, resposta: r.valor, custo: r.custo }
-              : { fase: 'erro', pergunta, erro: r.erro, custo: r.custo },
+              : { fase: 'erro', pergunta, erro: r.erro, custo: r.custo, peloMenos: r.peloMenos },
           ),
         () => chegou({ fase: 'erro', pergunta, erro: 'servidor' }),
       )
@@ -83,9 +83,11 @@ export function AvisoDeEmergencia({ pergunta }: { pergunta: string }) {
   )
 }
 
-export const Custo = ({ valor }: { valor?: number }) =>
+export const Custo = ({ valor, peloMenos }: { valor?: number; peloMenos?: boolean }) =>
   valor ? (
-    <p className="custo-da-resposta">{`Este pedido custou cerca de US$ ${Math.max(valor, 0.01).toFixed(2).replace('.', ',')} na sua conta.`}</p>
+    <p className="custo-da-resposta">
+      {`Este pedido custou ${peloMenos ? 'pelo menos' : 'cerca de'} US$ ${Math.max(valor, 0.01).toFixed(2).replace('.', ',')} na sua conta${peloMenos ? ': a chamada foi cortada no meio' : ''}.`}
+    </p>
   ) : null
 
 /** O texto da resposta, com cada ⟦n⟧ virando um link para a fonte n. */
@@ -219,7 +221,7 @@ export function Andamento({
             </>
           )}
         </p>
-        <Custo valor={fase.custo} />
+        <Custo valor={fase.custo} peloMenos={fase.peloMenos} />
         {fase.erro === 'limite' && <PlanoChatGPT limite />}
       </div>
     )

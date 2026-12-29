@@ -10,6 +10,7 @@ import { navegar, telaDeOrigem } from '../rota'
 import { registroDoVideo } from '../registroPronto'
 import { comecar, comecarDeNovo } from './comecar'
 import { PlanoChatGPT } from '../partes/PlanoChatGPT'
+import { Custo } from '../partes/Resposta'
 import { AVISO_DA_CONTA, SEM_SERVIDOR } from './mensagens'
 
 const PASSOS = ['Lendo a legenda', 'Buscando artigos', 'Encontrando os assuntos', 'Montando os diagramas']
@@ -350,6 +351,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
             <p className="erro-do-campo" role="alert">
               {FALHAS[preparo.erro]}
             </p>
+            <Custo valor={preparo.custoMinimo} peloMenos />
             {preparo.refazendo && <p>A aula atual continua como estava.</p>}
             {preparo.erro === 'limite' && <PlanoChatGPT limite />}
             <div className="botoes">

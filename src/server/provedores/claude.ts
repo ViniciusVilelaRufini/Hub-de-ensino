@@ -44,11 +44,12 @@ export const chamarClaude =
   async (l, aoReceber, correcao, sinal, artigos, temas) => {
     /** O uso já informado, para não sumir se o fluxo falhar no meio. */
     let parcial: UsoDoClaude | undefined
+    let fluxo: { request_id?: string | null } | undefined
     try {
       const cliente = criar(opcoesDoCliente(chave))
       // Sem o `parse` do SDK: ele interpretaria o texto antes de conferirmos o `stop_reason`.
       const { type, schema } = zodOutputFormat(AulaPedidaSchema)
-      const fluxo = cliente.beta.messages.stream(
+      const aberto = cliente.beta.messages.stream(
         {
           model: MODELO_CLAUDE,
           max_tokens: 64000,
@@ -61,18 +62,19 @@ export const chamarClaude =
         },
         { signal: sinal },
       )
-      fluxo.on('text', (trecho) => aoReceber(trecho))
-      fluxo.on('streamEvent', (_, snapshot) => {
+      fluxo = aberto
+      aberto.on('text', (trecho) => aoReceber(trecho))
+      aberto.on('streamEvent', (_, snapshot) => {
         parcial = snapshot.usage
       })
-      const mensagem = await fluxo.finalMessage()
+      const mensagem = await aberto.finalMessage()
 
       // Na troca de modelo, o segundo continua o texto do primeiro e a tentativa recusada também é cobrada.
       const texto = mensagem.content.map((bloco) => (bloco.type === 'text' ? bloco.text : '')).join('')
       return { stopReason: mensagem.stop_reason, texto, uso: usoDe(mensagem.usage) }
     } catch (erro) {
-      registrar(erro)
-      throw new FalhaIA(tipoDoErro(erro), parcial && usoDe(parcial))
+      registrar(erro, { pedido: fluxo?.request_id })
+      throw new FalhaIA(tipoDoErro(erro), parcial && usoDe(parcial), undefined, !!parcial)
     }
   }
 
@@ -126,7 +128,7 @@ export const perguntarClaude =
       }
     } catch (erro) {
       registrar(erro)
-      throw new FalhaIA(tipoDoErro(erro), uso.entrada ? uso : undefined, buscas || undefined)
+      throw new FalhaIA(tipoDoErro(erro), uso.entrada ? uso : undefined, buscas || undefined, uso.entrada > 0)
     }
   }
 
@@ -196,13 +198,20 @@ function usoDe(total: UsoDoClaude) {
   return uso
 }
 
-function registrar(erro: unknown): void {
+const codigoDaCausa = (erro: unknown) => {
+  const causa = (erro as { cause?: { code?: unknown; cause?: { code?: unknown } } } | null)?.cause
+  return causa?.code ?? causa?.cause?.code
+}
+
+function registrar(erro: unknown, extras: { pedido?: string | null } = {}): void {
   const api = erro instanceof Anthropic.APIError ? erro : undefined
   const login = erro instanceof WorkloadIdentityError ? erro : undefined
   registrarFalha('Claude', erro instanceof Error ? erro.constructor.name : typeof erro, {
     status: api?.status ?? login?.statusCode,
     tipo: api?.type,
-    pedido: api?.requestID ?? login?.requestId,
+    pedido: api?.requestID ?? login?.requestId ?? extras.pedido,
+    // Numa queda de rede, o motivo vem na causa (ECONNRESET, UND_ERR_SOCKET…).
+    causa: codigoDaCausa(erro),
   })
 }
 

@@ -8,7 +8,7 @@ export class SemServidor extends Error {}
 /** Recusas que a tela sabe explicar, além das do YouTube. */
 export type ErroDaLegenda = ErroLegenda | 'legenda-longa'
 
-export type FimDaAula = { aula: Aula; uso: Uso; custo: number | null; semArtigos?: true } | { erro: ErroAula | 'legenda-longa' | 'servidor' }
+export type FimDaAula = { aula: Aula; uso: Uso; custo: number | null; semArtigos?: true } | { erro: ErroAula | 'legenda-longa' | 'servidor'; custo?: number | null; peloMenos?: true }
 
 async function pedir(caminho: string, corpo?: unknown, sinal?: AbortSignal, metodo = 'POST'): Promise<Response> {
   const envio = corpo === undefined ? {} : { method: metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }
@@ -150,7 +150,7 @@ export async function pesquisar<T, E = never>(parte: 'hub' | 'videos' | 'artigos
   return dados as Resultado<T[], E | 'indisponivel'> & { incompleto?: true }
 }
 
-export type FimDaPergunta = ({ ok: true; valor: RespostaEstudo } | { ok: false; erro: ErroAula }) & { custo?: number }
+export type FimDaPergunta = ({ ok: true; valor: RespostaEstudo } | { ok: false; erro: ErroAula; peloMenos?: true }) & { custo?: number }
 
 export async function perguntar(pergunta: string, contexto: Contexto, deNovo: boolean, sinal: AbortSignal): Promise<FimDaPergunta> {
   const dados = await json(await pedir('/api/pergunta', { pergunta, contexto, deNovo }, sinal))

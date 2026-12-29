@@ -280,4 +280,4 @@ export type LinhaDaAula =
   | { etapa: Etapa }
   /** `semArtigos`: a busca não trouxe nenhum artigo de apoio. */
   | { aula: Aula; uso: Uso; custo: number | null; semArtigos?: true }
-  | { erro: ErroAula; uso?: Uso; custo?: number | null }
+  | { erro: ErroAula; uso?: Uso; custo?: number | null; peloMenos?: true }

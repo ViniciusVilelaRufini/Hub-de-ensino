@@ -7,5 +7,5 @@ export function registrarFalha(provedor: string, nome: string, dados: Record<str
     // Só valores curtos e sem espaços: um texto solto poderia trazer o que não deve.
     .filter(([, valor]) => /^[\w.:-]{1,80}$/.test(String(valor ?? '')))
     .map(([campo, valor]) => `${campo}=${String(valor)}`)
-  console.warn([`Falha da IA (${provedor}): ${nome}`, ...partes].join(' '))
+  console.warn([`${new Date().toISOString()} Falha da IA (${provedor}): ${nome}`, ...partes].join(' '))
 }

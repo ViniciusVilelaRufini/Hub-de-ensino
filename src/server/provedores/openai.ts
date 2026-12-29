@@ -80,6 +80,8 @@ export const chamarOpenAI =
   (chave: string, opcoes: OpcoesOpenAI = {}, criar: CriarCliente = criarCliente): ChamarIA =>
   async (l, aoReceber, correcao, sinal, artigos, temas) => {
     const { modelo = MODELO_OPENAI, limiteDeSaida = 64000 } = opcoes
+    let iniciado = false
+    let idDaResposta: string | undefined
     try {
       const eventos = await criar(opcoesDoCliente(chave)).responses.create(
         {
@@ -98,6 +100,8 @@ export const chamarOpenAI =
       let texto = ''
       let recusou = false
       for await (const evento of eventos) {
+        iniciado = true
+        if (evento.type === 'response.created') idDaResposta = evento.response.id
         switch (evento.type) {
           case 'response.output_text.delta':
             texto += evento.delta
@@ -126,12 +130,12 @@ export const chamarOpenAI =
         }
       }
       // O fluxo acabou sem dizer como: conexão cortada.
-      registrarFalha('OpenAI', 'fluxo sem fim')
-      throw new FalhaIA('indisponivel')
+      registrarFalha('OpenAI', 'fluxo sem fim', { resposta: idDaResposta })
+      throw new FalhaIA('indisponivel', undefined, undefined, iniciado)
     } catch (erro) {
       if (erro instanceof FalhaIA) throw erro
-      registrar(erro)
-      throw new FalhaIA(tipoDoErro(erro))
+      registrar(erro, idDaResposta)
+      throw new FalhaIA(tipoDoErro(erro), undefined, undefined, iniciado)
     }
   }
 
@@ -252,13 +256,15 @@ export function curtoOpenAI(chave: string, criar: CriarCliente = criarCliente): 
   return Object.assign(chamar, { modelo: MODELO_CURTO_OPENAI })
 }
 
-function registrar(erro: unknown): void {
+function registrar(erro: unknown, resposta?: string): void {
   const api = erro instanceof OpenAI.APIError ? erro : undefined
   registrarFalha('OpenAI', erro instanceof Error ? erro.constructor.name : typeof erro, {
     status: api?.status,
     codigo: api?.code,
     tipo: api?.type,
     pedido: api?.requestID,
+    resposta,
+    causa: (erro as { cause?: { code?: unknown } } | null)?.cause?.code,
   })
 }
 

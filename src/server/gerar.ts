@@ -31,6 +31,8 @@ export type ResultadoDaAula = Resultado<Aula, ErroIA> & {
   curto?: { modelo: string; uso: Uso }
   /** Procuramos artigos e nenhum chegou. */
   semArtigos?: true
+  /** A chamada foi cortada no meio: `uso` é só um piso. */
+  peloMenos?: true
 }
 
 /** Cada provedor traduz os próprios erros. A mensagem nunca leva chave, token nem legenda. */
@@ -41,12 +43,16 @@ export class FalhaIA extends Error {
   /** Pesquisas já feitas quando falhou: também são cobradas. */
   readonly buscas: number | undefined
 
-  constructor(tipo: ErroIA, uso?: Uso, buscas?: number) {
+  /** Cortada no meio: o uso é só o que tinha chegado, um piso do que será cobrado. */
+  readonly cortada: boolean
+
+  constructor(tipo: ErroIA, uso?: Uso, buscas?: number, cortada = false) {
     super(`falha da IA: ${tipo}`)
     this.name = 'FalhaIA'
     this.tipo = tipo
     this.uso = uso
     this.buscas = buscas
+    this.cortada = cortada
   }
 }
 
@@ -80,6 +86,7 @@ export async function gerarAula(
       provedor: reuso.provedor,
       ok: resultado.ok,
       ...(resultado.ok ? {} : { erro: resultado.erro }),
+      ...(resultado.peloMenos && { peloMenos: true }),
       ...resultado.uso,
       ...(extras.curto ? { curto: { modelo: extras.curto.modelo, ...extras.curto.uso } } : {}),
       temasEnviados: temas.length,
@@ -171,7 +178,7 @@ async function pedirAula(
     } catch (erro) {
       if (erro instanceof FalhaIA) {
         somar(erro.uso)
-        return { ok: false, erro: erro.tipo, uso, usados: 0 }
+        return { ok: false, erro: erro.tipo, uso, usados: 0, ...(erro.cortada && { peloMenos: true }) }
       }
       // Só o tipo: a mensagem de um erro desconhecido pode levar a chave ou a legenda.
       console.warn(`Falha inesperada ao gerar a aula: ${erro instanceof Error ? erro.constructor.name : typeof erro}`)

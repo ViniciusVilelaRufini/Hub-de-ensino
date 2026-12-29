@@ -15,7 +15,7 @@ export type Fase =
   | { fase: 'sem-legenda'; aviso?: 'vazia' | 'longa' | 'servidor'; enviando?: boolean }
   | { fase: 'confirmar'; motivos: Motivo[] }
   | { fase: 'gerando'; etapa: Etapa }
-  | { fase: 'falhou'; erro: Extract<FimDaAula, { erro: unknown }>['erro'] }
+  | { fase: 'falhou'; erro: Extract<FimDaAula, { erro: unknown }>['erro']; custoMinimo?: number }
   | { fase: 'recusado'; erro: ErroDaLegenda | 'servidor' }
   | { fase: 'pronta'; aula: Aula; custo: number | null; guardou: boolean; semArtigos?: boolean; removido?: boolean }
 
@@ -144,7 +144,8 @@ export async function gerar() {
     const estavaGuardado = !guardados.sumiu(legenda.videoId)
     const fim = await gerarNoServidor(legenda, (etapa) => !sinal.aborted && ir({ fase: 'gerando', etapa }), sinal, atual!.refazendo)
     if (sinal.aborted) return
-    if ('erro' in fim) return ir({ fase: 'falhou', erro: fim.erro })
+    if ('erro' in fim)
+      return ir({ fase: 'falhou', erro: fim.erro, ...(fim.peloMenos && fim.custo ? { custoMinimo: fim.custo } : {}) })
     const { nivel, momento } = atual!.escolhas
     // Ao refazer, parte do que está guardado agora: outra aba pode ter salvado um momento.
     // Apagado em outra aba enquanto gerava: a aula paga é guardada como nova.
