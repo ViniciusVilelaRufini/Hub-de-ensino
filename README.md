@@ -27,6 +27,8 @@ Se aparecer que a porta está ocupada, use outra:
 $env:HUB_PORTA = 3002; npm start
 ```
 
+Use sempre o **mesmo endereço e o mesmo navegador**: as aulas, o progresso e os cartões ficam neles (`127.0.0.1:3001`, `localhost:3001` e outra porta contam como sites diferentes). Se uma aula sumir porque você abriu de outro jeito, ela não está perdida: prepare o mesmo vídeo de novo, com a mesma IA, e a aula já paga volta do hub sem custo.
+
 Só este computador consegue abrir o site. Depois de atualizar o hub, rode `npm install` e `npm run build` de novo.
 
 ## 3. Conectar a inteligência artificial
@@ -35,7 +37,7 @@ Abra **Conectar IA** no topo do site e escolha **uma** das quatro formas.
 
 ### Login do Claude (sem copiar chave)
 
-1. Baixe o programa `ant` para Windows em <https://github.com/anthropics/anthropic-cli/releases>.
+1. Baixe o programa `ant` para Windows em <https://github.com/anthropics/anthropic-cli/releases> e extraia o .zip (windows_amd64).
 2. Coloque o arquivo `ant.exe` na pasta `bin` dentro da sua pasta de usuário (`C:\Users\seu-nome\bin`). Crie a pasta se não existir.
 3. No PowerShell, rode:
 
@@ -75,7 +77,7 @@ Clique em **Continuar com ChatGPT** e entre na sua conta na aba que abrir. Os pe
 | **Preparar uma aula** | **Sim.** De **US$ 0,23 a 0,38** por vídeo de 5 a 8 minutos (medido em 28/12/2026 com o Claude) |
 | **Fazer uma pergunta** ou pedir para entender um artigo | **Sim** |
 
-Com chave ou login, a cobrança vem na sua conta da Anthropic ou da OpenAI. Com o plano do ChatGPT, o uso conta no plano. Vídeos mais longos custam mais. Os preços são dos provedores e podem mudar; o valor mostrado pelo hub é uma estimativa. Cancelar no meio pode cobrar o que já tinha sido usado.
+Com chave ou login, a cobrança vem na sua conta da Anthropic ou da OpenAI. Com o plano do ChatGPT, o uso conta no plano. Vídeos mais longos custam mais. Os preços são dos provedores e podem mudar; o valor mostrado pelo hub é uma estimativa. Cancelar no meio pode cobrar o que já tinha sido usado. Só o botão **Cancelar** interrompe: recarregar ou fechar a aba não cancela, e a aula termina e fica guardada no hub.
 
 ## 5. Chave do YouTube (opcional e gratuita)
 
@@ -104,7 +106,7 @@ Se o texto tiver os tempos de cada fala, os painéis acompanham o vídeo. Sem os
 
 - `conexoes.json`: as suas chaves de API e a chave do YouTube, **em texto simples**;
 - `chatgpt.json`: a entrada com o ChatGPT, também **em texto simples**;
-- `acervo\`: aulas, respostas, artigos e o registro de uso.
+- `acervo\`: aulas, respostas (com a pergunta que você escreveu), artigos e o registro de uso.
 
 Quem conseguir abrir essa pasta consegue usar as suas chaves. Não a envie a ninguém nem a coloque em pastas compartilhadas.
 
@@ -132,6 +134,7 @@ Se usou o login do Claude, rode `& "$env:USERPROFILE\bin\ant.exe" auth logout`.
 - A IA pode errar. Confira o que for importante nas fontes. Nada aqui substitui médico, advogado ou professor.
 - Se alguém estiver em perigo, ligue **192** (SAMU). Para conversar, **188** (CVV). O hub mostra esses números quando percebe certas palavras, mas ele pode não perceber.
 - Só funciona com vídeos do YouTube que permitem aparecer em outros sites.
+- Com uma IA de verdade, até agora só a preparação de aulas foi comprovada. As perguntas pagas e o **Entender este artigo** ainda não foram.
 - A entrada com o plano do ChatGPT e o uso com a OpenAI ainda não foram testados com uma conta de verdade.
 - "Usar outra conta" no ChatGPT sempre começa uma entrada nova; não há lista das contas já usadas.
 - Não dá para escolher o modelo de IA.

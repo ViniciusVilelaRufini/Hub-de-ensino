@@ -14,8 +14,7 @@
     "build": "vite build",
     "start": "tsx src/server/index.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "provar": "tsx scripts/provar.ts"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "~1.25.0",
