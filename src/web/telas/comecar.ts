@@ -3,7 +3,7 @@ import { lerConexoes } from '../api'
 import { guardarOuManter } from '../aulasDaAba'
 import { guardados, type Guardado } from '../guardados'
 import { aulaEmMemoria, lerPreparo, preparar, refazer, type Escolhas } from '../preparo'
-import { comPrazo } from '../prazo'
+import { comPrazo, porQueFalhou, type SemResposta } from '../prazo'
 import { registroPronto } from '../registroPronto'
 import { navegar } from '../rota'
 
@@ -15,10 +15,10 @@ export function enderecoDePreparo(id: string, { nivel, momento, t }: Escolhas): 
 const endereco = () => window.location.pathname + window.location.search
 
 /**
- * Leva ao vídeo já estudado, a Conectar IA ou à preparação. Devolve 'servidor' se ele não respondeu.
+ * Leva ao vídeo já estudado, a Conectar IA ou à preparação. Devolve por que não deu, se o servidor não respondeu.
  * Se a pessoa saiu da tela enquanto esperava, não faz nada: nem a puxa de volta, nem gasta.
  */
-export async function comecar(id: string, escolhas: Escolhas): Promise<'servidor' | null> {
+export async function comecar(id: string, escolhas: Escolhas): Promise<SemResposta | null> {
   const guardado = aulaEmMemoria(id) ?? guardados.ler(id)
   if (guardado || id === videoPronto.id) {
     const { nivel, momento, t } = escolhas
@@ -43,7 +43,7 @@ export async function comecar(id: string, escolhas: Escolhas): Promise<'servidor
 }
 
 /** Depois de a pessoa confirmar que quer pagar por uma aula nova. */
-export async function comecarDeNovo(registro: Guardado): Promise<'servidor' | null> {
+export async function comecarDeNovo(registro: Guardado): Promise<SemResposta | null> {
   const conectada = await haConta()
   if (typeof conectada !== 'boolean') return conectada
   if (!conectada) irConectar(endereco())
@@ -53,14 +53,14 @@ export async function comecarDeNovo(registro: Guardado): Promise<'servidor' | nu
 
 const irConectar = (voltar: string) => navegar(`/conectar?voltar=${encodeURIComponent(voltar)}`)
 
-/** Há conta de IA? 'servidor' se ele não respondeu; nulo se a pessoa saiu da tela enquanto esperava. */
-async function haConta(): Promise<boolean | 'servidor' | null> {
+/** Há conta de IA? O motivo, se o servidor não respondeu; nulo se a pessoa saiu da tela enquanto esperava. */
+async function haConta(): Promise<boolean | SemResposta | null> {
   const antes = endereco()
   let conectada: boolean
   try {
     conectada = (await comPrazo(lerConexoes)).some((c) => c.ativa)
-  } catch {
-    return 'servidor'
+  } catch (erro) {
+    return porQueFalhou(erro)
   }
   return endereco() === antes ? conectada : null
 }

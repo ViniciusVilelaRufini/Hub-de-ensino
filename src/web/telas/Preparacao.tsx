@@ -8,12 +8,13 @@ import { guardados } from '../guardados'
 import { aulaEmMemoria, assinar, cancelar, enviarTranscricao, gerar, lerPreparo, tentarDeNovo, transcricaoColada, urlDoVideo, type Escolhas, type Preparo } from '../preparo'
 import { Assunto } from '../partes/Assunto'
 import { emMinutos } from '../partes/tempo'
+import type { SemResposta } from '../prazo'
 import { navegar, telaDeOrigem } from '../rota'
 import { registroDoVideo } from '../registroPronto'
 import { comecar, comecarDeNovo } from './comecar'
 import { PlanoChatGPT } from '../partes/PlanoChatGPT'
 import { Custo } from '../partes/Resposta'
-import { SEM_SERVIDOR } from './mensagens'
+import { SEM_RESPOSTA, SEM_SERVIDOR } from './mensagens'
 import { useAvisos } from '../avisos'
 
 const PASSOS = ['Lendo a legenda', 'Buscando artigos', 'Encontrando os assuntos', 'Montando os diagramas']
@@ -169,7 +170,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
   /** A aula que se quer refazer; a pronta vem do código e não se refaz. */
   const antiga = !preparo && paraRefazer && id !== videoPronto.id ? registroDoVideo(id) : null
   const semOQueRefazer = !preparo && paraRefazer && !antiga
-  const [semServidor, setSemServidor] = useState(false)
+  const [semResposta, setSemResposta] = useState<SemResposta | null>(null)
   const [ocupado, setOcupado] = useState(false)
   /** De onde a pessoa veio; aberta direto pelo endereço, o início. */
   const [origem] = useState(() => telaDeOrigem() ?? '/')
@@ -215,7 +216,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
               aria-busy={ocupado}
               onClick={async () => {
                 setOcupado(true)
-                setSemServidor((await comecarDeNovo(antiga)) !== null)
+                setSemResposta(await comecarDeNovo(antiga))
                 setOcupado(false)
               }}
             >
@@ -225,9 +226,9 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
               Manter a atual
             </a>
           </div>
-          {semServidor && (
+          {semResposta && (
             <p className="erro-do-campo" role="alert">
-              {SEM_SERVIDOR}
+              {SEM_RESPOSTA[semResposta]}
             </p>
           )}
         </div>
@@ -252,15 +253,15 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
             aria-busy={ocupado}
             onClick={async () => {
               setOcupado(true)
-              setSemServidor((await comecar(id, escolhas)) !== null)
+              setSemResposta(await comecar(id, escolhas))
               setOcupado(false)
             }}
           >
             Preparar a aula
           </button>
-          {semServidor && (
+          {semResposta && (
             <p className="erro-do-campo" role="alert">
-              {SEM_SERVIDOR}
+              {SEM_RESPOSTA[semResposta]}
             </p>
           )}
         </div>

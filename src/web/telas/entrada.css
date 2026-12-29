@@ -11,11 +11,15 @@
 /* As telas largas: o texto corrido não acompanha a largura. */
 :where(.inicio, .biblioteca, .pesquisa, .revisao, .preparacao, .dia, .conectar) :where(p) { max-width: var(--leitura); }
 .entrada .linha-de-ajuda, .entrada footer p, #aviso-do-campo .nota-discreta { max-width: none; }
+/* Caixas vão até a borda do cartão; dentro delas, o texto para na mesma largura. */
+.dia .dia-verso, .conectar .teste-certo, .conectar p.erro-do-campo { max-width: none; }
+.dia .dia-verso { padding-inline-end: max(0px, calc(100% - var(--leitura))); }
+.conectar .teste-certo, .conectar p.erro-do-campo { padding-inline-end: max(16px, calc(100% - var(--leitura) - 19px)); }
 #aviso-do-campo { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 #aviso-do-campo .nota-discreta { font-size: 14px; }
 
 /* O Início: pesquisar, continuar e rever, com ar em volta. */
-.entrada main.inicio { max-width: var(--largura); margin: 0 auto; padding: 44px var(--margem) 24px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 52px; }
+.entrada main.inicio { max-width: var(--largura); margin: 0 auto; padding: 44px var(--margem) 24px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: var(--entre-secoes); }
 .novo-video { display: flex; flex-direction: column; gap: 20px; }
 .entrada .novo-video h1 { font-size: clamp(34px, 4vw, 56px); letter-spacing: -0.01em; }
 .novo-video h1 label { cursor: text; }
@@ -69,8 +73,8 @@
 .esqueletos .esqueleto-titulo { width: 86%; height: 38px; margin-block: 4px 4.8px; }
 .esqueletos .esqueleto-linha { width: 52%; height: 13px; margin-block: 3px 11.5px; }
 .esqueletos .esqueleto-acao { width: 60%; height: 15px; margin-block: 15px; }
-/* A altura é a do artigo mais comum: título em uma linha, acesso gratuito e o botão. No celular o título quebra. */
-.esqueletos .esqueleto-de-artigo { display: flex; flex-direction: column; box-sizing: border-box; height: 201px; padding: 14px 20px; border: 1.5px solid var(--linha); border-radius: 10px; background: var(--cartao); }
+/* Os artigos variam (com ou sem acesso gratuito e botão): a altura é a do meio. No celular o título quebra. */
+.esqueletos .esqueleto-de-artigo { display: flex; flex-direction: column; box-sizing: border-box; height: 171px; padding: 14px 20px; border: 1.5px solid var(--linha); border-radius: 10px; background: var(--cartao); }
 .esqueletos .esqueleto-de-artigo .esqueleto-linha { margin-block: 6px; }
 .esqueletos .esqueleto-de-artigo .esqueleto-linha:first-child { width: 80%; height: 16px; }
 .esqueletos .esqueleto-de-artigo .esqueleto-acao { width: 240px; max-width: 70%; height: 44px; margin-block: auto 4px; }
@@ -149,7 +153,6 @@
 .cartao-da-transcricao > p { font-size: 15px; color: var(--cinza); }
 .cartao-da-transcricao > p.erro-do-campo { color: var(--tinta); }
 .botoes { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.botoes .botao-leve { min-height: 54px; padding: 0 20px; }
 
 /* Só na primeira abertura do site: depois, quem entra é a tela toda. */
 :root:not([data-navegou]) .surge { animation: surgir 0.52s var(--curva) both; }
@@ -176,7 +179,7 @@
 .cartao-de-conexao input { flex: 999 1 280px; min-width: 0; min-height: 54px; padding: 0 16px; border: 2px solid var(--contorno); border-radius: 8px; background: var(--campo); color: var(--tinta); font-family: var(--mono); font-size: 16px; }
 .cartao-de-conexao form .principal { flex: 1 1 140px; }
 .conexao-guardada { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding-top: 12px; border-top: 1px dashed var(--linha); }
-.conexao-guardada .botoes .botao-leve { min-height: 44px; padding: 0 14px; }
+.conexao-guardada .botoes .botao-leve { padding: 0 14px; }
 .botao-leve.perigo, .secundario.perigo { border-color: var(--erro); background: var(--erro-claro); color: var(--erro); }
 .teste-certo { align-self: stretch; padding: 12px 16px; border: 1.5px dashed var(--azul); border-radius: 8px; background: var(--azul-claro); }
 .cartao-de-conexao .erro-do-campo { align-self: stretch; }

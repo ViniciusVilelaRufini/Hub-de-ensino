@@ -253,6 +253,8 @@ button[aria-busy='true']::after {
   flex-direction: column;
   gap: 14px;
 }
+/* Aqui o cabeçalho pode ocupar duas fileiras. */
+@media (min-width: 1040px) and (max-width: 1350px) { .coluna-palco { --reservado: 330px; } }
 @media (min-width: 1040px) and (min-height: 640px) {
   .coluna-palco { position: sticky; top: 16px; }
 }
@@ -407,7 +409,9 @@ button[aria-busy='true']::after {
   button[aria-busy='true']::after { animation: none; }
 }
 
-.assistir .topo h1 { flex-basis: 340px; font-size: 23px; text-wrap: balance; }
+.assistir .topo h1 { flex-basis: 300px; font-size: 23px; text-wrap: balance; }
+/* Ao lado dos painéis, o título para na segunda linha: o que ele crescesse tiraria os controles da vista. */
+@media (min-width: 1040px) { .assistir .topo h1 { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } }
 .de-onde, .nota-discreta { font-size: 13px; color: var(--cinza); }
 .achados-do-hub li > a { display: inline-flex; align-items: center; min-height: 32px; }
 
@@ -418,7 +422,7 @@ button[aria-busy='true']::after {
 .continuar-com-chatgpt { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 0 24px; border: 1.5px solid var(--borda-do-chatgpt); border-radius: 8px; background: var(--chatgpt-fundo); color: var(--chatgpt-texto); font-family: var(--mono); font-weight: 600; font-size: 16px; cursor: pointer; }
 .continuar-com-chatgpt:disabled { opacity: .5; cursor: default; }
 .plano-chatgpt { font-size: 14px; }
-.plano-chatgpt a.principal { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 8px; background: var(--tinta); color: var(--cartao); text-decoration: none; }
+.plano-chatgpt a.principal { display: inline-flex; align-items: center; min-height: 54px; padding: 0 18px; border-radius: 8px; background: var(--tinta); color: var(--cartao); text-decoration: none; }
 .boas-vindas-do-plano::backdrop { background: var(--veu); }
 .boas-vindas-do-plano > * + * { margin-top: 14px; }
 .boas-vindas-do-plano { position: fixed; top: 20vh; margin: 0 auto; z-index: 5; max-width: min(420px, 90vw); padding: 24px; border: 1.5px solid var(--contorno); border-radius: 12px; background: var(--cartao); color: var(--tinta); box-shadow: 0 12px 40px var(--sombra); }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aulaParabola } from '../../shared/exemplos'
@@ -120,10 +120,22 @@ describe('Recomendados', () => {
     responder = () => new Promise((r) => (soltar = r))
     await abrir()
     expect(bloco('Luz').getByText('Buscando vídeos…')).toBeTruthy()
-    expect(document.querySelectorAll('.esqueletos[aria-hidden="true"] > *')).toHaveLength(4)
+    await waitFor(() => expect(document.querySelectorAll('.esqueletos[aria-hidden="true"] > *')).toHaveLength(4))
     soltar({ ok: true, valor: [achado('x')] })
     await assentar()
     expect(titulos('Luz')).toEqual(['Vídeo x'])
+    expect(document.querySelector('.esqueletos')).toBeNull()
+  })
+
+  it('a busca que falha tira os esqueletos', async () => {
+    estudar('a', 'Luz')
+    let soltar!: (r: unknown) => void
+    responder = () => new Promise((r) => (soltar = r))
+    await abrir()
+    await waitFor(() => expect(document.querySelector('.esqueletos')).toBeTruthy())
+    soltar({ ok: false, erro: 'indisponivel' })
+    await assentar()
+    expect(bloco('Luz').getByText('Não deu para buscar os vídeos agora.')).toBeTruthy()
     expect(document.querySelector('.esqueletos')).toBeNull()
   })
 

@@ -288,7 +288,7 @@ describe('Início', () => {
         expect(botao('Começar').hasAttribute('disabled')).toBe(true)
         await act(async () => void (await vi.advanceTimersByTimeAsync(200)))
         expect(botao('Começar').hasAttribute('disabled')).toBe(false)
-        expect(screen.getByText(/falar com o servidor do hub/)).toBeTruthy()
+        expect(screen.getByText('O hub demorou a responder. Tente de novo.')).toBeTruthy()
         expect(chamadas('/api/aula')).toEqual([])
       } finally {
         vi.useRealTimers()
@@ -309,7 +309,7 @@ describe('Início', () => {
         await act(async () => clicar('Começar'))
         await act(async () => void (await vi.advanceTimersByTimeAsync(5100)))
         expect(botao('Começar').hasAttribute('disabled')).toBe(false)
-        expect(screen.getByText(/falar com o servidor do hub/)).toBeTruthy()
+        expect(screen.getByText('O hub demorou a responder. Tente de novo.')).toBeTruthy()
         await act(async () => soltar(json(ativa)))
         await act(async () => void (await vi.advanceTimersByTimeAsync(1000)))
         expect(window.location.pathname).toBe('/')

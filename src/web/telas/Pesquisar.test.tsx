@@ -115,12 +115,34 @@ describe('Pesquisar', () => {
     // O leitor de tela ouve o texto; quem vê tem o lugar dos cartões, já do tamanho deles.
     expect(parte('Vídeos').getByText('Buscando vídeos…')).toBeTruthy()
     const vagos = () => [...document.querySelectorAll('.esqueletos')]
-    expect(vagos()).toHaveLength(1)
+    await waitFor(() => expect(vagos()).toHaveLength(1))
     expect(vagos()[0]!.getAttribute('aria-hidden')).toBe('true')
     expect(vagos()[0]!.children.length).toBeGreaterThan(0)
     await act(async () => soltar(json({ ok: true, valor: [] })))
     expect(await screen.findByText('Nenhum vídeo encontrado.')).toBeTruthy()
     expect(vagos()).toHaveLength(0)
+  })
+
+  it('a busca que falha tira os esqueletos', async () => {
+    const soltar: ((r: Response) => void)[] = []
+    for (const r of ['videos', 'artigos']) rotas[`/api/pesquisa/${r}`] = () => new Promise<Response>((ok) => soltar.push(ok))
+    abrir('/pesquisar?q=luz')
+    await waitFor(() => expect(document.querySelectorAll('.esqueletos')).toHaveLength(2))
+    await act(async () => soltar.forEach((s) => s(json({ ok: false, erro: 'indisponivel' }))))
+    expect(await screen.findByText('Não deu para buscar os vídeos agora.')).toBeTruthy()
+    expect(screen.getByText('Não deu para buscar os artigos agora.')).toBeTruthy()
+    expect(document.querySelector('.esqueletos')).toBeNull()
+  })
+
+  it('a resposta que chega logo (sem chave, por exemplo) não pisca esqueletos', async () => {
+    rotas['/api/pesquisa/videos'] = () => json({ ok: false, erro: 'sem-chave' })
+    const vistos: number[] = []
+    const observador = new MutationObserver(() => vistos.push(document.querySelectorAll('.esqueletos').length))
+    observador.observe(document.body, { childList: true, subtree: true })
+    abrir('/pesquisar?q=luz')
+    await screen.findByText(/guarde uma chave gratuita/)
+    observador.disconnect()
+    expect(Math.max(...vistos)).toBe(0)
   })
 
   it('a falha dos artigos não afeta o hub nem os vídeos', async () => {

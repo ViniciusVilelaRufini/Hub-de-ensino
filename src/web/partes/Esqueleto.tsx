@@ -1,5 +1,9 @@
 // O lugar do que ainda vai chegar, do mesmo tamanho, para a tela não pular. Parado: não chama atenção.
 // O aviso por escrito fica com quem o usa, para o leitor de tela.
+import { useEffect, useState } from 'react'
+
+/** A resposta que chega antes disto não pisca um lugar vago. */
+const ESPERA_MS = 150
 const VAGO = {
   video: (
     <>
@@ -25,6 +29,12 @@ const CLASSES = {
 }
 
 export function Esqueleto({ quantos, forma }: { quantos: number; forma: 'video' | 'linha' }) {
+  const [demorou, setDemorou] = useState(false)
+  useEffect(() => {
+    const espera = setTimeout(() => setDemorou(true), ESPERA_MS)
+    return () => clearTimeout(espera)
+  }, [])
+  if (!demorou) return null
   return (
     <div className={`esqueletos ${CLASSES[forma].lista}`} aria-hidden="true">
       {Array.from({ length: quantos }, (_, i) => (

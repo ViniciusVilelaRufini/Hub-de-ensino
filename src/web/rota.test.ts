@@ -265,6 +265,33 @@ describe('a rolagem numa tela que ainda cresce', () => {
     expect(raiz.scrollTop).toBe(100)
   })
 
+  it.each([['Alt+seta', 'keydown'], ['clique num link', 'pointerdown']])('sair com %s antes de a lista chegar não perde a rolagem', async (_, gesto) => {
+    await voltarPara900()
+    window.dispatchEvent(new Event(gesto))
+    rota.navegar('/hoje')
+    trocas[2]!.trocar()
+    maximo = 2000
+    popstate({ hub: 0, y: 0 }, '/pesquisar?q=a')
+    trocas[3]!.trocar()
+    expect(raiz.scrollTop).toBe(900)
+  })
+
+  it('depois do gesto, vale onde a pessoa rolou; e, parada, onde ela ficou', async () => {
+    vi.useFakeTimers()
+    await voltarPara900()
+    window.dispatchEvent(new Event('wheel'))
+    raiz.scrollTop = 40
+    window.dispatchEvent(new Event('pagehide'))
+    expect(window.history.state.y).toBe(40)
+
+    popstate({ hub: 5, y: 900 }, '/biblioteca')
+    trocas[2]!.trocar()
+    window.dispatchEvent(new Event('keydown'))
+    vi.advanceTimersByTime(10_000)
+    window.dispatchEvent(new Event('pagehide'))
+    expect(window.history.state.y).toBe(100)
+  })
+
   it('desiste depois de um tempo, e ao ir para outra tela', async () => {
     vi.useFakeTimers()
     await voltarPara900()

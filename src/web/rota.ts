@@ -119,8 +119,11 @@ const ESPERA_DA_ROLAGEM = 5000
 /** A rolagem que a página ainda não alcança, por estar curta. */
 let alvo: number | null = null
 let largarAlvo = () => {}
+/** Quem mexeu na página antes de ela alcançar o alvo não é puxado, mas sair dali sem rolar não o perde. */
+let deixado: { y: number; onde: number } | null = null
 function rolarAte(y: number) {
   largarAlvo()
+  deixado = null
   const tentar = () => {
     raiz().scrollTop = y
     // O navegador arredonda a rolagem.
@@ -137,16 +140,24 @@ function rolarAte(y: number) {
     clearTimeout(prazo)
     largarAlvo = () => {}
   }
+  const deixar = () => {
+    const este = (deixado = { y, onde: raiz().scrollTop })
+    largarAlvo()
+    // Parada ali por mais tempo, a pessoa ficou onde está.
+    setTimeout(() => {
+      if (deixado === este) deixado = null
+    }, ESPERA_DA_ROLAGEM)
+  }
   // Quem começou a usar a tela não é puxado.
   for (const gesto of ['wheel', 'touchstart', 'keydown', 'pointerdown'])
-    window.addEventListener(gesto, () => largarAlvo(), { capture: true, passive: true, signal: gestos.signal })
+    window.addEventListener(gesto, deixar, { capture: true, passive: true, signal: gestos.signal })
   tentar()
   if (alvo !== null) observador?.observe(document.body)
 }
 
 /** A última rolagem de cada tela do histórico: ao voltar, já não dá para gravar na entrada de onde se sai. */
 const ultimas = new Map<number, number>()
-const rolagem = () => alvo ?? Math.round(raiz().scrollTop)
+const rolagem = () => alvo ?? (deixado?.onde === raiz().scrollTop ? deixado.y : Math.round(raiz().scrollTop))
 
 /** Guarda a rolagem na entrada atual do histórico; de lá ela volta com o Voltar e ao recarregar. */
 let espera: ReturnType<typeof setTimeout> | undefined

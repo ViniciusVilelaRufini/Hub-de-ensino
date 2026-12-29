@@ -189,7 +189,7 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
           </a>
           <SeletorDeTema />
         </div>
-        <h1>{legenda.titulo}</h1>
+        <h1 title={legenda.titulo}>{legenda.titulo}</h1>
         <Assunto area={aula.materia} />
         <Escolha<Nivel>
           rotulo="Nível"

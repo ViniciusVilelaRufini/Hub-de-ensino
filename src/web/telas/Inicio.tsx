@@ -13,10 +13,10 @@ import { ComoFunciona } from '../partes/ComoFunciona'
 import { CartaoSimples, VideoParaContinuar } from '../partes/CartaoDeVideo'
 import { revisaoDeHoje } from '../revisaoDeHoje'
 import { assinar, aulaEmMemoria, lerPreparo, transcricaoColada } from '../preparo'
-import { comPrazo } from '../prazo'
+import { comPrazo, porQueFalhou, type SemResposta } from '../prazo'
 import { navegar } from '../rota'
 import { comecar } from './comecar'
-import { RODAPE_GERAL, SEM_SERVIDOR } from './mensagens'
+import { RODAPE_GERAL, SEM_RESPOSTA } from './mensagens'
 import { useAvisos } from '../avisos'
 import { enderecoDaPesquisa } from './Pesquisar'
 
@@ -43,7 +43,7 @@ const ERROS: Record<string, ReactNode> = {
       <strong>O YouTube limitou os pedidos por agora.</strong> Espere alguns minutos e tente de novo.
     </>
   ),
-  servidor: SEM_SERVIDOR,
+  ...SEM_RESPOSTA,
   'sem-aula': 'Esse vídeo ainda não tem aula. Cole o link dele para preparar uma.',
   'agora-custa': 'Esta aula deixou de ser de graça: ela não está mais pronta no hub. Para preparar mesmo assim, clique em Começar de novo.',
   'legenda-longa': 'Esta legenda é grande demais para virar uma aula.',
@@ -56,11 +56,11 @@ const NA_FILEIRA = 4
 const consultar = (videoId: string, sinal: AbortSignal) => consultarAula(videoId, transcricaoColada(videoId), sinal)
 
 /** A aula continua de graça? Sem resposta não se sabe: é falha do servidor, não uma cobrança. */
-async function conferirAgora(videoId: string): Promise<'de-graca' | 'agora-custa' | 'servidor'> {
+async function conferirAgora(videoId: string): Promise<'de-graca' | 'agora-custa' | SemResposta> {
   try {
     return (await comPrazo((sinal) => consultar(videoId, sinal))) === 'nova' ? 'agora-custa' : 'de-graca'
-  } catch {
-    return 'servidor'
+  } catch (erro) {
+    return porQueFalhou(erro)
   }
 }
 
@@ -171,7 +171,7 @@ export function Inicio({ busca }: { busca: string }) {
               value={link}
               placeholder="Um assunto ou link do YouTube"
               aria-describedby="aviso-do-campo"
-              aria-invalid={erro !== null && erro !== 'servidor' && erro !== 'sem-aula' && erro !== 'agora-custa'}
+              aria-invalid={erro !== null && !['servidor', 'demorou', 'sem-aula', 'agora-custa'].includes(erro)}
               onChange={(e) => {
                 setLink(e.target.value)
                 setErro(null)
