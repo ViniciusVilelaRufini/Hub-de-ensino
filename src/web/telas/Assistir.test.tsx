@@ -216,6 +216,32 @@ describe('Assistir', () => {
     expect(salvo()).toMatchObject({ terminou: true, parouEm: 522 })
   })
 
+  it('no fim, quem explora um desenho fixado não é levado embora, nem ao soltar depois', () => {
+    window.history.replaceState(null, '', `/assistir/${ID}`)
+    abrir()
+    noSegundo(140)
+    clicar('Fixar')
+    estado('fim')
+    expect(window.location.pathname).toBe(`/assistir/${ID}`)
+    expect(salvo().terminou).toBe(true)
+    clicar(/Soltar|Voltar ao vídeo|Seguir/)
+    passar(1000)
+    expect(window.location.pathname).toBe(`/assistir/${ID}`)
+  })
+
+  it('fixado e solto antes do fim, ou com os painéis escondidos, o fim leva à revisão', () => {
+    for (const mudar of [() => clicar(/Soltar|Voltar ao vídeo|Seguir/), () => clicar('No final')]) {
+      window.history.replaceState(null, '', `/assistir/${ID}`)
+      const { unmount } = abrir()
+      noSegundo(140)
+      clicar('Fixar')
+      mudar()
+      estado('fim')
+      expect(window.location.pathname).toBe(`/revisao/${ID}`)
+      unmount()
+    }
+  })
+
   it('chegar ao fim põe os cartões do vídeo na memória; assistir sem chegar, não', () => {
     abrir()
     estado('tocando')

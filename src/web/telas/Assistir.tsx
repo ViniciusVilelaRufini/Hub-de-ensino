@@ -88,7 +88,9 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
   useEffect(() => {
     // Quem está escrevendo uma anotação não é levado embora; o link da revisão continua na tela.
     const escrevendo = document.activeElement?.matches('textarea, input[type="text"], input:not([type])')
-    if (estado === 'fim' && !escrevendo) navegar(`/revisao/${legenda.videoId}`)
+    // Nem quem fixou um desenho para explorar, daqui ou da segunda janela. Vale o instante do fim: soltar depois não leva.
+    const explorando = paineis.presa && momento === 'ao-vivo'
+    if (estado === 'fim' && !escrevendo && !explorando) navegar(`/revisao/${legenda.videoId}`)
   }, [estado, legenda.videoId])
 
   const ultimo = useRef(t)
