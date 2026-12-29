@@ -11,6 +11,7 @@
 /* As telas largas: o texto corrido não acompanha a largura. */
 :where(.inicio, .biblioteca, .pesquisa, .revisao, .preparacao) :where(p) { max-width: var(--leitura); }
 .entrada .linha-de-ajuda, .entrada footer p, #aviso-do-campo .nota-discreta { max-width: none; }
+#aviso-do-campo { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 #aviso-do-campo .nota-discreta { font-size: 14px; }
 
 /* O Início: pesquisar, continuar e rever, com ar em volta. */
@@ -96,11 +97,13 @@
 .como-funciona svg .cor-b { stroke: var(--azul); }
 .como-funciona h3 { font-size: 16px; line-height: 1.4; }
 .como-funciona p { font-size: 15px; line-height: 1.4; color: var(--cinza); }
-/* Cada desenho se traça uma vez, um depois do outro, quando a faixa aparece. */
-.como-funciona path { stroke-dasharray: 1; stroke-dashoffset: 1; }
-.como-funciona.visto path { stroke-dashoffset: 0; transition: stroke-dashoffset 0.6s ease-out; }
-.como-funciona.visto li:nth-child(2) path { transition-delay: 0.25s; }
-.como-funciona.visto li:nth-child(3) path { transition-delay: 0.5s; }
+/* Só na abertura do site, como as outras entradas: cada desenho se traça quando a faixa aparece. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-navegou]) .como-funciona path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  :root:not([data-navegou]) .como-funciona.visto path { stroke-dashoffset: 0; transition: stroke-dashoffset 0.6s ease-out; }
+  :root:not([data-navegou]) .como-funciona.visto li:nth-child(2) path { transition-delay: 0.25s; }
+  :root:not([data-navegou]) .como-funciona.visto li:nth-child(3) path { transition-delay: 0.5s; }
+}
 
 .inicio footer { font-size: 14px; color: var(--cinza); }
 .inicio footer p { font-size: inherit; }
@@ -143,7 +146,6 @@
 @keyframes surgir { from { opacity: 0; transform: translateY(16px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .como-funciona path, .como-funciona.visto path { stroke-dashoffset: 0; transition: none; }
   :root:not([data-navegou]) :is(.surge, .preparacao > *), .capa.lendo::after { animation: none; }
 }
 

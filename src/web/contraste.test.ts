@@ -40,7 +40,7 @@ const contraste = (a: string, b: string) => {
 /** Texto e o fundo onde ele aparece de verdade. */
 const TEXTOS: [string, string[]][] = [
   ['tinta', ['fundo', 'cartao', 'azul-claro', 'laranja-claro', 'erro-claro', 'campo']],
-  ['cinza', ['fundo', 'cartao', 'azul-claro']],
+  ['cinza', ['fundo', 'cartao', 'azul-claro', 'campo']],
   ['azul', ['fundo', 'cartao', 'azul-claro']],
   ['azul-escuro', ['cartao', 'azul-claro']],
   ['sobre-azul', ['azul']],

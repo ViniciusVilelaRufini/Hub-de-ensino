@@ -158,6 +158,57 @@ describe('Início', () => {
     expect(screen.queryByText(/usa a sua conta de IA/)).toBeNull()
   })
 
+  it.each(['sem-aula', 'limite', 'servidor'])('vindo com erro=%s e o link no campo, mostra o erro e o custo juntos', async (erro) => {
+    abrir(`/?erro=${erro}&link=${encodeURIComponent(URL_VIDEO)}`)
+    expect(document.querySelector('.erro-do-campo')).toBeTruthy()
+    expect(screen.getByText(/usa a sua conta de IA/)).toBeTruthy()
+    // A conferência falhou (o teste não a responde): na dúvida, o aviso continua.
+    await act(async () => {})
+    expect(screen.getByText(/usa a sua conta de IA/)).toBeTruthy()
+  })
+
+  it('uma falha ao começar não esconde o custo', async () => {
+    rotas['/api/conexoes'] = () => Promise.reject(new TypeError('fetch failed'))
+    abrir()
+    colar(URL_VIDEO)
+    expect(await screen.findByText(/falar com o servidor do hub/)).toBeTruthy()
+    expect(screen.getByText(/usa a sua conta de IA/)).toBeTruthy()
+  })
+
+  it.each([
+    ['guardada', false],
+    ['andando', false],
+    ['nova', true],
+  ])('aula %s no servidor: avisa do custo? %s; pergunta uma vez por vídeo, não por tecla', async (estado, avisa) => {
+    rotas['/api/aula/guardada'] = () => json({ estado })
+    abrir()
+    const campo = screen.getByRole('textbox', { name: /quer aprender/ })
+    const escrever = (value: string) => fireEvent.change(campo, { target: { value } })
+    for (const parte of ['https', 'https://youtu.be/', 'https://youtu.be/airc']) escrever(parte)
+    await act(async () => {})
+    expect(chamadas('/api/aula/guardada')).toEqual([])
+    escrever(URL_VIDEO)
+    // Enquanto não se sabe, avisa.
+    expect(screen.getByText(/usa a sua conta de IA/)).toBeTruthy()
+    escrever(`${URL_VIDEO}?t=9`)
+    escrever(`${URL_VIDEO}?t=90`)
+    await act(async () => {})
+    expect(screen.queryByText(/usa a sua conta de IA/) !== null).toBe(avisa)
+    // O StrictMode dos testes monta duas vezes, mas não repete efeitos que chegam depois.
+    expect(chamadas('/api/aula/guardada')).toHaveLength(1)
+  })
+
+  it('aula só na memória da aba não custa: não avisa', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('cheio', 'QuotaExceededError')
+    })
+    guardarOuManter(registro())
+    expect(aulaEmMemoria(ID)).toBeTruthy()
+    abrir(`/?link=${encodeURIComponent(URL_VIDEO)}`)
+    expect(screen.queryByText(/usa a sua conta de IA/)).toBeNull()
+    esquecerDaAba(ID)
+  })
+
   it('o cartão é um link só, com o ponto em que parou, e não remove', () => {
     guardados.salvar(registro())
     guardados.salvar(registro({ legenda: { ...legenda, videoId: 'bbbbbbbbbbb', titulo: 'Outro' }, terminou: true, parouEm: 522 }))

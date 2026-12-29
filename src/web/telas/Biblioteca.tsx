@@ -73,7 +73,6 @@ export function Biblioteca() {
                     <CartaoDeVideo
                       key={v.legenda.videoId}
                       registro={v}
-                     
                       aoRemover={() => {
                         apagarVideo(v.legenda.videoId)
                         setVideos(guardados.listar())

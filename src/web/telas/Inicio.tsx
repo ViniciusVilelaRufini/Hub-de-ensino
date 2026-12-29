@@ -5,12 +5,14 @@ import { lerEntrada } from '../../shared/entrada'
 import { extrairTempo } from '../../shared/link'
 import type { Nivel } from '../../shared/tipos'
 import { guardados, type Guardado } from '../guardados'
+import { consultarAula } from '../api'
 import { AvisoDeIlegiveis } from '../partes/AvisoDeIlegiveis'
 import { Cabecalho } from '../partes/Cabecalho'
 import { Escolha } from '../partes/Escolha'
 import { ComoFunciona } from '../partes/ComoFunciona'
 import { CartaoSimples, VideoParaContinuar } from '../partes/CartaoDeVideo'
 import { revisaoDeHoje } from '../revisaoDeHoje'
+import { aulaEmMemoria, transcricaoColada } from '../preparo'
 import { navegar } from '../rota'
 import { comecar } from './comecar'
 import { RODAPE_GERAL, SEM_SERVIDOR } from './mensagens'
@@ -49,6 +51,23 @@ const ERRO_DESCONHECIDO = 'Não deu para ler este vídeo. Tente de novo ou escol
 /** A fileira na tela mais larga; nas menores o CSS mostra menos. Os outros ficam na Biblioteca. */
 const NA_FILEIRA = 4
 
+/** O vídeo novo é cobrado, a menos que o hub já tenha a aula dele ou a esteja preparando. Na dúvida, é. */
+function useVaiCustar(videoId: string | null, falhas: number): boolean {
+  const [semCusto, setSemCusto] = useState<string | null>(null)
+  useEffect(() => {
+    setSemCusto(null)
+    if (videoId === null) return
+    const pedido = new AbortController()
+    consultarAula(videoId, transcricaoColada(videoId), pedido.signal).then(
+      (estado) => !pedido.signal.aborted && estado !== 'nova' && setSemCusto(videoId),
+      () => {},
+    )
+    return () => pedido.abort()
+    // Depois de uma falha ao começar, a resposta de antes pode não valer mais.
+  }, [videoId, falhas])
+  return videoId !== null && semCusto !== videoId
+}
+
 export function Inicio({ busca }: { busca: string }) {
   const avisos = useAvisos()
   const [vindo] = useState(() => new URLSearchParams(busca))
@@ -57,6 +76,7 @@ export function Inicio({ busca }: { busca: string }) {
   const [nivel, setNivel] = useState<Nivel>('curioso')
   const [momento, setMomento] = useState<Guardado['momento']>('ao-vivo')
   const [conferindo, setConferindo] = useState(false)
+  const [falhas, setFalhas] = useState(0)
   const [videos, setVideos] = useState(guardados.listar)
   const [ilegiveis] = useState(guardados.contarIlegiveis)
   const [paraRevisar, setParaRevisar] = useState(() => revisaoDeHoje().length)
@@ -68,8 +88,14 @@ export function Inicio({ busca }: { busca: string }) {
 
   // "Começar" com um link prepara a aula na hora: é aqui que a pessoa fica sabendo do custo.
   const entrada = lerEntrada(link)
-  const vaiCustar =
-    entrada.tipo === 'video' && entrada.videoId !== videoPronto.id && !videos.some((v) => v.legenda.videoId === entrada.videoId)
+  const videoNovo =
+    entrada.tipo === 'video' &&
+    entrada.videoId !== videoPronto.id &&
+    !videos.some((v) => v.legenda.videoId === entrada.videoId) &&
+    !aulaEmMemoria(entrada.videoId)
+      ? entrada.videoId
+      : null
+  const vaiCustar = useVaiCustar(videoNovo, falhas)
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault()
@@ -80,7 +106,10 @@ export function Inicio({ busca }: { busca: string }) {
     setConferindo(true)
     const falha = await comecar(entrada.videoId, { nivel, momento, t: extrairTempo(link) })
     setConferindo(false)
-    if (falha) setErro(falha)
+    if (falha) {
+      setErro(falha)
+      setFalhas((n) => n + 1)
+    }
   }
 
   return (
@@ -115,7 +144,7 @@ export function Inicio({ busca }: { busca: string }) {
           </div>
           <div id="aviso-do-campo" aria-live="polite">
             {erro && <p className="erro-do-campo">{ERROS[erro] ?? ERRO_DESCONHECIDO}</p>}
-            {!erro && vaiCustar && <p className="nota-discreta">{avisos.aula}</p>}
+            {vaiCustar && <p className="nota-discreta">{avisos.aula}</p>}
           </div>
           <div className="escolhas-de-entrada">
             <Escolha<Nivel>
