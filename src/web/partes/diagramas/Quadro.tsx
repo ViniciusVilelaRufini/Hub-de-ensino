@@ -43,13 +43,13 @@ export function Parte({ i, as: Elemento = 'div', className = '', ...resto }: Pro
   return <Elemento className={`parte ${estado} ${className}`} {...resto} />
 }
 
-/** Uma parte que se toca. O botão ocupa a peça toda, mas fica sem efeito até o desenho terminar. */
+/** Uma parte que se toca. O botão ocupa a peça toda e vale desde o começo: tocar completa o desenho. */
 export function Peca({ id, as = 'li', children, ...resto }: PropsDaParte & { id: string }) {
-  const { pronto, escolhida, ligadas, escolher } = useContext(Construcao)
+  const { escolhida, ligadas, escolher } = useContext(Construcao)
   const situacao = escolhida === null ? '' : escolhida === id ? 'frente' : ligadas.includes(id) ? 'ligada' : 'recuada'
   return (
     <Parte as={as} data-peca={situacao} {...resto}>
-      <button type="button" className="tocavel" aria-pressed={situacao === 'frente'} aria-disabled={!pronto || undefined} onClick={() => escolher(id)}>
+      <button type="button" className="tocavel" aria-pressed={situacao === 'frente'} onClick={() => escolher(id)}>
         {children}
       </button>
       {situacao === 'frente' && (
@@ -64,21 +64,30 @@ export function Peca({ id, as = 'li', children, ...resto }: PropsDaParte & { id:
 type PropsDoQuadro = Desenho & { chave: string; movimento: Movimento; aoExplorar?: () => void }
 
 export function Quadro({ titulo, descricao, etapas, corpo, pecas, chave, movimento, aoExplorar = () => {} }: PropsDoQuadro) {
-  const { etapa, direto, parado, reduzido, repetir } = useConstrucao(chave, etapas, movimento)
   const id = useId()
   // "Ver de novo" começa do zero também no que a pessoa mexeu.
   const [rodada, setRodada] = useState(0)
   const vez = `${rodada} ${chave}`
+  // Tocar antes do fim completa o desenho na hora, como um pulo no vídeo. Vale só para esta vez.
+  const [adiantado, setAdiantado] = useState({ vez: '', quantos: 0 })
+  const { etapa, direto, parado, reduzido, repetir } = useConstrucao(chave, etapas, {
+    ...movimento,
+    pular: movimento.pular || adiantado.vez === vez,
+    salto: (movimento.salto ?? 0) + adiantado.quantos,
+  })
   const [toque, setToque] = useState<{ vez: string; id: string | null }>({ vez, id: null })
   const pronto = etapa >= etapas
   const escolhida = pronto && toque.vez === vez ? toque.id : null
   const visto = escolhida === null ? null : pecas?.ver(escolhida)
 
+  const explorar = () => {
+    if (!pronto) setAdiantado({ vez, quantos: adiantado.quantos + 1 })
+    aoExplorar()
+  }
   const escolher = (peca: string) => {
-    if (!pronto) return
     const soltar = peca === escolhida
     setToque({ vez, id: soltar ? null : peca })
-    if (!soltar) aoExplorar()
+    if (!soltar) explorar()
   }
 
   return (
@@ -108,7 +117,7 @@ export function Quadro({ titulo, descricao, etapas, corpo, pecas, chave, movimen
       <p id={id} className="so-leitor">
         {descricao}
       </p>
-      <Construcao.Provider value={{ etapa, direto, tocando: movimento.tocando, pronto, escolhida, ligadas: visto?.ligadas ?? [], escolher, aoExplorar }}>
+      <Construcao.Provider value={{ etapa, direto, tocando: movimento.tocando, pronto, escolhida, ligadas: visto?.ligadas ?? [], escolher, aoExplorar: explorar }}>
         <div className={`quadro-corpo${pronto ? ' responde' : ''}`} key={vez}>
           {corpo}
         </div>
@@ -116,7 +125,7 @@ export function Quadro({ titulo, descricao, etapas, corpo, pecas, chave, movimen
       {/* O lugar da frase existe desde o começo, para nada pular quando ela chega. */}
       {pecas && (
         <p className={`ligacao${visto ? ' acesa' : ''}`} role="status">
-          {pronto && (visto?.nota ?? pecas.dica)}
+          {visto?.nota ?? pecas.dica}
         </p>
       )}
     </figure>

@@ -138,12 +138,11 @@
 
 /* Explorar: pronto o desenho, cada peça responde ao toque. A escolhida levanta sobre a sombra e ganha
    um traço de caneta; as ligadas a ela acendem; as outras recuam, sempre legíveis. */
-.tocavel { display: flex; flex-direction: inherit; align-items: inherit; gap: inherit; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; cursor: default; user-select: text; }
+.tocavel { display: flex; flex-direction: inherit; align-items: inherit; gap: inherit; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; cursor: pointer; user-select: text; }
 .tocavel:active:not(:disabled) { transform: none; }
 .tocavel::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .tocavel:focus-visible { outline: none; }
 .tocavel:focus-visible::after { outline: 3px solid var(--azul); outline-offset: 3px; border-radius: 7px; }
-.responde .tocavel { cursor: pointer; }
 [data-peca] { position: relative; }
 .responde [data-peca] { transition: transform var(--medio) var(--curva), box-shadow var(--medio) var(--curva), background-color var(--medio), border-color var(--medio), color var(--medio); }
 /* Quem já entrou não refaz a entrada: a animação dela prenderia o transform. */
@@ -189,7 +188,7 @@
 .responde .lado li[data-peca='frente'] { border-top-color: transparent; }
 .trecho li { padding: 4px 0; }
 .trecho mark { transition: background-color var(--medio), color var(--medio); }
-.responde .trecho mark { cursor: pointer; }
+.trecho mark { cursor: pointer; }
 .trecho mark.aceso { background: var(--laranja-escuro); color: var(--cartao); }
 .trecho mark.aceso sup { color: inherit; }
 .conta p { padding: 2px 10px; }
@@ -226,7 +225,6 @@
 .mexer .botao-leve { order: 2; }
 .mexer input { display: block; width: 100%; height: 32px; margin: 0; appearance: none; background: transparent; cursor: grab; touch-action: pan-y; }
 .mexer input:active { cursor: grabbing; }
-.mexer input:disabled { cursor: default; opacity: 0.6; }
 .mexer input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--azul) var(--onde), var(--trilho) var(--onde)); }
 .mexer input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--trilho); }
 .mexer input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--azul); }

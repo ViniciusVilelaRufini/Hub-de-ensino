@@ -29,16 +29,46 @@ const CICLO: Diagrama = { tipo: 'ciclo', etapas: ['evapora', 'condensa', 'chove'
 const FUNCAO: DiagramaFuncao = { tipo: 'funcao', forma: 'quadratica', a: 1, b: -4, c: 3, xMin: -1, xMax: 5, marcarRaizes: true }
 
 describe('explorar as peças', () => {
-  it('só responde depois que o desenho termina', () => {
+  const passar = (ms: number) => {
+    for (let i = 0; i < ms; i += 50) act(() => void vi.advanceTimersByTime(50))
+  }
+  const esperando = (raiz: HTMLElement) => raiz.querySelectorAll('.parte.espera').length
+
+  it('com o vídeo pausado no meio da construção, tocar completa o desenho e já explora a peça', () => {
     vi.useFakeTimers()
-    const { aoExplorar } = abrir(CICLO, vi.fn(), animando)
-    fireEvent.click(peca(/evapora/))
-    expect(aoExplorar).not.toHaveBeenCalled()
-    expect(peca(/evapora/).getAttribute('aria-pressed')).toBe('false')
-    for (let i = 0; i < 80; i++) act(() => void vi.advanceTimersByTime(50))
-    fireEvent.click(peca(/evapora/))
+    const aoExplorar = vi.fn()
+    const desenho = (tocando: boolean) => <DiagramaView diagrama={CICLO} movimento={{ tocando, pular: false, atraso: 500 }} aoExplorar={aoExplorar} />
+    const { container, rerender } = render(desenho(true))
+    passar(1200)
+    rerender(desenho(false))
+    passar(5000)
+    expect(esperando(container)).toBeGreaterThan(0)
+    expect(nota()).toContain('Toque em uma etapa')
+    fireEvent.click(peca(/corre/))
+    expect(esperando(container)).toBe(0)
+    expect(situacao(/corre/)).toBe('frente')
     expect(aoExplorar).toHaveBeenCalledOnce()
-    expect(situacao(/evapora/)).toBe('frente')
+    // Voltar a tocar não refaz nem solta.
+    rerender(desenho(true))
+    passar(4000)
+    expect(situacao(/corre/)).toBe('frente')
+  })
+
+  it('também com o vídeo tocando, e durante um "Ver de novo" depois de um pulo; o desenho seguinte se constrói normal', () => {
+    vi.useFakeTimers()
+    const { container, rerender } = abrir(CICLO, vi.fn(), animando)
+    fireEvent.click(peca(/evapora/))
+    expect(esperando(container)).toBe(0)
+    rerender(<DiagramaView diagrama={{ tipo: 'passos', itens: ['um', 'dois'] }} movimento={animando} />)
+    expect(esperando(container)).toBe(2)
+    rerender(<DiagramaView diagrama={CICLO} movimento={pronto} />)
+    fireEvent.click(peca('Ver de novo'))
+    expect(esperando(container)).toBeGreaterThan(0)
+    fireEvent.click(peca(/chove/))
+    expect(esperando(container)).toBe(0)
+    expect(situacao(/chove/)).toBe('frente')
+    fireEvent.click(peca('Ver de novo'))
+    expect(esperando(container)).toBeGreaterThan(0)
   })
 
   it('ciclo: a peça vem para a frente, as vizinhas acendem, a outra recua e a ligação vai em palavras', async () => {
@@ -141,9 +171,13 @@ describe('explorar a função', () => {
     expect(curva()).toBe(antes)
   })
 
-  it('durante a construção os controles esperam', () => {
-    abrir(FUNCAO, vi.fn(), animando)
-    for (const controle of screen.getAllByRole('slider')) expect(controle).toHaveProperty('disabled', true)
+  it('mexer durante a construção completa o gráfico na hora, mesmo pausado', () => {
+    const { container, aoExplorar } = abrir(FUNCAO, vi.fn(), { tocando: false, pular: false })
+    expect(container.querySelector('.parte.espera')).toBeTruthy()
+    fireEvent.change(screen.getByRole('slider', { name: 'a' }), { target: { value: '2' } })
+    expect(container.querySelector('.parte.espera')).toBeNull()
+    expect(screen.getByText('y = 2x² − 4x + 3')).toBeTruthy()
+    expect(aoExplorar).toHaveBeenCalledOnce()
   })
 
   it('os controles alcançam o valor original e o zero, e só os números que a forma usa', () => {

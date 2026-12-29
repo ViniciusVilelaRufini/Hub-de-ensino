@@ -52,7 +52,7 @@ function Grafico({ d, original, x: xDoPonto, mexe, aoMover }: PropsDoGrafico) {
   const [cx, cy] = [px(xDoPonto), entre(py(yDoPonto), 4, ALTO - 4)]
 
   const seguir = (e: PointerEvent<SVGSVGElement>, pegou: boolean) => {
-    if (!mexe) return
+    if (!mexe && !pegou) return
     const { left, width } = e.currentTarget.getBoundingClientRect()
     if (!width) return
     const faixa = d.xMax - d.xMin
@@ -69,7 +69,7 @@ function Grafico({ d, original, x: xDoPonto, mexe, aoMover }: PropsDoGrafico) {
       aria-hidden="true"
       className={`grafico${mexe ? ' mexe' : ''}${pegando ? ' pegando' : ''}`}
       onPointerDown={(e) => {
-        if (!mexe || !e.isPrimary || e.button !== 0) return
+        if (!e.isPrimary || e.button !== 0) return
         e.currentTarget.setPointerCapture?.(e.pointerId)
         setPegando(true)
         seguir(e, true)
@@ -154,7 +154,6 @@ function FuncaoQueMexe({ original }: { original: DiagramaFuncao }) {
         className="so-leitor ponto-no-teclado"
         aria-label="Ponto na curva"
         aria-valuetext={`x = ${numero(x, casas)}, y = ${numero(y, casas)}${naRaiz ? ', raiz' : ''}`}
-        disabled={!pronto}
         min={original.xMin}
         max={original.xMax}
         step={passoDoPonto}
@@ -199,7 +198,6 @@ function FuncaoQueMexe({ original }: { original: DiagramaFuncao }) {
               type="range"
               aria-label={letra}
               aria-valuetext={numero(d[letra])}
-              disabled={!pronto}
               min={-limite}
               max={limite}
               step={passo}
