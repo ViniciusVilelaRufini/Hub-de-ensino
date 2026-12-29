@@ -313,13 +313,7 @@ export function ConectarIA({ busca }: { busca: string }) {
           </>,
         )}
         {chatgpt.boasVindas && (
-          <dialog open className="boas-vindas-do-plano" aria-labelledby="titulo-do-plano">
-            <h2 id="titulo-do-plano">Você está usando o seu plano do ChatGPT</h2>
-            <p>Os pedidos à IA feitos neste aplicativo passam a contar no seu plano. O uso é acompanhado nas configurações do ChatGPT.</p>
-            <button type="button" className="principal" onClick={chatgpt.entendi}>
-              Entendi
-            </button>
-          </dialog>
+          <BoasVindas aoEntender={chatgpt.entendi} />
         )}
         {cartao('claude', 'Chave da API do Claude', campoDeChave('claude', 'platform.claude.com', 'https://platform.claude.com/'))}
         {cartao('openai', 'Chave da API da OpenAI', campoDeChave('openai', 'platform.openai.com', 'https://platform.openai.com/api-keys'))}
@@ -392,6 +386,36 @@ function useChatGPT(aoConectar: () => void) {
       setBoasVindas(false)
     },
   }
+}
+
+/** Modal de verdade: prende o foco, fecha com Esc e devolve o foco à tela. */
+function BoasVindas({ aoEntender }: { aoEntender: () => void }) {
+  const caixa = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = caixa.current!
+    const antes = document.activeElement
+    if (d.showModal) d.showModal()
+    else d.setAttribute('open', '')
+    return () => {
+      d.close?.()
+      // O botão de entrar costuma sumir: aí o foco vai para o título.
+      queueMicrotask(() => {
+        if (antes instanceof HTMLElement && antes !== document.body && antes.isConnected) return antes.focus()
+        const titulo = document.querySelector('h1')
+        titulo?.setAttribute('tabindex', '-1')
+        titulo?.focus()
+      })
+    }
+  }, [])
+  return (
+    <dialog ref={caixa} className="boas-vindas-do-plano" aria-labelledby="titulo-do-plano" onCancel={aoEntender}>
+      <h2 id="titulo-do-plano">Você está usando o seu plano do ChatGPT</h2>
+      <p>Os pedidos à IA feitos neste aplicativo passam a contar no seu plano. O uso é acompanhado nas configurações do ChatGPT.</p>
+      <button type="button" className="principal" onClick={aoEntender}>
+        Entendi
+      </button>
+    </dialog>
+  )
 }
 
 /** O comando muda conforme o computador: quem sabe é o servidor. */

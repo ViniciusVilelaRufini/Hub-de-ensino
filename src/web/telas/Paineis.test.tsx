@@ -9,6 +9,7 @@ import { abrirCanal, type Comando, type Estado } from '../canal'
 import { CanalFalso } from '../canalFalso'
 import { guardados } from '../guardados'
 import type { PropsDoPlayer } from '../partes/Player'
+import { emMinutos } from '../partes/tempo'
 import { Assistir } from './Assistir'
 
 const ID = 'abcdefghijk'
@@ -67,6 +68,11 @@ describe('a janela do vídeo', () => {
   }
   const janela = () => ({ closed: false, close: vi.fn(function (this: { closed: boolean }) { this.closed = true }) })
   const painel = () => screen.queryByRole('complementary', { name: 'Painéis' })
+
+  it('diz que os painéis estão na outra janela', () => {
+    abrir(janela())
+    expect(screen.getByText(/Os painéis estão na outra janela/)).toBeTruthy()
+  })
 
   it('tira os painéis do lado e publica o estado, mesmo pausada', () => {
     const { open, estados } = abrir(janela())
@@ -241,6 +247,11 @@ describe('as duas janelas, itens da revisão', () => {
     render(<App />)
     return { video, publicar: (nova = versao) => ((versao = nova), act(() => video.publicar(estado()))) }
   }
+
+  it('mostra em que ponto do vídeo está', () => {
+    abrirJanela().publicar()
+    expect(document.querySelector('.acompanhando')?.textContent).toBe(`${emMinutos(inicio(fv) + 1)} · Acompanhando o vídeo na outra tela`)
+  })
 
   it('"Juntar de volta" fecha a própria janela', () => {
     const fechar = vi.spyOn(window, 'close').mockImplementation(() => {})

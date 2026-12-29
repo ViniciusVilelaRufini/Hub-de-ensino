@@ -207,6 +207,11 @@ function Sessao({ registro, busca, Tocador }: { registro: Guardado; busca: strin
 
       <main>
         <div className="coluna-palco">
+          {segunda.separados && (
+            <p className="paineis-fora" role="status">
+              <strong>Os painéis estão na outra janela.</strong> Eles seguem este vídeo.
+            </p>
+          )}
           <section className="palco" aria-label="Vídeo">
             {erro === null ? (
               <Tocador

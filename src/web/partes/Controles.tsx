@@ -3,6 +3,20 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { Cena, Nivel } from '../../shared/tipos'
 import { emMinutos } from './tempo'
 
+/** Distância mínima, em % da barra, entre dois marcadores da mesma fileira. */
+const FOLGA = 9
+
+/** Cenas próximas descem de fileira: um marcador em cima do outro não dá para clicar. */
+export function fileiras(posicoes: number[]): number[] {
+  const ultima: number[] = []
+  return posicoes.map((p) => {
+    let f = 0
+    while (ultima[f] !== undefined && p - ultima[f]! < FOLGA) f += 1
+    ultima[f] = p
+    return f
+  })
+}
+
 export function Controles({
   tocando,
   t,
@@ -26,6 +40,8 @@ export function Controles({
   children: ReactNode
 }) {
   const comTempo = cenas.filter((c) => c.inicio !== null)
+  const posicao = comTempo.map((c) => (c.inicio! / duracao) * 100)
+  const fileira = fileiras(posicao)
   return (
     <div className="controles">
       <div className="linha-controles">
@@ -46,13 +62,13 @@ export function Controles({
             onChange={(e) => aoIr(Number(e.target.value))}
             style={{ '--progresso': `${Math.min(100, (t / duracao) * 100)}%` } as CSSProperties}
           />
-          <div className="marcadores">
+          <div className="marcadores" style={{ height: 30 * (1 + Math.max(0, ...fileira)) }}>
             {comTempo.map((c, i) => (
               <button
                 key={c.id}
                 type="button"
                 className={i < indice ? 'vista' : i === indice ? 'agora' : ''}
-                style={{ left: `${(c.inicio! / duracao) * 100}%` }}
+                style={{ left: `${posicao[i]}%`, top: 30 * fileira[i]! }}
                 aria-label={`Ir para ${emMinutos(c.inicio!)}, ${c.titulo[nivel]}`}
                 onClick={() => aoIr(c.inicio!)}
               >

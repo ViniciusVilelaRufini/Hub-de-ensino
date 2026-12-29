@@ -1,4 +1,5 @@
 // A segunda janela: só os painéis. Quem toca o vídeo e quem grava é a outra; esta só lê.
+import { emMinutos } from '../partes/tempo'
 import { useEffect, useRef, useState } from 'react'
 import type { Aula, Nivel } from '../../shared/tipos'
 import { abrirCanal, type Comando, type Estado } from '../canal'
@@ -69,6 +70,12 @@ export function JanelaDosPaineis({ videoId }: { videoId: string }) {
     <div className="tela so-paineis">
       <header className="topo">
         <h1>{legenda.titulo}</h1>
+        {estado && !fechada && (
+          <p className="acompanhando">
+            <span aria-hidden="true" />
+            <strong>{emMinutos(estado.t)}</strong> · Acompanhando o vídeo na outra tela
+          </p>
+        )}
         <Assunto area={aula.materia} />
         <Escolha<Nivel>
           rotulo="Nível"

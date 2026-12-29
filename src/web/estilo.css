@@ -111,7 +111,7 @@ button:disabled { cursor: default; opacity: 0.5; }
   .separado .topo .escolha { flex-wrap: nowrap; }
   .separado .topo .escolha button { min-height: 32px; white-space: nowrap; }
   .separado main { padding-block: 8px; }
-  .separado .coluna-palco { --reservado: 144px; }
+  .separado .coluna-palco { --reservado: 224px; }
   .separado .controles { flex-direction: row; align-items: center; gap: 16px; padding-block: 8px; }
   .separado .linha-controles { flex: 1; align-items: center; min-width: 0; }
   .separado .tempo { white-space: nowrap; }
@@ -123,6 +123,23 @@ button:disabled { cursor: default; opacity: 0.5; }
 /* A janela só de painéis. */
 .so-paineis main { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
 .so-paineis .paineis { flex: none; }
+.so-paineis footer { font-family: var(--mono); font-size: 12.5px; color: var(--cinza); }
+.acompanhando { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 13px; }
+.acompanhando span { width: 10px; height: 10px; border-radius: 50%; background: var(--azul); box-shadow: 0 0 0 3px var(--azul-claro); }
+.paineis-fora { padding: 12px 16px; border: 1.5px dashed var(--azul); border-radius: 8px; background: var(--azul-claro); font-size: 15px; }
+.separado .paineis-fora { padding-block: 6px; }
+/* Na janela própria, como no design: um cartão para cada painel, explicação e desenho lado a lado. */
+@media (min-width: 900px) {
+  .so-paineis .paineis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; overflow: visible; border: 0; background: none; box-shadow: none; }
+  .so-paineis .paineis > * { grid-column: 1 / -1; }
+  .so-paineis .paineis section { border: 1.5px solid var(--tinta); border-radius: 10px; background: var(--cartao); padding: 20px 28px 24px; }
+  .so-paineis .paineis section:not(:last-of-type) { grid-column: auto; }
+  .so-paineis .paineis section:first-of-type { box-shadow: 5px 5px 0 var(--azul-claro); }
+  .so-paineis .paineis section:only-of-type, .so-paineis .paineis section:first-of-type:nth-last-of-type(2) { grid-column: 1 / -1; }
+  .so-paineis .paineis-topo { justify-self: end; width: min(220px, 100%); padding: 0; border: 0; }
+  .so-paineis .aviso { border: 1.5px dashed var(--linha); border-radius: 8px; }
+  .so-paineis .paineis.presos section { border-color: var(--laranja); }
+}
 
 .aviso-de-geracao { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; padding: 10px 24px; border-bottom: 2px solid var(--laranja); background: var(--cartao); font-weight: 600; font-size: 14px; }
 .aviso-de-geracao a { display: inline-flex; align-items: center; min-height: 40px; }
@@ -237,5 +254,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 .continuar-com-chatgpt:disabled { opacity: .5; cursor: default; }
 .plano-chatgpt { font-size: 14px; }
 .plano-chatgpt a.principal { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 8px; background: var(--tinta); color: var(--cartao); text-decoration: none; }
-.boas-vindas-do-plano { position: fixed; top: 20vh; z-index: 5; max-width: min(420px, 90vw); padding: 24px; border: 1.5px solid var(--tinta); border-radius: 12px; background: var(--cartao); color: var(--tinta); box-shadow: 0 12px 40px rgb(0 0 0 / .25); }
+.boas-vindas-do-plano::backdrop { background: rgb(30 34 39 / .45); }
+.boas-vindas-do-plano > * + * { margin-top: 14px; }
+.boas-vindas-do-plano { position: fixed; top: 20vh; margin: 0 auto; z-index: 5; max-width: min(420px, 90vw); padding: 24px; border: 1.5px solid var(--tinta); border-radius: 12px; background: var(--cartao); color: var(--tinta); box-shadow: 0 12px 40px rgb(0 0 0 / .25); }
 

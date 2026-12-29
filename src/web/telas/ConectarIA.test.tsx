@@ -302,6 +302,25 @@ describe('Continuar com ChatGPT', () => {
     estado = { situacao: 'conectado', motivo: null, conectada: true }
   }
 
+  it('o aviso do plano é modal, e fechar devolve o foco à tela', async () => {
+    const modal = vi.fn(function (this: HTMLDialogElement) { this.setAttribute('open', '') })
+    HTMLDialogElement.prototype.showModal = modal
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute('open') }
+    abrir()
+    const b = await waitFor(continuar)
+    await waitFor(() => expect((b as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(b)
+    await waitFor(() => expect(aba.location).toContain('authorize'))
+    entrarNo()
+    await screen.findByRole('dialog', {}, { timeout: 3000 })
+    expect(modal).toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Entendi' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).not.toBe(document.body)
+    delete (HTMLDialogElement.prototype as { showModal?: unknown }).showModal
+    delete (HTMLDialogElement.prototype as { close?: unknown }).close
+  })
+
   it('diz o que vale, abre a entrada em outra aba e conecta; o aviso do plano aparece uma vez', async () => {
     abrir()
     const b = await waitFor(continuar)

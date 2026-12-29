@@ -182,7 +182,7 @@ export function Inicio({ busca }: { busca: string }) {
           <path stroke="#8e9297" strokeDasharray="3 5" d="M576 74H1152" />
         </svg>
 
-        <section className="estudados">
+        <section data-voo className="estudados">
           <h2 className="surge">
             Vídeos já <em>estudados</em>
           </h2>
