@@ -88,8 +88,7 @@ function Moldura({ children, gerando = false }: { children: ReactNode; gerando?:
               type="button"
               className="botao-leve"
               onClick={() => {
-                cancelar()
-                navegar('/')
+                navegar('/', { junto: cancelar })
               }}
             >
               Sair e cancelar
@@ -190,7 +189,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
     }
   }, [preparo, id])
 
-  if (jaTemAula || semOQueRefazer || preparo?.fase === 'recusado') return null
+  if (jaTemAula || semOQueRefazer) return null
 
   if (antiga)
     return (
@@ -270,11 +269,10 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
   }
 
   const { legenda, escolhas } = preparo
+  // Recusado, a tela fica como estava até a do início chegar.
+  const lendo = preparo.fase === 'lendo' || preparo.fase === 'recusado'
   const passo = preparo.fase === 'gerando' ? PASSO_DA_ETAPA[preparo.etapa] : 0
-  const sair = () => {
-    cancelar()
-    navegar(origem)
-  }
+  const sair = () => navegar(origem, { junto: cancelar })
   const cancelarPreparo = (
     <button type="button" className="botao-leve" onClick={sair}>
       Cancelar
@@ -283,7 +281,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
 
   return (
     <Moldura gerando={preparo.fase === 'gerando'}>
-      <Capa id={id} lendo={preparo.fase === 'lendo' || preparo.fase === 'gerando'}>
+      <Capa id={id} lendo={lendo || preparo.fase === 'gerando'}>
         {legenda && <h2>{legenda.titulo}</h2>}
         <p>
           {legenda?.duracao ? `${emMinutos(legenda.duracao)} · ` : ''}
@@ -292,7 +290,7 @@ export function Preparacao({ id, busca }: { id: string; busca: string }) {
       </Capa>
 
       <div className="lado-do-preparo">
-        {(preparo.fase === 'lendo' || preparo.fase === 'gerando') && (
+        {(lendo || preparo.fase === 'gerando') && (
           <>
             <h1>
               Preparando <em>sua aula</em>

@@ -21,6 +21,8 @@ let emCurso: ViewTransition | null = null
 let vez = 0
 /** A tela nova está sendo montada: um redirecionamento dela entra na mesma transição. */
 let montando = false
+/** O que muda junto com a tela. Uma troca atropelada deixa o seu para a seguinte: cancelar sempre vale. */
+let junto: (() => void)[] = []
 
 function assinar(ouvinte: () => void) {
   window.addEventListener(NAVEGOU, ouvinte)
@@ -29,7 +31,12 @@ function assinar(ouvinte: () => void) {
 
 export const useEndereco = () => useSyncExternalStore(assinar, () => segurando ?? aqui())
 
-const avisar = () => window.dispatchEvent(new Event(NAVEGOU))
+function avisar() {
+  const mudancas = junto
+  junto = []
+  mudancas.forEach((m) => m())
+  window.dispatchEvent(new Event(NAVEGOU))
+}
 const caminhoDe = (endereco: string) => endereco.split('?')[0]!.replace(/(?<=.)\/$/, '')
 const videoDe = (endereco: string) => /^\/(?:preparar|assistir|revisao)\/([A-Za-z0-9_-]{11})$/.exec(caminhoDe(endereco))?.[1]
 
@@ -44,6 +51,13 @@ function capaDe(id: string | undefined): HTMLElement | undefined {
   return capas.find((c) => comFoco !== document.body && c.parentElement?.contains(comFoco)) ?? capas[0]
 }
 
+/** Nada passa por cima do player do YouTube: a capa só voa para Assistir, e só enquanto ele não apareceu. */
+const temPlayer = (endereco: string) => caminhoDe(endereco).startsWith('/assistir/')
+const playerAoLado = (capa: HTMLElement) => capa.parentElement?.querySelector('iframe') != null
+function aoCarregar(e: Event) {
+  if (e.target instanceof HTMLIFrameElement && document.querySelector<HTMLElement>('[data-voo][style*="voo"]')?.parentElement?.contains(e.target)) emCurso?.skipTransition()
+}
+
 function limpar() {
   delete raiz().dataset.sentido
   delete raiz().dataset.chegou
@@ -56,8 +70,9 @@ function mostrar(de: string, sentido: 'ir' | 'voltar', y: number, direto: boolea
     segurando = null
     como(avisar)
     mostrado = aqui()
-    raiz().scrollTop = y
+    rolarAte(y)
   }
+  largarAlvo()
   raiz().dataset.navegou = ''
   if (montando) return aplicar()
 
@@ -71,7 +86,7 @@ function mostrar(de: string, sentido: 'ir' | 'voltar', y: number, direto: boolea
   segurando = de
   raiz().dataset.sentido = sentido
   const video = videoDe(aqui()) ?? videoDe(de)
-  const saindo = capaDe(video)
+  const saindo = temPlayer(de) ? undefined : capaDe(video)
   if (saindo) saindo.style.viewTransitionName = 'voo'
   const transicao = document.startViewTransition(() => {
     if (minha !== vez) return
@@ -84,7 +99,7 @@ function mostrar(de: string, sentido: 'ir' | 'voltar', y: number, direto: boolea
     if (saindo) {
       saindo.style.viewTransitionName = ''
       const chegando = capaDe(video)
-      if (chegando) chegando.style.viewTransitionName = 'voo'
+      if (chegando && !playerAoLado(chegando)) chegando.style.viewTransitionName = 'voo'
     }
     raiz().dataset.chegou = ''
   })
@@ -99,23 +114,61 @@ function mostrar(de: string, sentido: 'ir' | 'voltar', y: number, direto: boolea
   transicao.finished.then(fim, fim)
 }
 
+/** Quanto se espera uma tela que busca o conteúdo ao abrir. */
+const ESPERA_DA_ROLAGEM = 5000
+/** A rolagem que a página ainda não alcança, por estar curta. */
+let alvo: number | null = null
+let largarAlvo = () => {}
+function rolarAte(y: number) {
+  largarAlvo()
+  const tentar = () => {
+    raiz().scrollTop = y
+    // O navegador arredonda a rolagem.
+    if (raiz().scrollTop >= y - 1) largarAlvo()
+  }
+  alvo = y
+  const gestos = new AbortController()
+  const observador = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(tentar)
+  const prazo = setTimeout(() => largarAlvo(), ESPERA_DA_ROLAGEM)
+  largarAlvo = () => {
+    alvo = null
+    gestos.abort()
+    observador?.disconnect()
+    clearTimeout(prazo)
+    largarAlvo = () => {}
+  }
+  // Quem começou a usar a tela não é puxado.
+  for (const gesto of ['wheel', 'touchstart', 'keydown', 'pointerdown'])
+    window.addEventListener(gesto, () => largarAlvo(), { capture: true, passive: true, signal: gestos.signal })
+  tentar()
+  if (alvo !== null) observador?.observe(document.body)
+}
+
+/** A última rolagem de cada tela do histórico: ao voltar, já não dá para gravar na entrada de onde se sai. */
+const ultimas = new Map<number, number>()
+const rolagem = () => alvo ?? Math.round(raiz().scrollTop)
+
 /** Guarda a rolagem na entrada atual do histórico; de lá ela volta com o Voltar e ao recarregar. */
 let espera: ReturnType<typeof setTimeout> | undefined
 function guardarRolagem() {
   clearTimeout(espera)
-  if (segurando === null) window.history.replaceState({ ...noHistorico(), hub: indice, y: Math.round(raiz().scrollTop) }, '')
+  if (segurando !== null) return
+  ultimas.set(indice, rolagem())
+  window.history.replaceState({ ...noHistorico(), hub: indice, y: rolagem() }, '')
 }
 function aoRolar() {
   clearTimeout(espera)
+  if (alvo !== null) return
   espera = setTimeout(guardarRolagem, 100)
 }
 
 function aoAndarNoHistorico(e: PopStateEvent) {
   clearTimeout(espera)
+  if (segurando === null) ultimas.set(indice, rolagem())
   const { hub = indice + 1, y = 0 } = noHistorico()
   const sentido = hub < indice ? 'voltar' : 'ir'
   indice = hub
-  mostrar(segurando ?? mostrado, sentido, y, e.hasUAVisualTransition, flushSync)
+  mostrar(segurando ?? mostrado, sentido, ultimas.get(hub) ?? y, e.hasUAVisualTransition, flushSync)
 }
 
 /**
@@ -145,13 +198,15 @@ export function ligarRota() {
   mostrado = aqui()
   // O navegador rolaria a tela antiga, antes da troca: quem devolve a rolagem somos nós.
   window.history.scrollRestoration = 'manual'
-  if (y) raiz().scrollTop = y
+  if (y) rolarAte(y)
   guardarRolagem()
   window.addEventListener('popstate', aoAndarNoHistorico)
   window.addEventListener('scroll', aoRolar, { passive: true })
   window.addEventListener('pagehide', guardarRolagem)
   window.addEventListener('pointerdown', aoApertar, true)
   window.addEventListener('click', aoClicar, true)
+  // `load` não sobe até a janela: só na captura.
+  document.addEventListener('load', aoCarregar, true)
   return () => {
     clearTimeout(espera)
     window.removeEventListener('popstate', aoAndarNoHistorico)
@@ -159,6 +214,8 @@ export function ligarRota() {
     window.removeEventListener('pagehide', guardarRolagem)
     window.removeEventListener('pointerdown', aoApertar, true)
     window.removeEventListener('click', aoClicar, true)
+    document.removeEventListener('load', aoCarregar, true)
+    largarAlvo()
   }
 }
 
@@ -167,19 +224,29 @@ let origem: string | null = null
 export const telaDeOrigem = () => origem
 export const esquecerOrigem = () => void (origem = null)
 
-export function navegar(endereco: string, { substituir = false } = {}) {
+/**
+ * `junto`: o estado que muda com a tela. Mudado antes de navegar, ele redesenharia a tela que sai, que
+ * fica à vista até a troca. Roda sempre, mesmo que outra navegação atropele esta.
+ */
+export function navegar(endereco: string, { substituir = false, junto: mudanca }: { substituir?: boolean; junto?: () => void } = {}) {
   const de = segurando ?? aqui()
   if (!/^\/(preparar\/|conectar)/.test(de)) origem = de
   guardarRolagem()
   if (!substituir) indice++
+  ultimas.delete(indice)
+  if (mudanca) junto.push(mudanca)
   window.history[substituir ? 'replaceState' : 'pushState']({ hub: indice }, '', endereco)
   // Sem transição, o React desenha na hora dele: isto pode vir de dentro de um efeito.
   mostrar(de, 'ir', 0, false, (f) => f())
 }
 
+/** Sem tecla que abra em outra aba ou janela. */
+export const cliqueSimples = (e: Pick<MouseEvent, 'button' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>) =>
+  e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey
+
 /** Links do próprio site trocam de tela sem recarregar; os demais seguem o navegador. */
 export function interceptarLinks(e: MouseEvent) {
-  if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+  if (e.defaultPrevented || !cliqueSimples(e)) return
   const link = e.target instanceof Element ? e.target.closest('a[href]') : null
   if (!(link instanceof HTMLAnchorElement) || link.target || link.hasAttribute('download')) return
   const destino = new URL(link.href)

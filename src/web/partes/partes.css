@@ -9,7 +9,7 @@
 .trocar h3 { font-family: var(--serifa); font-weight: 400; font-size: 1.75em; line-height: 1.06; text-wrap: balance; }
 .trocar p { text-wrap: pretty; }
 .termo { display: inline; padding: 0; border: 0; background: none; font: inherit; border-bottom: 2px dotted var(--azul); cursor: help; }
-.termo:active { transform: none; }
+.termo:active:not(:disabled) { transform: none; }
 .termo[aria-expanded='true'] { background: var(--azul-claro); }
 .significado { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 10px 12px; border: 1.5px solid var(--azul); border-radius: 8px; background: var(--azul-claro); font-size: 0.9em; animation: trocar 0.25s both; }
 .significado strong { display: block; font-family: var(--mono); font-size: 0.9em; }

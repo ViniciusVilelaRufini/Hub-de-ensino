@@ -33,8 +33,10 @@ export async function comecar(id: string, escolhas: Escolhas): Promise<'servidor
     // Outra aula em preparo (e talvez já cobrada) só é trocada com o clique na tela desta.
     const outra = lerPreparo()
     const cancelaOutra = outra?.fase === 'gerando' && outra.id !== id && window.location.pathname !== `/preparar/${id}`
-    if (!cancelaOutra) preparar(id, escolhas)
-    navegar(destino)
+    navegar(destino, {
+      // Quem saiu antes de a tela trocar não gasta.
+      junto: () => void (!cancelaOutra && window.location.pathname === `/preparar/${id}` && preparar(id, escolhas)),
+    })
   }
   return null
 }

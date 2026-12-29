@@ -194,7 +194,136 @@ describe('troca de telas', () => {
   })
 })
 
+describe('a rolagem numa tela que ainda cresce', () => {
+  let maximo = 0
+  let crescer: () => void
+  beforeEach(() => {
+    let y = 0
+    maximo = 100
+    // Como no navegador: não rola além do que há de página.
+    Object.defineProperty(raiz, 'scrollTop', { configurable: true, get: () => y, set: (v: number) => void (y = Math.min(v, maximo)) })
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(avisar: () => void) { crescer = avisar }
+      observe() {}
+      disconnect() { crescer = () => {} }
+    })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    delete (raiz as { scrollTop?: unknown }).scrollTop
+  })
+  async function voltarPara900() {
+    maximo = 2000
+    raiz.scrollTop = 900
+    rota.navegar('/biblioteca')
+    trocas[0]!.trocar()
+    // A lista ainda não chegou.
+    maximo = 100
+    popstate({ hub: 0, y: 900 }, '/pesquisar?q=a')
+    trocas[1]!.trocar()
+  }
+
+  it('no Voltar, chega lá quando a página cresce', async () => {
+    await voltarPara900()
+    expect(raiz.scrollTop).toBe(100)
+    maximo = 500
+    crescer()
+    expect(raiz.scrollTop).toBe(500)
+    maximo = 2000
+    crescer()
+    expect(raiz.scrollTop).toBe(900)
+  })
+
+  it('enquanto espera, não troca o valor guardado pelo que coube', async () => {
+    vi.useFakeTimers()
+    await voltarPara900()
+    window.dispatchEvent(new Event('scroll'))
+    vi.advanceTimersByTime(200)
+    expect(window.history.state.y).toBe(900)
+    window.dispatchEvent(new Event('pagehide'))
+    expect(window.history.state.y).toBe(900)
+  })
+
+  it('ao recarregar, também', async () => {
+    vi.useFakeTimers()
+    desligar()
+    window.history.replaceState({ hub: 2, y: 900 }, '', '/pesquisar?q=a')
+    await abrirSite()
+    window.dispatchEvent(new Event('scroll'))
+    vi.advanceTimersByTime(200)
+    expect(window.history.state).toEqual({ hub: 2, y: 900 })
+    maximo = 2000
+    crescer()
+    expect(raiz.scrollTop).toBe(900)
+  })
+
+  it.each(['wheel', 'touchstart', 'keydown', 'pointerdown'])('a pessoa manda: depois de %s, a página não puxa mais', async (gesto) => {
+    await voltarPara900()
+    window.dispatchEvent(new Event(gesto))
+    maximo = 2000
+    crescer()
+    expect(raiz.scrollTop).toBe(100)
+  })
+
+  it('desiste depois de um tempo, e ao ir para outra tela', async () => {
+    vi.useFakeTimers()
+    await voltarPara900()
+    vi.advanceTimersByTime(10_000)
+    maximo = 2000
+    crescer()
+    expect(raiz.scrollTop).toBe(100)
+    popstate({ hub: 5, y: 5000 }, '/biblioteca')
+    trocas[2]!.trocar()
+    expect(raiz.scrollTop).toBe(2000)
+    rota.navegar('/hoje')
+    maximo = 9000
+    crescer()
+    expect(raiz.scrollTop).toBe(2000)
+  })
+
+  it('a rolagem dos últimos instantes antes do Voltar não se perde', () => {
+    maximo = 2000
+    rota.navegar('/biblioteca')
+    trocas[0]!.trocar()
+    raiz.scrollTop = 700
+    // Sem dar tempo de gravar no histórico.
+    popstate({ hub: 0, y: 0 }, '/')
+    trocas[1]!.trocar()
+    popstate({ hub: 1, y: 0 }, '/biblioteca')
+    trocas[2]!.trocar()
+    expect(raiz.scrollTop).toBe(700)
+  })
+})
+
 describe('a capa que voa', () => {
+  it('voa para Assistir, mas de lá não sai: nada passa por cima do player', () => {
+    document.body.innerHTML = `<img data-voo="${A}">`
+    rota.navegar(`/assistir/${A}`)
+    expect(capas()).toEqual(['voo'])
+    trocas[0]!.trocar()
+    rota.navegar(`/revisao/${A}`)
+    expect(capas()).toEqual([''])
+  })
+
+  it('não pousa num player que já está na tela, e sai de cima do que carregou no meio do voo', () => {
+    const chegar = (dentro: string) => () => (document.body.innerHTML = `<section><img data-voo="${A}"><div>${dentro}</div></section>`)
+    document.body.innerHTML = `<img data-voo="${A}">`
+    window.addEventListener('hub:navegou', chegar('<iframe></iframe>'), { once: true })
+    rota.navegar(`/assistir/${A}`)
+    trocas[0]!.trocar()
+    expect(capas()).toEqual([''])
+
+    popstate({ hub: 0 }, '/')
+    trocas[1]!.trocar()
+    window.addEventListener('hub:navegou', chegar(''), { once: true })
+    rota.navegar(`/assistir/${A}`)
+    trocas[2]!.trocar()
+    expect(capas()).toEqual(['voo'])
+    const player = document.querySelector('section div')!.appendChild(document.createElement('iframe'))
+    player.dispatchEvent(new Event('load'))
+    expect(trocas[2]!.pular).toHaveBeenCalled()
+  })
+
   it('só a do vídeo de destino, e uma só quando ele aparece duas vezes', async () => {
     document.body.innerHTML = `<img data-voo="${B}"><img data-voo="${A}"><img data-voo="${A}">`
     rota.navegar(`/preparar/${A}`)

@@ -143,7 +143,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 .principal:disabled, .secundario:disabled, .botao-leve:disabled { box-shadow: none; }
 
 /* Esperando o servidor: uma linha tracejada corre na borda de baixo. */
-button[aria-busy='true'] { position: relative; opacity: 1; cursor: progress; pointer-events: none; }
+button[aria-busy='true']:disabled { position: relative; opacity: 1; cursor: progress; }
 button[aria-busy='true']::after {
   content: '';
   position: absolute;
@@ -387,7 +387,7 @@ button[aria-busy='true']::after {
 @media (prefers-reduced-motion: reduce) {
   .momento-salvo, .momento-salvo path, .escrevendo span, .momentos li.chegando { animation: none; }
   button, .escolha button, .paineis, .principal, .secundario, .botao-leve, .aviso-do-dia, .escolha[data-marcado='desliza']::before { transition: none; }
-  button:active:not(:disabled) { transform: none; }
+  button:active:not(:disabled), .principal:active:not(:disabled), .secundario:active:not(:disabled), .botao-leve:active:not(:disabled), .aviso-do-dia:active { transform: none; }
   button[aria-busy='true']::after { animation: none; }
 }
 
