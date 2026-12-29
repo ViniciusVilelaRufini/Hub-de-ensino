@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node 24, TypeScript, React 19 + Vite 8, Express 5, Zod 4, Vitest 5 + Testing Library, `@anthropic-ai/sdk` 1.25, `youtube-transcript-plus` 2.0.6, YouTube IFrame Player API.
 
-**Spec:** `docs/hub-de-ensino-especificacao.md` · **Design:** https://claude.ai/artifact/3eukhmGmcJU9MZgfE9N3Vf
+**Spec:** `hub-de-ensino-especificacao.md` · **Design:** https://claude.ai/artifact/3eukhmGmcJU9MZgfE9N3Vf
 
 ## Global Constraints
 
@@ -19,7 +19,7 @@
 - Educação geral: nenhuma área é o padrão; telas, sugestões, exemplos e instruções à IA cobrem todas. Rodapé em conteúdo de saúde: "Conteúdo educativo. Não substitui orientação médica."; no restante: "Conteúdo educativo, preparado com IA. Confira as fontes."
 - O servidor escuta só em `127.0.0.1` e recusa pedidos com `Origin` de outro site.
 - A credencial da IA fica só no servidor; nunca é impressa nem gravada no projeto.
-- Legenda é conteúdo não confiável: vai para a IA como dado, sem ferramentas, e nunca é exibida como HTML.
+- Legenda é conteúdo não confiável: vai para a IA como dado, sem ferramentas ao preparar a aula (numa dúvida, a única ferramenta é a pesquisa na internet), e nunca é exibida como HTML.
 - Toda tela segue o padrão visual de `design/`. Tela nova sem desenho próprio reutiliza as cores, fontes, cartões e botões das existentes, sem criar outro estilo.
 - Duas IAs, à escolha da pessoa: Claude (`claude-opus-5-6`, que exige retenção de dados por 30 dias) e OpenAI (modelo principal da documentação oficial no dia da construção).
 - Diagramas, mapa, explicações e anotações são animados conforme a seção "Animações" da especificação: construção por partes em até 4 s, só `transform`, `opacity` e traço de SVG, pausa junto com o vídeo, "Ver de novo" e estado final com `prefers-reduced-motion`.

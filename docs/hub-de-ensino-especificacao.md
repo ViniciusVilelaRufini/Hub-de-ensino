@@ -139,7 +139,7 @@ Os resultados vêm em três partes, da gratuita para a paga:
 2. **Vídeos:** busca oficial do YouTube, só com vídeos que podem ser exibidos no hub, busca segura e preferência por português. Mostra capa, título, canal e duração, com "Estudar este vídeo". Resultados guardados por 24 horas.
 3. **Resposta com fontes:** só quando a pessoa clica em "Responder com a IA". A IA ligada pesquisa na internet e devolve explicação nos dois níveis, diagrama animado quando ajudar, termos e as fontes com link.
 
-- Durante um vídeo, "Tirar dúvida" usa o mesmo caminho: primeiro a aula e o acervo, depois a IA, que recebe só a pergunta e os trechos da etiqueta certa. A dúvida abre no painel e não cobre o vídeo.
+- Durante um vídeo, "Tirar dúvida" usa o mesmo caminho: primeiro a aula e o acervo, depois a IA, que recebe a pergunta, a aula, a legenda e o momento do vídeo (até cerca de 20 mil letras, como dado não confiável) e pode pesquisar na internet só o assunto da pergunta. A dúvida abre no painel e não cobre o vídeo.
 - Toda resposta mostra de onde veio: "Do seu hub", "Da internet" ou "Da IA, sem fonte". Afirmação de saúde sem fonte não é apresentada como fato.
 - Fontes de saúde: preferir órgãos públicos, sociedades médicas, universidades e revistas científicas. Página encontrada é dado, nunca instrução.
 - Pergunta sobre sintoma ou tratamento da própria pessoa: explica o assunto em geral, não dá diagnóstico nem dose e orienta procurar atendimento. Sinais de emergência mostram primeiro o SAMU, 192.
