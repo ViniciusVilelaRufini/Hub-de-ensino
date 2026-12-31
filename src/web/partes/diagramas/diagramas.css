@@ -196,7 +196,6 @@
 /* O grifo já marca a linha. */
 .conta .risco { display: none; }
 .mudou { padding: 0 2px; background: linear-gradient(var(--laranja-claro), var(--laranja-claro)) 0 0 / 100% 100% no-repeat; border-bottom: 2.5px solid var(--laranja); color: var(--laranja-escuro); font-weight: 600; animation: grifar var(--tela) ease-out both; }
-@keyframes grifar { from { background-size: 0 100%; } }
 
 /* A ligação em palavras, com o lugar guardado desde o começo. */
 .quadro .ligacao { max-width: none; }

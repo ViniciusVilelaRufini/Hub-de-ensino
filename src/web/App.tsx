@@ -10,6 +10,7 @@ import { Assistir } from './telas/Assistir'
 import { Biblioteca } from './telas/Biblioteca'
 import { ConectarIA } from './telas/ConectarIA'
 import { Demonstracao } from './telas/Demonstracao'
+import { Entrar } from './telas/Entrar'
 import { Inicio } from './telas/Inicio'
 import { JanelaDosPaineis } from './telas/Paineis'
 import { Pesquisar } from './telas/Pesquisar'
@@ -86,6 +87,8 @@ export function App() {
           ? 'Painéis'
           : rota === '/conectar'
           ? 'Conectar IA'
+          : rota === '/entrar'
+            ? 'Entrar'
           : rota === '/demonstracao'
             ? 'Demonstração'
             : rota === '/hoje'
@@ -118,6 +121,7 @@ export function App() {
     if (rota === '/recomendados') return <Recomendados />
     if (rota === '/pesquisar') return <Pesquisar busca={busca} />
     if (rota === '/conectar') return <ConectarIA busca={busca} />
+    if (rota === '/entrar') return <Entrar />
     if (revisaoAntiga) return null
     if (emRevisao) return <Revisao key={emRevisao} videoId={emRevisao} />
     if (video) return <Assistir key={`${video}:${abertura}`} videoId={video} busca={busca} />

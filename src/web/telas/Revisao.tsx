@@ -231,7 +231,7 @@ function Conteudo({ registro }: { registro: Guardado }) {
               </a>
               {pratica.temMaterial && (
                 <button type="button" className="secundario" id="botao-praticar" onClick={pratica.abrir}>
-                  {pratica.exercicios ? 'Continuar praticando' : 'Praticar'}
+                  {pratica.exercicios ? 'Continuar' : 'Praticar'}
                 </button>
               )}
               {id !== videoPronto.id && (

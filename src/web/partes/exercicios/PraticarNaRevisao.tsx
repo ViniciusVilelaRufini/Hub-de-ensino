@@ -1,6 +1,7 @@
 // Praticar dentro da revisão: toma o lugar dela na tela e guarda o ponto quando a pessoa vai ver uma cena.
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Aula, Nivel } from '../../../shared/tipos'
+import { fechar, navegar, useEndereco } from '../../rota'
 import { montarExercicios, type Exercicio } from './montar'
 import { Praticar } from './Praticar'
 
@@ -8,53 +9,55 @@ const sortear = () => Math.floor(Math.random() * 2 ** 31)
 
 type Feita = { exercicios: Exercicio[]; vez: number }
 
+/** Aberta é um lugar no histórico: o Voltar do navegador fecha, o Avançar reabre. */
+const ABERTA = '?praticar=1'
+
+function irAte(id: string, block: ScrollLogicalPosition) {
+  const alvo = document.getElementById(id)
+  alvo?.focus({ preventScroll: true })
+  alvo?.scrollIntoView?.({ block })
+}
+
 export function usePratica(aula: Aula, nivel: Nivel) {
   /** Cada nível guarda o seu ponto. */
   const [feitas, setFeitas] = useState<Partial<Record<Nivel, Feita>>>({})
-  const [aberta, setAberta] = useState(false)
-  /** Onde a tela fica depois da troca: no exercício, em uma cena ou de volta ao botão. */
-  const destino = useRef<string | null>(null)
+  const pedida = new URLSearchParams(useEndereco().split('?')[1]).has('praticar')
   const temMaterial = useMemo(() => montarExercicios(aula, nivel, 1).length > 0, [aula, nivel])
   const atual = feitas[nivel]
+  const aberta = pedida && atual !== undefined
 
+  // Também ao recarregar a página com os exercícios abertos.
   useLayoutEffect(() => {
-    const id = destino.current
-    destino.current = null
+    if (pedida && temMaterial) setFeitas((f) => (f[nivel] ? f : { ...f, [nivel]: { exercicios: montarExercicios(aula, nivel, sortear()), vez: 1 } }))
+  }, [pedida, temMaterial, aula, nivel])
+
+  const estavaAberta = useRef(false)
+  useLayoutEffect(() => {
     if (aberta) {
       const tela = document.querySelector('.tela-de-praticar:not([hidden])')
       // O botão que abriu sumiu: sem isto, quem usa teclado voltaria ao começo da página.
       tela?.querySelector('h2')?.focus({ preventScroll: true })
       // Direto no exercício: no celular, o topo do site tomaria um terço da tela.
       tela?.scrollIntoView?.()
-      return
-    }
-    if (!id) return
-    const alvo = document.getElementById(id)
-    alvo?.focus({ preventScroll: true })
-    alvo?.scrollIntoView?.({ block: id === 'botao-praticar' ? 'center' : 'start' })
+    } else if (estavaAberta.current) document.getElementById('botao-praticar')?.focus({ preventScroll: true })
+    estavaAberta.current = aberta
   }, [aberta])
 
-  const comecar = () => setFeitas({ ...feitas, [nivel]: { exercicios: montarExercicios(aula, nivel, sortear()), vez: (atual?.vez ?? 0) + 1 } })
+  const fecharE = (depois: () => void) => fechar(window.location.pathname, depois)
   return {
     temMaterial,
-    aberta: aberta && atual !== undefined,
+    aberta,
     exercicios: atual?.exercicios ?? null,
     feitas,
     nivel,
-    comecar,
-    abrir: () => {
-      if (!atual) comecar()
-      setAberta(true)
-    },
-    sair: () => {
-      destino.current = 'botao-praticar'
-      setFeitas({ ...feitas, [nivel]: undefined })
-      setAberta(false)
-    },
-    verCena: (cenaId: string) => {
-      destino.current = `cena-${cenaId}`
-      setAberta(false)
-    },
+    comecar: () => setFeitas({ ...feitas, [nivel]: { exercicios: montarExercicios(aula, nivel, sortear()), vez: (atual?.vez ?? 0) + 1 } }),
+    abrir: () => navegar(window.location.pathname + ABERTA, { sobre: true }),
+    sair: () =>
+      fecharE(() => {
+        setFeitas((f) => ({ ...f, [nivel]: undefined }))
+        irAte('botao-praticar', 'nearest')
+      }),
+    verCena: (cenaId: string) => fecharE(() => irAte(`cena-${cenaId}`, 'start')),
   }
 }
 

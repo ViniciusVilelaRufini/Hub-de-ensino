@@ -6,6 +6,7 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { ChaveInvalida, conferirChave } from '../shared/chaves'
 import { ProvedorSchema, type Conexao, type ErroIA, type Provedor, type Resultado } from '../shared/tipos'
 import type { ExplicarIA } from './artigo'
 import { criarEntradaChatGPT, type EntradaChatGPT } from './chatgpt'
@@ -36,13 +37,75 @@ export type Conexoes = {
   removerYoutube(): Promise<void>
 }
 
-/** A mensagem é para a pessoa, e nunca leva a chave. */
-export class ChaveInvalida extends Error {
-  override name = 'ChaveInvalida'
-}
+export { ChaveInvalida }
 
 export class SemConexao extends Error {
   override name = 'SemConexao'
+}
+
+function chamadorDeChave(p: Provedor, chave: string | null): Chamador {
+  if (p === 'claude')
+    return Object.assign(chamarClaude(chave), {
+      modelo: MODELO_CLAUDE,
+      provedor: 'claude' as const,
+      curto: curtoClaude(chave),
+      perguntar: perguntarClaude(chave),
+      explicar: explicarClaude(chave),
+    })
+  return Object.assign(chamarOpenAI(chave ?? ''), {
+    modelo: MODELO_OPENAI,
+    provedor: 'openai' as const,
+    curto: curtoOpenAI(chave ?? ''),
+    perguntar: perguntarOpenAI(chave ?? ''),
+    explicar: explicarOpenAI(chave ?? ''),
+  })
+}
+
+export type ChavesNuvem = {
+  ativa?: Provedor | null
+  claude?: string | null
+  openai?: string | null
+  youtube?: string | null
+}
+
+/** Conexões sem disco: cada pedido traz suas chaves nos cabeçalhos (usado na Vercel). */
+export function criarConexoesNuvem(
+  chaves: ChavesNuvem,
+  testes = { claude: testarClaude as (chave: string | null) => Promise<void>, openai: testarOpenAI as (chave: string) => Promise<void> },
+): Conexoes {
+  const ativa = chaves.ativa && chaves[chaves.ativa] ? chaves.ativa : PROVEDORES.find((p) => chaves[p]) ?? null
+  const recusar = async () => {
+    throw new SemConexao('As chaves ficam guardadas no seu navegador.')
+  }
+  return {
+    listar: async () =>
+      PROVEDORES.flatMap((provedor): Conexao[] => {
+        const chave = chaves[provedor]
+        return chave ? [{ provedor, modo: 'chave', final: chave.slice(-4), ativa: ativa === provedor }] : []
+      }),
+    salvarChave: recusar,
+    usarLogin: recusar,
+    ativar: recusar,
+    remover: recusar,
+    async testar(p) {
+      const chave = chaves[p]
+      if (!chave) return { ok: false, erro: 'sem-acesso' }
+      try {
+        await testes[p](chave)
+        return { ok: true, valor: null }
+      } catch (erro) {
+        return { ok: false, erro: erro instanceof FalhaIA ? erro.tipo : 'indisponivel' }
+      }
+    },
+    chamarAtiva: async () => {
+      if (!ativa) return null
+      const chave = chaves[ativa]
+      return chave ? chamadorDeChave(ativa, chave) : null
+    },
+    chaveYoutube: async () => chaves.youtube ?? null,
+    salvarChaveYoutube: recusar,
+    removerYoutube: recusar,
+  }
 }
 
 const ComChave = z.object({ modo: z.literal('chave'), chave: z.string().min(1) })
@@ -57,22 +120,6 @@ const ArquivoSchema = z.object({
 type Arquivo = z.infer<typeof ArquivoSchema>
 
 const PROVEDORES = ProvedorSchema.options
-
-function conferirChave(p: Provedor | 'youtube', bruta: string): string {
-  const chave = bruta.trim()
-  const recusar = (mensagem: string): never => {
-    throw new ChaveInvalida(mensagem)
-  }
-  if (!chave) recusar('Cole a chave antes de salvar.')
-  if (/\s/.test(chave)) recusar('A chave não pode ter espaços nem quebras de linha. Copie só a chave.')
-  if (!/^[\x21-\x7e]+$/.test(chave)) recusar('A chave tem caracteres que não existem em chaves. Copie de novo.')
-  if (chave.length < 20 || chave.length > 500) recusar('A chave parece curta ou longa demais. Copie a chave inteira.')
-  if (p === 'openai' && chave.startsWith('sk-ant-')) recusar('Essa chave é do Claude. Cole no campo do Claude.')
-  if (p === 'claude' && chave.startsWith('sk-') && !chave.startsWith('sk-ant-'))
-    recusar('Essa chave é da OpenAI. Cole no campo da OpenAI.')
-  if (p === 'youtube' && chave.startsWith('sk-')) recusar('Essa chave é de uma IA. Aqui vai a chave do YouTube.')
-  return chave
-}
 
 export function criarConexoes(
   pasta: string = join(homedir(), '.hub-de-ensino'),
@@ -232,12 +279,8 @@ export function criarConexoes(
       const dados = await ler()
       const guardada = dados.ativa && dados[dados.ativa]
       if (!guardada) return null
-      if (dados.ativa === 'claude') {
-        const chave = guardada.modo === 'chave' ? guardada.chave : null
-        return Object.assign(chamarClaude(chave), { modelo: MODELO_CLAUDE, provedor: 'claude' as const, curto: curtoClaude(chave), perguntar: perguntarClaude(chave), explicar: explicarClaude(chave) })
-      }
-      if (guardada.modo === 'chave')
-        return Object.assign(chamarOpenAI(guardada.chave), { modelo: MODELO_OPENAI, provedor: 'openai' as const, curto: curtoOpenAI(guardada.chave), perguntar: perguntarOpenAI(guardada.chave), explicar: explicarOpenAI(guardada.chave) })
+      if (dados.ativa === 'claude') return chamadorDeChave('claude', guardada.modo === 'chave' ? guardada.chave : null)
+      if (guardada.modo === 'chave') return chamadorDeChave('openai', guardada.chave)
       const token = await chatgpt.tokenValido()
       // Login vencido: a tela pede para conectar de novo.
       if (!token) return null

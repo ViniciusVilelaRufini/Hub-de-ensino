@@ -1,5 +1,17 @@
 // As chamadas ao servidor do hub. Quando ele não responde como esperado, lançam `SemServidor`.
 import { ArtigoExplicadoSchema, RespostaEstudoSchema, type ArtigoExplicado, type Contexto, type RespostaEstudo } from '../shared/tipos'
+import { ChaveInvalida } from '../shared/chaves'
+import {
+  ativarChaveNuvem,
+  cabecalhosNuvem,
+  ehNuvem,
+  lerYoutubeNuvem,
+  listarChavesNuvem,
+  removerChaveNuvem,
+  removerYoutubeNuvem,
+  salvarChaveNuvem,
+  salvarYoutubeNuvem,
+} from './chavesNuvem'
 import { anotarPlano } from './plano'
 import type { Area, Aula, RespostaSalva, Conexao, ErroAula, ErroIA, ErroLegenda, Etapa, Legenda, LinhaDaAula, Provedor, Resultado, Uso } from '../shared/tipos'
 
@@ -10,8 +22,16 @@ export type ErroDaLegenda = ErroLegenda | 'legenda-longa'
 
 export type FimDaAula = { aula: Aula; uso: Uso; custo: number | null; semArtigos?: true; guardada?: true } | { erro: ErroAula | 'legenda-longa' | 'servidor'; custo?: number | null; peloMenos?: true }
 
+const artigosDaNuvem = new Map<string, Record<string, unknown>>()
+
 async function pedir(caminho: string, corpo?: unknown, sinal?: AbortSignal, metodo = 'POST'): Promise<Response> {
-  const envio = corpo === undefined ? {} : { method: metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }
+  const extras = cabecalhosNuvem()
+  const envio =
+    corpo === undefined
+      ? Object.keys(extras).length > 0
+        ? { headers: extras }
+        : {}
+      : { method: metodo, headers: { 'Content-Type': 'application/json', ...extras }, body: JSON.stringify(corpo) }
   try {
     return await fetch(caminho, { ...envio, signal: sinal })
   } catch {
@@ -28,6 +48,11 @@ async function json(resposta: Response): Promise<any> {
 }
 
 export async function lerConexoes(): Promise<Conexao[]> {
+  if (ehNuvem()) {
+    const dados = listarChavesNuvem()
+    anotarPlano(dados)
+    return dados
+  }
   const dados = await json(await pedir('/api/conexoes'))
   if (Array.isArray(dados)) anotarPlano(dados)
   if (!Array.isArray(dados)) throw new SemServidor()
@@ -94,6 +119,24 @@ export async function mudarConexao(
   acao: 'chave' | 'login' | 'ativar' | 'remover',
   corpo: { provedor: Provedor; chave?: string },
 ): Promise<MudancaDeConexao> {
+  if (ehNuvem()) {
+    try {
+      const valor =
+        acao === 'chave' && typeof corpo.chave === 'string'
+          ? salvarChaveNuvem(corpo.provedor, corpo.chave)
+          : acao === 'ativar'
+            ? ativarChaveNuvem(corpo.provedor)
+            : acao === 'remover'
+              ? removerChaveNuvem(corpo.provedor)
+              : null
+      if (!valor) return { ok: false, erro: 'pedido-invalido', mensagem: 'Essa opção só funciona rodando no computador.' }
+      anotarPlano(valor)
+      return { ok: true, valor }
+    } catch (erro) {
+      if (erro instanceof ChaveInvalida) return { ok: false, erro: 'chave-invalida', mensagem: erro.message }
+      return { ok: false, erro: 'pedido-invalido' }
+    }
+  }
   const dados = await json(await pedir(`/api/conexoes/${acao}`, corpo))
   if (typeof dados?.ok !== 'boolean' || dados.erro === 'falha') throw new SemServidor()
   if (dados.ok) anotarPlano(dados.valor)
@@ -103,6 +146,7 @@ export async function mudarConexao(
 export type EstadoDoChatGPT = { situacao: string; motivo: string | null; conectada: boolean; registrada?: boolean; aviso?: string }
 
 export async function lerChatGPT(): Promise<EstadoDoChatGPT> {
+  if (ehNuvem()) return { situacao: 'desligado', motivo: null, conectada: false }
   const dados = await json(await pedir('/api/chatgpt'))
   if (typeof dados?.situacao !== 'string') throw new SemServidor()
   return dados
@@ -125,6 +169,7 @@ export async function testarConexao(provedor: Provedor): Promise<Resultado<null,
 type ChaveDoYoutube = { final: string | null }
 
 export async function lerChaveYoutube(): Promise<ChaveDoYoutube> {
+  if (ehNuvem()) return lerYoutubeNuvem()
   const dados = await json(await pedir('/api/conexoes/youtube'))
   if (dados?.final !== null && typeof dados?.final !== 'string') throw new SemServidor()
   return dados
@@ -147,12 +192,21 @@ export async function lerRespostas(): Promise<RespostaSalva[]> {
 }
 
 export async function lerAvisoDasConexoes(): Promise<string | null> {
+  if (ehNuvem()) return null
   const dados = await json(await pedir('/api/conexoes/aviso'))
   return typeof dados?.aviso === 'string' ? dados.aviso : null
 }
 
 /** `null` apaga a chave guardada. */
 export async function mudarChaveYoutube(chave: string | null): Promise<{ ok: true; valor: ChaveDoYoutube } | { ok: false; mensagem?: string }> {
+  if (ehNuvem()) {
+    try {
+      return { ok: true, valor: chave === null ? removerYoutubeNuvem() : salvarYoutubeNuvem(chave) }
+    } catch (erro) {
+      if (erro instanceof ChaveInvalida) return { ok: false, mensagem: erro.message }
+      return { ok: false }
+    }
+  }
   const dados = await json(await pedir('/api/conexoes/youtube', chave === null ? {} : { chave }, undefined, chave === null ? 'DELETE' : 'PUT'))
   if (typeof dados?.ok !== 'boolean' || dados.erro === 'falha') throw new SemServidor()
   return dados
@@ -173,6 +227,9 @@ export type ItemDoHub = TemaDoHub | (RespostaSalva & { tipo: 'resposta' })
 export async function pesquisar<T, E = never>(parte: 'hub' | 'videos' | 'artigos', q: string, sinal: AbortSignal) {
   const dados = await json(await pedir(`/api/pesquisa/${parte}?${new URLSearchParams({ q })}`, undefined, sinal))
   if (typeof dados?.ok !== 'boolean') throw new SemServidor()
+  if (parte === 'artigos' && dados.ok && Array.isArray(dados.valor)) {
+    for (const a of dados.valor as Array<{ url?: string }>) if (a?.url) artigosDaNuvem.set(a.url, a)
+  }
   return dados as Resultado<T[], E | 'indisponivel'> & { incompleto?: true }
 }
 
@@ -195,7 +252,8 @@ export async function esquecerNoServidor(videoId: string): Promise<void> {
 export type FimDoArtigo = ({ ok: true; valor: ArtigoExplicado } | { ok: false; erro: ErroAula | 'artigo-desconhecido' }) & { custo?: number }
 
 export async function entenderArtigo(url: string, sinal: AbortSignal, pedido: string): Promise<FimDoArtigo> {
-  const dados = await json(await pedir('/api/artigo/entender', { url, pedido }, sinal))
+  const artigo = ehNuvem() ? artigosDaNuvem.get(url) : undefined
+  const dados = await json(await pedir('/api/artigo/entender', { url, pedido, ...(artigo ? { artigo } : {}) }, sinal))
   if (dados?.ok === true) {
     const lida = ArtigoExplicadoSchema.safeParse(dados.valor)
     if (lida.success) return { ok: true, valor: lida.data, custo: dados.custo }
@@ -211,6 +269,7 @@ export const cancelarPedido = (o: 'pergunta' | 'artigo', corpo: object) =>
   void pedir(`/api/${o}/cancelar`, corpo, new AbortController().signal).catch(() => {})
 
 export async function lerComandoDoLogin(): Promise<string> {
+  if (ehNuvem()) return ''
   const dados = await json(await pedir('/api/conexoes/comando-do-login'))
   if (typeof dados?.comando !== 'string') throw new SemServidor()
   return dados.comando

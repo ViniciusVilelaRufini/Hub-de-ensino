@@ -50,6 +50,13 @@ function abrir(mudancas: Partial<Guardado> = {}, endereco = `/revisao/${ID}`) {
 const salvo = () => guardados.ler(ID)!
 const botao = (nome: string | RegExp) => screen.getByRole('button', { name: nome })
 const clicar = (nome: string | RegExp) => fireEvent.click(botao(nome))
+/** Fechar volta no histórico, e o navegador só avisa depois. */
+const fechou = (fazer: () => void) =>
+  act(async () => {
+    const volta = new Promise((ok) => window.addEventListener('popstate', ok, { once: true }))
+    fazer()
+    await volta
+  })
 const secao = (nome: RegExp) => within(screen.getByRole('region', { name: nome }))
 
 describe('Revisão', () => {
@@ -91,12 +98,12 @@ describe('Revisão', () => {
     expect(secao(/Cena por cena/).getByText(primeira!.titulo.curioso)).toBeTruthy()
   })
 
-  it('Praticar abre os exercícios no lugar da revisão; sair volta para ela', () => {
+  it('Praticar abre os exercícios no lugar da revisão; sair volta para ela', async () => {
     abrir()
     clicar('Praticar')
     expect(screen.getByText(/^Exercício 1 de \d$/)).toBeTruthy()
     expect(screen.queryByRole('region', { name: /Cena por cena/ })).toBeNull()
-    clicar('Voltar à revisão')
+    await fechou(() => clicar('Voltar à revisão'))
     expect(secao(/Cena por cena/)).toBeTruthy()
     expect(document.activeElement).toBe(botao('Praticar'))
     expect(pedir).not.toHaveBeenCalled()
@@ -116,12 +123,61 @@ describe('Revisão', () => {
       clicar(new RegExp(b!))
     }
     clicar('Conferir')
-    clicar('Ver na aula')
+    await fechou(() => clicar('Ver na aula'))
     const cena = screen.getByRole('article', { name: primeira!.titulo.curioso })
     expect(document.activeElement).toBe(cena)
-    clicar('Continuar praticando')
+    clicar('Continuar')
     expect(screen.getByText('Exercício 1 de 1')).toBeTruthy()
     expect(botao('Continuar')).toBeTruthy()
+  })
+
+  describe('Praticar no histórico', () => {
+    const naTela = () => screen.queryByRole('button', { name: 'Voltar à revisão' }) !== null
+    /** O que identifica os exercícios em andamento: o mesmo pedaço da página. */
+    const treino = () => document.querySelector('.praticar')
+    const andar = (passos: 1 | -1) => fechou(() => window.history.go(passos))
+
+    it('o Voltar do navegador fecha e guarda os exercícios; o Avançar os reabre', async () => {
+      abrir()
+      clicar('Praticar')
+      expect(naTela()).toBe(true)
+      const antes = treino()
+      await andar(-1)
+      expect(naTela()).toBe(false)
+      expect(window.location.pathname + window.location.search).toBe(`/revisao/${ID}`)
+      expect(document.activeElement).toBe(botao('Continuar'))
+      await andar(1)
+      expect(naTela()).toBe(true)
+      expect(treino()).toBe(antes)
+    })
+
+    it('"Voltar à revisão" não empilha entradas', async () => {
+      abrir()
+      clicar('Praticar')
+      const quantas = window.history.length
+      await fechou(() => clicar('Voltar à revisão'))
+      expect(naTela()).toBe(false)
+      expect(document.activeElement).toBe(botao('Praticar'))
+      clicar('Praticar')
+      await fechou(() => clicar('Voltar à revisão'))
+      expect(window.history.length).toBe(quantas)
+      expect(window.location.search).toBe('')
+    })
+
+    it('recarregar com os exercícios abertos os abre de novo, e dá para fechar', () => {
+      abrir({}, `/revisao/${ID}?praticar=1`)
+      expect(naTela()).toBe(true)
+      clicar('Voltar à revisão')
+      expect(naTela()).toBe(false)
+      expect(window.location.pathname + window.location.search).toBe(`/revisao/${ID}`)
+      expect(document.activeElement).toBe(botao('Praticar'))
+    })
+
+    it('sem material, o endereço dos exercícios mostra a revisão', () => {
+      abrir({ aula: { ...aulaParada, glossario: [], cenas: aulaParada.cenas.map((c) => ({ ...c, diagrama: { curioso: null, estudante: null } })) } }, `/revisao/${ID}?praticar=1`)
+      expect(naTela()).toBe(false)
+      expect(secao(/Cena por cena/)).toBeTruthy()
+    })
   })
 
   it('sem material para exercícios, não há botão Praticar', () => {

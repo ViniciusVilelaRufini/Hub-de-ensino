@@ -8,6 +8,7 @@ import { Cabecalho } from '../partes/Cabecalho'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Conexao, ErroIA, Provedor } from '../../shared/tipos'
 import { lerConexoes, mudarConexao, testarConexao, lerChatGPT, comecarChatGPT, cancelarChatGPT, type EstadoDoChatGPT, lerAvisoDasConexoes, lerComandoDoLogin } from '../api'
+import { ehNuvem } from '../chavesNuvem'
 import { PlanoChatGPT } from '../partes/PlanoChatGPT'
 import { navegar } from '../rota'
 import { comecar } from './comecar'
@@ -210,8 +211,10 @@ export function ConectarIA({ busca }: { busca: string }) {
           Conectar <em>IA</em>
         </h1>
         <p>
-          {avisos.conectar} A chave fica guardada em texto simples neste computador, na sua pasta de
-          usuário, e é enviada só ao provedor.
+          {avisos.conectar}{' '}
+          {ehNuvem()
+            ? 'A chave fica guardada no seu navegador e é enviada só para processar os seus pedidos.'
+            : 'A chave fica guardada em texto simples neste computador, na sua pasta de usuário, e é enviada só ao provedor.'}
         </p>
         {avisoDoArquivo && <p role="alert">{avisoDoArquivo}</p>}
         {semServidor && (
@@ -258,9 +261,10 @@ export function ConectarIA({ busca }: { busca: string }) {
           </div>
         )}
 
-        {cartao(
-          'login',
-          'Login do Claude Console deste computador',
+        {!ehNuvem() &&
+          cartao(
+            'login',
+            'Login do Claude Console deste computador',
           <>
             <ComandoDoLogin comando={comando} />
             <EmDoisPassos
@@ -279,10 +283,11 @@ export function ConectarIA({ busca }: { busca: string }) {
               Usar o login deste computador
             </EmDoisPassos>
           </>,
-        )}
-        {cartao(
-          'chatgpt',
-          'Plano do ChatGPT',
+          )}
+        {!ehNuvem() &&
+          cartao(
+            'chatgpt',
+            'Plano do ChatGPT',
           <>
             <p>
               Entre com a sua conta: o uso conta no seu plano do ChatGPT, e a autorização vale para este aplicativo local, neste
@@ -340,8 +345,8 @@ export function ConectarIA({ busca }: { busca: string }) {
             {conexoes?.some((c) => lugarDe(c) === 'chatgpt' && c.ativa) && <PlanoChatGPT />}
             {aviso && <p role="status">{aviso}</p>}
           </>,
-        )}
-        {chatgpt.boasVindas && (
+          )}
+        {!ehNuvem() && chatgpt.boasVindas && (
           <BoasVindas aoEntender={chatgpt.entendi} />
         )}
         {cartao('claude', 'Chave da API do Claude', campoDeChave('claude', 'platform.claude.com', 'https://platform.claude.com/'))}

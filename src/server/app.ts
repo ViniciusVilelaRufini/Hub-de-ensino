@@ -17,11 +17,11 @@ import {
 } from '../shared/tipos'
 import { avisoInteiro } from '../shared/emergencia'
 import { entenderArtigo } from './artigo'
-import { criarAcervo, type Acervo, type AcervoDeRespostas } from './acervo'
+import { criarAcervo, criarAcervoVazio, type Acervo, type AcervoDeRespostas } from './acervo'
 import { chaveDaPergunta, responder } from './responder'
 import { sobre } from '../shared/parecidas'
 import { semPergunta } from './etiquetas'
-import { ChaveInvalida, criarConexoes, SemConexao, type Chamador, type Conexoes } from './conexoes'
+import { ChaveInvalida, criarConexoes, criarConexoesNuvem, SemConexao, type Chamador, type Conexoes } from './conexoes'
 import { gerarAula as gerarComIA } from './gerar'
 import { conferirVideo as conferirNoYoutube, lerLegenda as lerNoYoutube } from './legenda'
 import { custoEmDolares, PRECO_DA_PESQUISA } from './provedores/modelos'
@@ -52,7 +52,20 @@ export type Dependencias = {
   buscarArtigos?: typeof buscarNasBases
   /** Pasta do site construído; nulo serve só a API. */
   site?: string | null
+  /** Modo nuvem (Vercel): aceita o host do pedido e lê chaves dos cabeçalhos. */
+  nuvem?: boolean
 }
+
+const ArtigoBodySchema = z.object({
+  id: z.string().max(300),
+  titulo: z.string().max(1000),
+  revista: z.string().max(500).nullable().optional(),
+  ano: z.number().int().nullable().optional(),
+  url: z.string().url().max(2000),
+  tipo: z.string().max(100).nullable().optional(),
+  gratuito: z.boolean().optional(),
+  resumo: z.string().max(20_000).nullable(),
+})
 
 /** O site em desenvolvimento (Vite), que repassa `/api` para cá. */
 const PORTA_DO_VITE = 5173
@@ -88,16 +101,31 @@ type Geracao = {
 }
 
 export function criarApp(dep: Dependencias = {}) {
+  const nuvem = dep.nuvem ?? Boolean(process.env.VERCEL)
   const {
-    conexoes = criarConexoes(),
+    conexoes = nuvem ? criarConexoesNuvem({}) : criarConexoes(),
     lerLegenda = lerNoYoutube,
     conferirVideo = conferirNoYoutube,
     gerarAula = gerarComIA,
-    acervo = criarAcervo(),
+    acervo = nuvem ? criarAcervoVazio() : criarAcervo(),
     buscarVideos = buscarNoYoutube,
     buscarArtigos = buscarNasBases,
-    site = siteConstruido(),
+    site = dep.site === undefined ? (nuvem ? null : siteConstruido()) : dep.site,
   } = dep
+  const conexoesDaReq = (req: Request): Conexoes => {
+    if (!nuvem || dep.conexoes) return conexoes
+    const cab = (nome: string) => {
+      const v = req.headers[nome]
+      return typeof v === 'string' && v.trim() ? v.trim() : null
+    }
+    const prov = ProvedorSchema.safeParse(cab('x-hub-provedor'))
+    return criarConexoesNuvem({
+      ativa: prov.success ? prov.data : null,
+      claude: cab('x-hub-claude'),
+      openai: cab('x-hub-openai'),
+      youtube: cab('x-hub-youtube'),
+    })
+  }
   const emAndamento = new Map<string, Geracao>()
   /** "Cancelar" que chegou antes de o pedido dele começar a ser pago. */
   const desistidos = new Set<string>()
@@ -155,11 +183,23 @@ export function criarApp(dep: Dependencias = {}) {
   app.disable('x-powered-by')
 
   app.use((req, res, next) => {
-    // Conferir o Host barra um site de fora que aponte o próprio nome para 127.0.0.1.
-    const locais = NOMES_LOCAIS.flatMap((nome) => [`${nome}:${req.socket.localPort}`, `${nome}:${PORTA_DO_VITE}`])
     const origem = req.headers.origin
-    if (!locais.includes(req.headers.host ?? '') || (origem !== undefined && !locais.some((l) => origem === `http://${l}`)))
-      return recusar(res, 403, 'origem-recusada')
+    if (nuvem) {
+      const host = req.headers.host ?? ''
+      if (!host) return recusar(res, 403, 'origem-recusada')
+      if (origem !== undefined) {
+        try {
+          if (new URL(origem).host !== host) return recusar(res, 403, 'origem-recusada')
+        } catch {
+          return recusar(res, 403, 'origem-recusada')
+        }
+      }
+    } else {
+      // Conferir o Host barra um site de fora que aponte o próprio nome para 127.0.0.1.
+      const locais = NOMES_LOCAIS.flatMap((nome) => [`${nome}:${req.socket.localPort}`, `${nome}:${PORTA_DO_VITE}`])
+      if (!locais.includes(req.headers.host ?? '') || (origem !== undefined && !locais.some((l) => origem === `http://${l}`)))
+        return recusar(res, 403, 'origem-recusada')
+    }
     // Exigir JSON obriga o navegador a perguntar antes (preflight), e não respondemos CORS.
     if (req.method !== 'GET' && req.method !== 'HEAD' && !/^application\/json\b/i.test(req.headers['content-type'] ?? ''))
       return recusar(res, 415, 'pedido-invalido')
@@ -214,7 +254,7 @@ export function criarApp(dep: Dependencias = {}) {
       desistiu = true
       sair()
     })
-    const chamar = await conexoes.chamarAtiva()
+    const chamar = await conexoesDaReq(req).chamarAtiva()
     if (desistiu) return
 
     res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
@@ -265,11 +305,11 @@ export function criarApp(dep: Dependencias = {}) {
     const { videoId, legenda } = campos(req)
     if (typeof videoId !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(videoId)) return recusar(res, 400, 'pedido-invalido')
     if ([...emAndamento.values()].some((g) => g.videoId === videoId)) return void res.json({ estado: 'andando' })
-    res.json({ estado: (await jaGuardada(videoId, legenda).catch(() => false)) ? 'guardada' : 'nova' })
+    res.json({ estado: (await jaGuardada(videoId, legenda, conexoesDaReq(req)).catch(() => false)) ? 'guardada' : 'nova' })
   })
 
-  const jaGuardada = async (videoId: string, enviada: unknown): Promise<boolean> => {
-    const provedor: Provedor | undefined = (await conexoes.listar()).find((c) => c.ativa)?.provedor
+  const jaGuardada = async (videoId: string, enviada: unknown, cx: Conexoes): Promise<boolean> => {
+    const provedor: Provedor | undefined = (await cx.listar()).find((c) => c.ativa)?.provedor
     if (!provedor) return false
     const lida = LegendaSchema.safeParse(enviada)
     let legenda = lida.success && lida.data.videoId === videoId && !longa(lida.data) ? lida.data : null
@@ -341,8 +381,9 @@ export function criarApp(dep: Dependencias = {}) {
   app.post('/api/pergunta', soDoSite, async (req, res) => {
     const pedido = lerPergunta(req)
     if (!pedido) return recusar(res, 400, 'pedido-invalido')
+    const cx = conexoesDaReq(req)
     const resposta = await umaVez(pedido.chave(pedido.deNovo), numeroDoPedido(req) ?? randomUUID(), res, async (sinal) => {
-      const chamar = await conexoes.chamarAtiva()
+      const chamar = await cx.chamarAtiva()
       const r = await responder(
         pedido.q,
         pedido.contexto,
@@ -368,15 +409,17 @@ export function criarApp(dep: Dependencias = {}) {
 
   /** Um artigo da pesquisa em português simples. Só com o clique: pode ser cobrado. */
   app.post('/api/artigo/entender', soDoSite, async (req, res) => {
-    const { url } = campos(req)
+    const { url, artigo: artigoEnviado } = campos(req)
     if (typeof url !== 'string') return recusar(res, 400, 'pedido-invalido')
+    const cx = conexoesDaReq(req)
     const resposta = await umaVez(chaveDoArtigo(url), numeroDoPedido(req) ?? randomUUID(), res, async (sinal) => {
       const guardada = await acervo.explicacaoGuardada(url)
       if (guardada) return { ok: true, valor: guardada }
-      const artigo = conhecidos.get(url)
+      const lido = nuvem && artigoEnviado ? ArtigoBodySchema.safeParse(artigoEnviado) : null
+      const artigo = conhecidos.get(url) ?? (lido?.success && lido.data.url === url ? (lido.data as Artigo) : undefined)
       // O servidor reiniciou, ou o endereço não veio de uma pesquisa daqui.
       if (!artigo?.resumo) return { ok: false, erro: 'artigo-desconhecido' }
-      const chamar = await conexoes.chamarAtiva()
+      const chamar = await cx.chamarAtiva()
       if (!chamar) return { ok: false, erro: 'sem-conexao' }
       if (sinal.aborted) return { ok: false, erro: 'indisponivel' }
       const r = await entenderArtigo(artigo, chamar.explicar, sinal)
@@ -443,7 +486,7 @@ export function criarApp(dep: Dependencias = {}) {
   app.get('/api/pesquisa/videos', async (req, res) => {
     const q = pergunta(req, res)
     if (q === null) return
-    const chave = await conexoes.chaveYoutube()
+    const chave = await conexoesDaReq(req).chaveYoutube()
     res.json(chave ? await buscarVideos(q, chave) : { ok: false, erro: 'sem-chave' })
   })
 
@@ -455,44 +498,57 @@ export function criarApp(dep: Dependencias = {}) {
     const r = await buscarArtigos({ pt: termo, en: termo }, 10)
     if (!r.ok) return void res.json(r)
     lembrar(r.valor)
-    const valor = r.valor.map(({ id, titulo, revista, ano, url, tipo, gratuito, resumo }) => ({ id, titulo, revista, ano, url, tipo, gratuito, temResumo: !!resumo }))
+    const valor = r.valor.map(({ id, titulo, revista, ano, url, tipo, gratuito, resumo }) => ({
+      id,
+      titulo,
+      revista,
+      ano,
+      url,
+      tipo,
+      gratuito,
+      temResumo: !!resumo,
+      ...(nuvem ? { resumo } : {}),
+    }))
     res.json({ ok: true, valor, incompleto: r.incompleto })
   })
 
   /** Da chave só saem os 4 últimos caracteres. */
-  const youtube = async () => ({ final: (await conexoes.chaveYoutube())?.slice(-4) ?? null })
+  const youtube = async (cx: Conexoes) => ({ final: (await cx.chaveYoutube())?.slice(-4) ?? null })
 
-  app.get('/api/conexoes/aviso', async (_req, res) => {
+  app.get('/api/conexoes/aviso', async (req, res) => {
+    const cx = conexoesDaReq(req)
     // Ler primeiro: é a leitura que descobre o arquivo ilegível.
-    await conexoes.listar()
-    res.json({ aviso: conexoes.aviso?.() ?? null })
+    await cx.listar()
+    res.json({ aviso: cx.aviso?.() ?? null })
   })
 
-  app.get('/api/conexoes/youtube', async (_req, res) => {
-    res.json(await youtube())
+  app.get('/api/conexoes/youtube', async (req, res) => {
+    res.json(await youtube(conexoesDaReq(req)))
   })
   app.put('/api/conexoes/youtube', soDoSite, async (req, res, next) => {
     const { chave } = campos(req)
     if (typeof chave !== 'string') return recusar(res, 400, 'pedido-invalido')
+    const cx = conexoesDaReq(req)
     try {
-      await conexoes.salvarChaveYoutube(chave)
-      res.json({ ok: true, valor: await youtube() })
+      await cx.salvarChaveYoutube(chave)
+      res.json({ ok: true, valor: await youtube(cx) })
     } catch (erro) {
       if (erro instanceof ChaveInvalida) return recusar(res, 400, 'chave-invalida', erro.message)
       next(erro)
     }
   })
-  app.delete('/api/conexoes/youtube', soDoSite, async (_req, res) => {
-    await conexoes.removerYoutube()
-    res.json({ ok: true, valor: await youtube() })
+  app.delete('/api/conexoes/youtube', soDoSite, async (req, res) => {
+    const cx = conexoesDaReq(req)
+    await cx.removerYoutube()
+    res.json({ ok: true, valor: await youtube(cx) })
   })
 
   app.get('/api/conexoes/comando-do-login', soDaquiNoGet, (_req, res) => {
     res.json({ comando: comandoDoLogin(process.platform, homedir(), existsSync) })
   })
 
-  app.get('/api/conexoes', async (_req, res) => {
-    res.json(await conexoes.listar())
+  app.get('/api/conexoes', async (req, res) => {
+    res.json(await conexoesDaReq(req).listar())
   })
 
   const situacaoDoChatGPT = async () => {
@@ -523,19 +579,20 @@ export function criarApp(dep: Dependencias = {}) {
     const provedor = ProvedorSchema.safeParse(bruto)
     if (!provedor.success) return recusar(res, 400, 'pedido-invalido')
     const p = provedor.data
+    const cx = conexoesDaReq(req)
     try {
-      if (acao === 'testar') return void res.json(await conexoes.testar(p))
+      if (acao === 'testar') return void res.json(await cx.testar(p))
       if (acao === 'chave' && typeof chave === 'string') {
-        const saida = await conexoes.salvarChave(p, chave)
-        if (saida) return void res.json({ ok: true, valor: await conexoes.listar(), aviso: saida.aviso })
+        const saida = await cx.salvarChave(p, chave)
+        if (saida) return void res.json({ ok: true, valor: await cx.listar(), aviso: saida.aviso })
       }
-      else if (acao === 'login' && p === 'claude') await conexoes.usarLogin(p)
-      else if (acao === 'ativar') await conexoes.ativar(p)
+      else if (acao === 'login' && p === 'claude') await cx.usarLogin(p)
+      else if (acao === 'ativar') await cx.ativar(p)
       else if (acao === 'remover') {
-        const saida = await conexoes.remover(p)
-        if (saida) return void res.json({ ok: true, valor: await conexoes.listar(), aviso: saida.aviso })
+        const saida = await cx.remover(p)
+        if (saida) return void res.json({ ok: true, valor: await cx.listar(), aviso: saida.aviso })
       } else return recusar(res, 400, 'pedido-invalido')
-      res.json({ ok: true, valor: await conexoes.listar() })
+      res.json({ ok: true, valor: await cx.listar() })
     } catch (erro) {
       if (erro instanceof ChaveInvalida) return recusar(res, 400, 'chave-invalida', erro.message)
       if (erro instanceof SemConexao) return recusar(res, 400, 'sem-conexao', erro.message)

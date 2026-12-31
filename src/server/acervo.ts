@@ -316,3 +316,21 @@ export function criarAcervo(pasta: string = join(homedir(), '.hub-de-ensino', 'a
     },
   }
 }
+
+/** Acervo sem disco (usado na nuvem, onde cada pessoa guarda as aulas no próprio navegador). */
+export function criarAcervoVazio(): Acervo & AcervoDeRespostas {
+  return {
+    buscar: async () => [],
+    guardar: async () => {},
+    aulaPronta: async () => null,
+    guardarAula: async () => {},
+    registrarUso: async () => {},
+    esquecerVideo: async () => {},
+    respostaGuardada: async () => null,
+    guardarResposta: async () => {},
+    respostasSalvas: async () => [],
+    temAula: async () => false,
+    explicacaoGuardada: async () => null,
+    guardarExplicacao: async () => {},
+  }
+}

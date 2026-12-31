@@ -1,9 +1,11 @@
 // O topo das telas fora do vídeo: a marca, as quatro áreas do site e o que a tela quiser juntar.
+import { ehNuvem } from '../chavesNuvem'
+import { supabaseConfigurado } from '../supabase'
 import { SeletorDeTema } from './SeletorDeTema'
 import { useMarcador } from './useMarcador'
 import { useRef, type ReactNode } from 'react'
 
-const PAGINAS = [
+const PAGINAS_BASE = [
   ['/', 'Início'],
   ['/biblioteca', 'Biblioteca'],
   ['/recomendados', 'Recomendados'],
@@ -11,7 +13,11 @@ const PAGINAS = [
   ['/conectar', 'Conectar IA'],
 ] as const
 
-export function Cabecalho({ atual, children }: { atual?: (typeof PAGINAS)[number][0]; children?: ReactNode }) {
+type Endereco = (typeof PAGINAS_BASE)[number][0] | '/entrar'
+
+export function Cabecalho({ atual, children }: { atual?: Endereco; children?: ReactNode }) {
+  const paginas: readonly (readonly [Endereco, string])[] =
+    ehNuvem() || supabaseConfigurado() ? [...PAGINAS_BASE, ['/entrar', 'Entrar']] : PAGINAS_BASE
   const menu = useRef<HTMLElement>(null)
   useMarcador(menu, atual)
   return (
@@ -25,7 +31,7 @@ export function Cabecalho({ atual, children }: { atual?: (typeof PAGINAS)[number
           <SeletorDeTema />
         </div>
         <nav ref={menu} aria-label="Principal">
-          {PAGINAS.map(([endereco, nome]) => (
+          {paginas.map(([endereco, nome]) => (
             <a key={endereco} className="link-do-topo" href={endereco} aria-current={endereco === atual ? 'page' : undefined}>
               {nome}
             </a>
