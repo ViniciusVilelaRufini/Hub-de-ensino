@@ -9,19 +9,23 @@ create table if not exists public.hub_dados (
 
 alter table public.hub_dados enable row level security;
 
-create policy "Cada pessoa lê apenas os próprios dados"
+create policy "Cada pessoa le apenas os proprios dados"
   on public.hub_dados for select
-  using (auth.uid() = user_id);
+  to authenticated
+  using ((select auth.uid()) = user_id);
 
-create policy "Cada pessoa salva apenas os próprios dados"
+create policy "Cada pessoa salva apenas os proprios dados"
   on public.hub_dados for insert
-  with check (auth.uid() = user_id);
+  to authenticated
+  with check ((select auth.uid()) = user_id);
 
-create policy "Cada pessoa atualiza apenas os próprios dados"
+create policy "Cada pessoa atualiza apenas os proprios dados"
   on public.hub_dados for update
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
-create policy "Cada pessoa apaga apenas os próprios dados"
+create policy "Cada pessoa apaga apenas os proprios dados"
   on public.hub_dados for delete
-  using (auth.uid() = user_id);
+  to authenticated
+  using ((select auth.uid()) = user_id);
